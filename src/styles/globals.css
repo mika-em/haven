@@ -1,0 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cream: #FDF0F0;
+  --blush: #EEC8C8;
+  --blush-mid: #E4B8B8;
+  --rose: #C47880;
+  --mauve: #8A5868;
+  --plum: #3D2830;
+  --sage: #A8BBA0;
+  --sage-d: #7A9870;
+  --periwinkle: #A8B8D0;
+  --gold: #C8A870;
+  --soft: #9A7080;
+  --line: rgba(196,120,128,0.12);
+  --glass: rgba(255,248,248,0.65);
+}
+
+body {
+  background-color: var(--cream);
+  color: var(--plum);
+  font-family: 'DM Sans', sans-serif;
+}
+
+.font-display {
+  font-family: 'Cormorant Garamond', serif;
+}
+
+/* Glass card */
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.85);
+  box-shadow: 0 2px 16px rgba(196,120,128,0.08);
+}
+
+/* Background gradient */
+.bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(238,200,200,0.45) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(168,184,208,0.2) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 10%, rgba(200,168,112,0.12) 0%, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, rgba(168,187,160,0.15) 0%, transparent 45%),
+    #FDF0F0;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 0px; }
