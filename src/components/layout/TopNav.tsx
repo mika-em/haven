@@ -99,36 +99,91 @@ export default function TopNav() {
           {dateStr}
         </span>
 
-        {authed && (
-          <div ref={menuRef} style={{ position: 'relative' }}>
-            {/* Trigger — three dots */}
-            <button
-              onClick={() => setMenuOpen(o => !o)}
-              style={{
-                background: 'none', border: 'none', cursor: 'pointer',
-                padding: 4, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                opacity: menuOpen ? 0.9 : 0.45, transition: 'opacity 0.2s',
-              }}
-            >
-              <svg viewBox="0 0 24 24" width={16} height={16} fill="var(--soft)">
-                <circle cx="5"  cy="12" r="1.5" />
-                <circle cx="12" cy="12" r="1.5" />
-                <circle cx="19" cy="12" r="1.5" />
-              </svg>
-            </button>
+        <div ref={menuRef} style={{ position: 'relative' }}>
+          {/* Trigger — three dots */}
+          <button
+            onClick={() => setMenuOpen(o => !o)}
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              padding: '6px 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              opacity: menuOpen ? 1 : 0.6, transition: 'opacity 0.2s',
+            }}
+          >
+            <svg viewBox="0 0 24 24" width={18} height={18} fill="var(--soft)">
+              <circle cx="5"  cy="12" r="1.5" />
+              <circle cx="12" cy="12" r="1.5" />
+              <circle cx="19" cy="12" r="1.5" />
+            </svg>
+          </button>
 
-            {/* Dropdown */}
-            {menuOpen && (
-              <div style={{
-                position: 'absolute', top: 'calc(100% + 6px)', right: 0,
-                background: 'rgba(253,240,240,0.98)', backdropFilter: 'blur(20px)',
-                border: '1px solid var(--line)', borderRadius: 14,
-                padding: '6px 0', minWidth: 160,
-                boxShadow: '0 4px 20px rgba(61,40,48,0.1)',
-                zIndex: 100,
-              }}>
+          {/* Dropdown */}
+          {menuOpen && (
+            <div style={{
+              position: 'absolute', top: 'calc(100% + 6px)', right: 0,
+              background: 'rgba(253,240,240,0.98)', backdropFilter: 'blur(20px)',
+              border: '1px solid var(--line)', borderRadius: 14,
+              padding: '6px 0', minWidth: 160,
+              boxShadow: '0 4px 20px rgba(61,40,48,0.1)',
+              zIndex: 100,
+            }}>
+              {authed ? (
+                <>
+                  <button
+                    onClick={() => { setMenuOpen(false); router.push('/profile') }}
+                    style={{
+                      width: '100%', background: 'none', border: 'none', cursor: 'pointer',
+                      padding: '10px 16px', textAlign: 'left',
+                      display: 'flex', alignItems: 'center', gap: 10,
+                      fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)',
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                      <circle cx="12" cy="7" r="4"/>
+                    </svg>
+                    my profile
+                  </button>
+
+                  <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
+
+                  <button
+                    onClick={restartSetup}
+                    style={{
+                      width: '100%', background: 'none', border: 'none', cursor: 'pointer',
+                      padding: '10px 16px', textAlign: 'left',
+                      display: 'flex', alignItems: 'center', gap: 10,
+                      fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)',
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                      <path d="M3 3v5h5"/>
+                    </svg>
+                    restart setup
+                  </button>
+
+                  <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
+
+                  <button
+                    onClick={signOut}
+                    style={{
+                      width: '100%', background: 'none', border: 'none', cursor: 'pointer',
+                      padding: '10px 16px', textAlign: 'left',
+                      display: 'flex', alignItems: 'center', gap: 10,
+                      fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--soft)',
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                      <polyline points="16 17 21 12 16 7"/>
+                      <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                    sign out
+                  </button>
+                </>
+              ) : (
                 <button
-                  onClick={() => { setMenuOpen(false); router.push('/profile') }}
+                  onClick={() => { setMenuOpen(false); router.push('/login') }}
                   style={{
                     width: '100%', background: 'none', border: 'none', cursor: 'pointer',
                     padding: '10px 16px', textAlign: 'left',
@@ -137,52 +192,16 @@ export default function TopNav() {
                   }}
                 >
                   <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                    <circle cx="12" cy="7" r="4"/>
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                    <polyline points="10 17 15 12 10 7"/>
+                    <line x1="15" y1="12" x2="3" y2="12"/>
                   </svg>
-                  my profile
+                  sign in
                 </button>
-
-                <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
-
-                <button
-                  onClick={restartSetup}
-                  style={{
-                    width: '100%', background: 'none', border: 'none', cursor: 'pointer',
-                    padding: '10px 16px', textAlign: 'left',
-                    display: 'flex', alignItems: 'center', gap: 10,
-                    fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)',
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                    <path d="M3 3v5h5"/>
-                  </svg>
-                  restart setup
-                </button>
-
-                <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
-
-                <button
-                  onClick={signOut}
-                  style={{
-                    width: '100%', background: 'none', border: 'none', cursor: 'pointer',
-                    padding: '10px 16px', textAlign: 'left',
-                    display: 'flex', alignItems: 'center', gap: 10,
-                    fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--soft)',
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                    <polyline points="16 17 21 12 16 7"/>
-                    <line x1="21" y1="12" x2="9" y2="12"/>
-                  </svg>
-                  sign out
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </header>
   )

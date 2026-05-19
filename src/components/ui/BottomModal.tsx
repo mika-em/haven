@@ -28,9 +28,9 @@ export default function BottomModal({
         style={{
           background: 'rgba(253,240,240,0.97)',
           borderRadius: '24px 24px 0 0',
-          padding: '24px 22px 36px',
+          padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`,
           width: '100%', maxWidth: 430,
-          maxHeight: '88vh', overflowY: 'auto',
+          maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch',
           animation: 'slideUp 0.25s ease both',
         }}
       >

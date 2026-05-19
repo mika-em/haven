@@ -104,7 +104,8 @@ function CardEditorModal({ modal, onClose, onSave }: {
     width: '100%', background: 'rgba(255,248,248,0.6)',
     border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
     padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
-    fontFamily: 'DM Sans, sans-serif',
+    fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+    WebkitAppearance: 'none', appearance: 'none',
   }
 
   function handleSave() {
@@ -135,7 +136,7 @@ function CardEditorModal({ modal, onClose, onSave }: {
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
-        <input type="number" min={0} max={240} value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" style={fs} />
+        <input type="number" inputMode="numeric" min={0} max={240} value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" style={fs} />
       </div>
       <div style={{ marginBottom: 4 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step name *</div>
@@ -340,13 +341,22 @@ export default function OnboardingPage() {
   return (
     <>
       <style>{`@keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }`}</style>
-      <div className="bg-haven min-h-screen" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '32px 24px' }}>
+      <div
+        className="bg-haven"
+        style={{
+          minHeight: '100dvh',
+          display: 'flex', flexDirection: 'column', alignItems: 'center',
+          justifyContent: step === 0 ? 'center' : 'flex-start',
+          padding: `calc(env(safe-area-inset-top, 0px) + 40px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px)`,
+          boxSizing: 'border-box',
+        }}
+      >
         <div style={{ width: '100%', maxWidth: 390 }}>
 
           {/* ── Step 0: Welcome + feature preview ── */}
           {step === 0 && (
-            <div>
-              <div style={{ textAlign: 'center', marginBottom: 36 }}>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ textAlign: 'center', marginBottom: 28 }}>
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 44, color: 'var(--mauve)', fontWeight: 300, lineHeight: 1, marginBottom: 10 }}>
                   haven
                 </div>
@@ -355,7 +365,7 @@ export default function OnboardingPage() {
                 </p>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 36 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 28 }}>
                 {FEATURES.map(f => (
                   <div key={f.title} style={{ display: 'flex', alignItems: 'flex-start', gap: 14, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '14px 16px' }}>
                     <div style={{ fontSize: 18, lineHeight: 1, marginTop: 1, flexShrink: 0, width: 24, textAlign: 'center', color: 'var(--rose)' }}>{f.icon}</div>
@@ -376,15 +386,13 @@ export default function OnboardingPage() {
           {step === 1 && (
             <div>
               <StepDots step={1} total={4} />
-              <div style={{ marginBottom: 6 }}>
-                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 1 of 3</p>
-                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
-                  morning routine
-                </h2>
-                <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
-                  the first things you do each day. these load fresh every morning, ready to check off. edit or remove anything that doesn&apos;t fit.
-                </p>
-              </div>
+              <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 1 of 3</p>
+              <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
+                morning routine
+              </h2>
+              <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
+                the first things you do each day. these load fresh every morning, ready to check off. edit or remove anything that doesn&apos;t fit.
+              </p>
               <RoutineList
                 cards={morning}
                 onAdd={() => setModal({ type: 'add', section: 'morning' })}
@@ -401,15 +409,13 @@ export default function OnboardingPage() {
           {step === 2 && (
             <div>
               <StepDots step={2} total={4} />
-              <div style={{ marginBottom: 6 }}>
-                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 2 of 3</p>
-                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
-                  evening routine
-                </h2>
-                <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
-                  your wind-down ritual. haven will start your evening section at 9:30 pm by default — you can change that anytime in settings.
-                </p>
-              </div>
+              <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 2 of 3</p>
+              <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
+                evening routine
+              </h2>
+              <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
+                your wind-down ritual. haven will start your evening section at 9:30 pm by default — you can change that anytime in settings.
+              </p>
               <RoutineList
                 cards={evening}
                 onAdd={() => setModal({ type: 'add', section: 'evening' })}
@@ -429,15 +435,13 @@ export default function OnboardingPage() {
           {step === 3 && (
             <div>
               <StepDots step={3} total={4} />
-              <div style={{ marginBottom: 6 }}>
-                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 3 of 3</p>
-                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
-                  daily habits
-                </h2>
-                <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
-                  small things you want to show up for every day. you can add, remove, and rename these anytime from the move tab.
-                </p>
-              </div>
+              <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 3 of 3</p>
+              <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
+                daily habits
+              </h2>
+              <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
+                small things you want to show up for every day. you can add, remove, and rename these anytime from the move tab.
+              </p>
               <HabitEditorList
                 habits={habits}
                 onAdd={() => openHabitModal()}

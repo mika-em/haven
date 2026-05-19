@@ -4,20 +4,20 @@ import ErrorBoundary from '@/components/ErrorBoundary'
 import AppShell from '@/components/AppShell'
 
 export const metadata: Metadata = {
-  title: 'Haven',
+  title: 'haven',
   description: 'your personal wellness space',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Haven',
+    title: 'haven',
   },
   icons: {
     icon: '/icon.svg',
     apple: '/icon.svg',
   },
   openGraph: {
-    title: 'Haven',
+    title: 'haven',
     description: 'a quiet space to organise your day, build routines, and grow',
     type: 'website',
   },

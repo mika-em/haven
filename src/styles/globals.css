@@ -114,3 +114,8 @@ button, a, [role="button"] {
 }
 
 /* Bottom nav already handles safe-area-inset-bottom via inline style */
+
+@keyframes slideUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}

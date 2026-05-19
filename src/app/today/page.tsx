@@ -407,7 +407,7 @@ function Modal({ modal, onClose, onSaveCard }: {
 
   return (
     <div onClick={e => { if (e.target === e.currentTarget) onClose() }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: '24px 22px 36px', width: '100%', maxWidth: 430, maxHeight: '88vh', overflowY: 'auto', animation: 'slideUp 0.25s ease both' }}>
+      <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', animation: 'slideUp 0.25s ease both' }}>
         <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 18, fontStyle: 'italic' }}>
           {existing ? 'edit task' : 'add task'}
         </h3>
@@ -1293,7 +1293,7 @@ export default function TodayPage() {
 
       {eveningModalOpen && (
         <div onClick={e => { if (e.target === e.currentTarget) setEveningModalOpen(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-          <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: '24px 22px 36px', width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
+          <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
             <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 6, fontStyle: 'italic' }}>evening routine</h3>
             <p style={{ fontSize: 12, color: 'var(--soft)', marginBottom: 18, lineHeight: 1.5 }}>
               when does your evening wind-down start? tasks from this time onward go into the evening section.
@@ -1301,7 +1301,7 @@ export default function TodayPage() {
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>starts at</div>
             <input
               type="time" value={eveningDraft} onChange={e => setEveningDraft(e.target.value)}
-              style={{ width: '100%', background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18 }}
+              style={{ width: '100%', background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
             />
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setEveningModalOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
@@ -1313,7 +1313,7 @@ export default function TodayPage() {
 
       {showRestartConfirm && (
         <div onClick={e => { if (e.target === e.currentTarget) setShowRestartConfirm(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-          <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: '24px 22px 36px', width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
+          <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
             <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--mauve)', fontStyle: 'italic', marginBottom: 8 }}>restart today?</h3>
             <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 22 }}>
               this clears your intention, priorities, tasks, and today&apos;s schedule. your morning and evening routines stay untouched.
