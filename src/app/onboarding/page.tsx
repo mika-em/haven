@@ -221,10 +221,34 @@ function StepDots({ step, total }: { step: number; total: number }) {
   )
 }
 
+const FEATURES = [
+  {
+    icon: '☀',
+    title: 'today',
+    desc: 'your daily schedule, top 3 priorities, and quick tasks — all in one place.',
+  },
+  {
+    icon: '✦',
+    title: 'routines',
+    desc: 'morning and evening rituals that load fresh every day, ready to check off.',
+  },
+  {
+    icon: '◎',
+    title: 'move',
+    desc: 'daily habits, weekly workouts, and body awareness — track what matters.',
+  },
+  {
+    icon: '↗',
+    title: 'grow',
+    desc: 'intentions, things you\'re learning, small wins, and a reading list.',
+  },
+]
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function OnboardingPage() {
   const router = useRouter()
+  // steps: 0=welcome preview, 1=morning, 2=evening, 3=habits
   const [step, setStep]       = useState(0)
   const [morning, setMorning] = useState<Card[]>(DEFAULT_MORNING_ROUTINE.map(c => ({ ...c })))
   const [evening, setEvening] = useState<Card[]>(DEFAULT_EVENING_ROUTINE.map(c => ({ ...c })))
@@ -319,18 +343,32 @@ export default function OnboardingPage() {
       <div className="bg-haven min-h-screen" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '32px 24px' }}>
         <div style={{ width: '100%', maxWidth: 390 }}>
 
-          {/* ── Step 0: Welcome ── */}
+          {/* ── Step 0: Welcome + feature preview ── */}
           {step === 0 && (
-            <div style={{ textAlign: 'center' }}>
-              <StepDots step={0} total={4} />
-              <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 38, color: 'var(--mauve)', fontWeight: 300, marginBottom: 12 }}>
-                welcome to haven
-              </h1>
-              <p style={{ fontSize: 14, color: 'var(--soft)', lineHeight: 1.7, marginBottom: 40, maxWidth: 300, margin: '0 auto 40px' }}>
-                before you start, let&apos;s set up your daily routines. they&apos;ll appear every morning and evening, ready to check off.
-              </p>
-              <button onClick={() => setStep(1)} style={btnPrimary}>get started</button>
-              <button onClick={finish} style={btnGhost}>skip for now</button>
+            <div>
+              <div style={{ textAlign: 'center', marginBottom: 36 }}>
+                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 44, color: 'var(--mauve)', fontWeight: 300, lineHeight: 1, marginBottom: 10 }}>
+                  haven
+                </div>
+                <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.65, maxWidth: 280, margin: '0 auto' }}>
+                  a quiet place to organise your day, build your routines, and grow — without the noise.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 36 }}>
+                {FEATURES.map(f => (
+                  <div key={f.title} style={{ display: 'flex', alignItems: 'flex-start', gap: 14, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '14px 16px' }}>
+                    <div style={{ fontSize: 18, lineHeight: 1, marginTop: 1, flexShrink: 0, width: 24, textAlign: 'center', color: 'var(--rose)' }}>{f.icon}</div>
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', letterSpacing: '0.3px', marginBottom: 2 }}>{f.title}</div>
+                      <div style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.5 }}>{f.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button onClick={() => setStep(1)} style={btnPrimary}>set up my haven →</button>
+              <button onClick={finish} style={btnGhost}>skip setup, explore first</button>
             </div>
           )}
 
@@ -339,12 +377,12 @@ export default function OnboardingPage() {
             <div>
               <StepDots step={1} total={4} />
               <div style={{ marginBottom: 6 }}>
-                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 1</p>
+                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 1 of 3</p>
                 <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
                   morning routine
                 </h2>
                 <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
-                  the first things you do each day. these load fresh every morning — edit or add to make them yours.
+                  the first things you do each day. these load fresh every morning, ready to check off. edit or remove anything that doesn&apos;t fit.
                 </p>
               </div>
               <RoutineList
@@ -364,12 +402,12 @@ export default function OnboardingPage() {
             <div>
               <StepDots step={2} total={4} />
               <div style={{ marginBottom: 6 }}>
-                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 2</p>
+                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 2 of 3</p>
                 <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
                   evening routine
                 </h2>
                 <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
-                  your wind-down before bed. this shows up every evening automatically.
+                  your wind-down ritual. haven will start your evening section at 9:30 pm by default — you can change that anytime in settings.
                 </p>
               </div>
               <RoutineList
@@ -392,12 +430,12 @@ export default function OnboardingPage() {
             <div>
               <StepDots step={3} total={4} />
               <div style={{ marginBottom: 6 }}>
-                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 3</p>
+                <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 3 of 3</p>
                 <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
                   daily habits
                 </h2>
                 <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 20 }}>
-                  small things you want to show up for every day. tap + to add your own, or start with these.
+                  small things you want to show up for every day. you can add, remove, and rename these anytime from the move tab.
                 </p>
               </div>
               <HabitEditorList

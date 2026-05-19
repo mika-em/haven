@@ -1,0 +1,14 @@
+{
+  "name": "Haven",
+  "short_name": "Haven",
+  "description": "your personal wellness space",
+  "start_url": "/today",
+  "display": "standalone",
+  "background_color": "#FDF0F0",
+  "theme_color": "#C47880",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "categories": ["health", "lifestyle"]
+}

@@ -267,26 +267,22 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
   item: GrowItem; editing: boolean
   onEdit: () => void; onDelete: () => void; onToggleDone: () => void
 }) {
-  const done     = (item.stage ?? 'exploring') === 'done'
-  const category = item.category ?? 'other'
+  const done      = (item.stage ?? 'exploring') === 'done'
+  const category  = item.category ?? 'other'
   const { sparkleKey, trigger } = useSparkle()
+  const [completing, setCompleting] = useState(false)
 
-  function handleToggle() {
-    if (!done) trigger()
+  function handleComplete() {
+    if (done || completing) return
+    trigger()
+    setCompleting(true)
     onToggleDone()
   }
 
+  const showDoneState = done || completing
+
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.2s' }}>
-      <div style={{ position: 'relative', flexShrink: 0 }}>
-        <button
-          onClick={handleToggle}
-          style={{ width: 20, height: 20, borderRadius: '50%', border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(196,120,128,0.2)'}`, background: done ? 'var(--sage)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'all 0.2s' }}
-        >
-          {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
-        </button>
-        <SparkleParticles sparkleKey={sparkleKey} />
-      </div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s' }}>
       <div style={{ flexShrink: 0 }}><IconBubble iconIdx={item.iconIdx} size={28} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
@@ -297,7 +293,7 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
           <Chip label={CATEGORY_STYLE[category].label} bg={CATEGORY_STYLE[category].bg} color={CATEGORY_STYLE[category].color} />
         </div>
       </div>
-      {editing && (
+      {editing ? (
         <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
           <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -305,6 +301,31 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
           <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
+        </div>
+      ) : (
+        <div style={{ position: 'relative', flexShrink: 0 }}>
+          <button
+            onClick={handleComplete}
+            disabled={showDoneState}
+            style={{
+              padding: '5px 10px', borderRadius: 10, cursor: showDoneState ? 'default' : 'pointer',
+              border: `1.5px solid ${showDoneState ? 'var(--sage-d)' : 'rgba(196,120,128,0.22)'}`,
+              background: showDoneState ? 'rgba(168,187,160,0.35)' : 'transparent',
+              fontSize: 10, fontWeight: 600, letterSpacing: '0.4px',
+              color: showDoneState ? 'var(--sage-d)' : 'var(--soft)',
+              fontFamily: 'DM Sans, sans-serif',
+              display: 'flex', alignItems: 'center', gap: 4,
+              transition: 'all 0.25s',
+            }}
+          >
+            {showDoneState && (
+              <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <polyline points="2,6 5,9 10,3"/>
+              </svg>
+            )}
+            {showDoneState ? 'done' : 'complete'}
+          </button>
+          <SparkleParticles sparkleKey={sparkleKey} />
         </div>
       )}
     </div>
@@ -699,12 +720,26 @@ export default function GrowPage() {
 
   // ── Toggle learn item done ────────────────────────────────────────────────
   function toggleLearnDone(id: string) {
-    setLearn(prev => prev.map(x => {
-      if (x.id !== id) return x
-      const next = (x.stage ?? 'exploring') === 'done' ? 'exploring' : 'done'
-      if (sbRef.current) sbRef.current.from('grow_items').update({ stage: next }).eq('id', id)
-      return { ...x, stage: next as GrowStage }
-    }))
+    const item = learn.find(x => x.id === id)
+    if (!item) return
+    const goingDone = (item.stage ?? 'exploring') !== 'done'
+
+    if (goingDone) {
+      // Delay so the sparkle animation plays before the item disappears into "completed"
+      setTimeout(() => {
+        setLearn(prev => prev.map(x => {
+          if (x.id !== id) return x
+          if (sbRef.current) sbRef.current.from('grow_items').update({ stage: 'done' }).eq('id', id)
+          return { ...x, stage: 'done' as GrowStage }
+        }))
+      }, 750)
+    } else {
+      setLearn(prev => prev.map(x => {
+        if (x.id !== id) return x
+        if (sbRef.current) sbRef.current.from('grow_items').update({ stage: 'exploring' }).eq('id', id)
+        return { ...x, stage: 'exploring' as GrowStage }
+      }))
+    }
   }
 
   function advanceReadStatus(id: string) {
@@ -848,7 +883,7 @@ export default function GrowPage() {
             action={<EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />}
           />
           {intents.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>no intentions yet — what do you want to grow toward?</p>
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>what do you want to grow toward this month? set your first intention.</p>
           ) : intents.map(item => (
             <IntentionRow
               key={item.id} item={item} editing={intentsEditing}
@@ -879,7 +914,7 @@ export default function GrowPage() {
           </div>
           {activeLearn.length === 0 ? (
             <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
-              {learnFilter === 'all' ? "no items yet — add something you're learning" : `nothing active in ${learnFilter}`}
+              {learnFilter === 'all' ? "what are you learning or working on right now? add it here." : `nothing active in ${learnFilter} — start something new`}
             </p>
           ) : activeLearn.map(item => (
             <LearnItemRow
@@ -929,7 +964,7 @@ export default function GrowPage() {
           </div>
           {filteredReading.length === 0 ? (
             <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
-              {readFilter === 'all' ? 'nothing on your list yet' : readFilter === 'want' ? 'nothing on the want-to-read list' : readFilter === 'reading' ? 'nothing in progress' : 'nothing finished yet'}
+              {readFilter === 'all' ? 'your reading list is empty — add a book, article, or anything worth your time.' : readFilter === 'want' ? "nothing on the want-to-read list yet — add what's calling to you" : readFilter === 'reading' ? "you're not actively reading anything — start something" : "nothing marked as finished yet — keep going"}
             </p>
           ) : filteredReading.map(item => (
             <ReadingItemRow
@@ -952,7 +987,7 @@ export default function GrowPage() {
             }
           />
           {thisWeekWins.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>no wins this week yet — add your first one</p>
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>every step forward counts — what did you do well this week?</p>
           ) : [...thisWeekWins].reverse().map(w => (
             <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />
           ))}

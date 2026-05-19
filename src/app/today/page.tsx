@@ -27,6 +27,7 @@ import {
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -1097,7 +1098,21 @@ export default function TodayPage() {
             </div>
 
             {/* ── Schedule sections — title outside, cards inside ── */}
-            {sections.map(section => {
+            {!loaded && (
+              <div style={{ marginBottom: 10 }}>
+                {[80, 60, 75].map((w, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '11px 14px', marginBottom: 6 }}>
+                    <Skeleton width={38} height={38} borderRadius={10} />
+                    <div style={{ flex: 1 }}>
+                      <Skeleton width={`${w}%`} height={13} borderRadius={6} style={{ marginBottom: 5 }} />
+                      <Skeleton width="35%" height={11} borderRadius={5} />
+                    </div>
+                    <Skeleton width={20} height={20} borderRadius="50%" />
+                  </div>
+                ))}
+              </div>
+            )}
+            {loaded && sections.map(section => {
               const meta      = getSectionMeta(section.id as SectionId)
               const isRoutine = section.id !== 'main'
               const sid       = section.id as SectionId
@@ -1161,7 +1176,7 @@ export default function TodayPage() {
                         <SortableContext items={section.cards.map(c => c.id)} strategy={verticalListSortingStrategy}>
                           {section.cards.length === 0 && (
                             <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '4px 0 8px' }}>
-                              nothing here yet — tap + to add
+                              your day is open — add a task or describe it above to generate your schedule
                             </p>
                           )}
                           {section.cards.map(card => (

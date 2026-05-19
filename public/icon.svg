@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="120" fill="#FDF0F0"/>
+  <!-- petals -->
+  <ellipse cx="256" cy="185" rx="28" ry="52" fill="#EEC8C8" opacity="0.9"/>
+  <ellipse cx="327" cy="256" rx="52" ry="28" fill="#EEC8C8" opacity="0.9"/>
+  <ellipse cx="256" cy="327" rx="28" ry="52" fill="#EEC8C8" opacity="0.9"/>
+  <ellipse cx="185" cy="256" rx="52" ry="28" fill="#EEC8C8" opacity="0.9"/>
+  <!-- center -->
+  <circle cx="256" cy="256" r="36" fill="#C47880"/>
+  <circle cx="256" cy="256" r="16" fill="#8A5868"/>
+</svg>

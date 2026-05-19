@@ -5,8 +5,9 @@ import { useRef, useState } from 'react'
 const COLORS = ['#c47880', '#a888d0', '#7ab8a0', '#e8b070', '#8a5868', '#80b0d0']
 
 const KEYFRAME = `@keyframes sp-fly {
-  0%   { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--sp-x)), calc(-50% + var(--sp-y))) scale(0); }
+  0%   { opacity: 1; transform: translate(-50%,-50%) rotate(45deg) scale(1.2); }
+  60%  { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sp-x)), calc(-50% + var(--sp-y))) rotate(45deg) scale(0); }
 }`
 
 export function useSparkle() {
@@ -16,22 +17,22 @@ export function useSparkle() {
   function trigger() {
     if (timerRef.current) clearTimeout(timerRef.current)
     setKey(k => k + 1)
-    timerRef.current = setTimeout(() => setKey(0), 700)
+    timerRef.current = setTimeout(() => setKey(0), 950)
   }
 
   return { sparkleKey: key, trigger }
 }
 
-const SIZES  = [4, 3, 3.5, 2.5, 4, 3, 3.5, 2.5]
-const DELAYS = [0, 22, 10, 32, 5, 28, 16, 38]
+const SIZES  = [5, 3.5, 4.5, 3, 5, 3.5, 4, 3]
+const DELAYS = [0, 30, 15, 45, 8, 38, 22, 52]
 
 export function SparkleParticles({ sparkleKey }: { sparkleKey: number }) {
   if (!sparkleKey) return null
 
   const count = 8
   const particles = Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * 360 + (i % 2 === 0 ? 12 : -8)
-    const dist  = 14 + (i % 3) * 7
+    const angle = (i / count) * 360 + (i % 2 === 0 ? 15 : -10)
+    const dist  = 18 + (i % 3) * 9
     const rad   = (angle * Math.PI) / 180
     return {
       x:     Math.round(Math.cos(rad) * dist),
@@ -55,12 +56,12 @@ export function SparkleParticles({ sparkleKey }: { sparkleKey: number }) {
             style={{
               position: 'absolute', top: '50%', left: '50%',
               width: p.size, height: p.size,
-              borderRadius: '50%', background: p.color,
+              borderRadius: '1px', background: p.color,
               '--sp-x': `${p.x}px`,
               '--sp-y': `${p.y}px`,
               animationName: 'sp-fly',
-              animationDuration: '540ms',
-              animationTimingFunction: 'cubic-bezier(0.2, 0.8, 0.3, 1)',
+              animationDuration: '780ms',
+              animationTimingFunction: 'cubic-bezier(0.15, 0.85, 0.25, 1)',
               animationFillMode: 'forwards',
               animationDelay: `${p.delay}ms`,
             } as React.CSSProperties}

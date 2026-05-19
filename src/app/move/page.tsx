@@ -12,8 +12,10 @@ import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import { ICONS } from '@/lib/icons'
 import { tryCreateClient } from '@/lib/supabase'
+import { localDateStr } from '@/lib/schedule'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -308,19 +310,35 @@ function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
 }
 
 function HabitsSection({
-  habits, editing,
+  habits, editing, loading,
   onToggle, onEdit, onDelete,
 }: {
   habits: Habit[]
   editing: boolean
+  loading: boolean
   onToggle: (id: string) => void
   onEdit: (h: Habit) => void
   onDelete: (id: string) => void
 }) {
+  if (loading) {
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: 14 }}>
+            <Skeleton width={28} height={28} borderRadius="50%" style={{ marginBottom: 8 }} />
+            <Skeleton width="70%" height={12} borderRadius={5} style={{ marginBottom: 5 }} />
+            <Skeleton width="50%" height={10} borderRadius={4} style={{ marginBottom: 8 }} />
+            <Skeleton width={16} height={16} borderRadius="50%" />
+          </div>
+        ))}
+      </div>
+    )
+  }
+
   if (!habits.length) {
     return (
       <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
-        no habits yet — add your first one
+        no habits yet — tap edit then + to build your first streak
       </p>
     )
   }
@@ -723,6 +741,7 @@ function DashedAddBtn({ label, onClick }: { label: string; onClick: () => void }
 }
 
 const WEEK_START = getMondayOfWeek()
+const TODAY_DATE = localDateStr()
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
@@ -730,6 +749,7 @@ export default function MovePage() {
   // Habits
   const [habits, setHabits]               = useState<Habit[]>(DEFAULT_HABITS)
   const [habitsEditing, setHabitsEditing] = useState(false)
+  const [habitsLoading, setHabitsLoading] = useState(true)
   const [habitModal, setHabitModal]       = useState<{ habit?: Habit } | null>(null)
   const [habitName, setHabitName]         = useState('')
   const [habitIcon, setHabitIcon]         = useState(0)
@@ -788,7 +808,7 @@ export default function MovePage() {
           // Load workouts + habits + settings in parallel
           const [{ data: habitsData }, { data: completions }, { data: wData }, { data: settingsData }] = await Promise.all([
             sb.from('habits').select('id, name, icon, streak').eq('user_id', user.id).order('created_at'),
-            sb.from('habit_completions').select('habit_id').eq('user_id', user.id).eq('date', WEEK_START),
+            sb.from('habit_completions').select('habit_id').eq('user_id', user.id).eq('date', TODAY_DATE),
             sb.from('user_workouts').select('workouts, workout_done').eq('user_id', user.id).maybeSingle(),
             sb.from('user_settings').select('last_period_date, cycle_length, body_stats').eq('user_id', user.id).maybeSingle(),
           ])
@@ -819,6 +839,7 @@ export default function MovePage() {
               streak:  h.streak,
               done:    doneSet.has(h.id),
             })))
+            setHabitsLoading(false)
           } else if (!habitsData?.length) {
             // First time — seed default habits into DB
             const inserts = DEFAULT_HABITS.map(h => ({
@@ -837,6 +858,7 @@ export default function MovePage() {
                 done:    false,
               })))
             }
+            setHabitsLoading(false)
           }
           return
         }
@@ -844,6 +866,7 @@ export default function MovePage() {
       // Unauthenticated
       lsOnly.current = true
       setHabits(readKey('habits', DEFAULT_HABITS))
+      setHabitsLoading(false)
       setWorkouts(readKey('workouts', DEFAULT_WORKOUTS))
       setWorkoutDone(readKey('workoutDone', {}))
       setWorkoutsLoaded(true)
@@ -888,12 +911,12 @@ export default function MovePage() {
       const sb = sbRef.current
       if (nowDone) {
         await sb.from('habit_completions').upsert(
-          { user_id: userIdRef.current, habit_id: id, date: WEEK_START },
+          { user_id: userIdRef.current, habit_id: id, date: TODAY_DATE },
           { onConflict: 'habit_id,date' }
         )
       } else {
         await sb.from('habit_completions')
-          .delete().eq('habit_id', id).eq('user_id', userIdRef.current).eq('date', WEEK_START)
+          .delete().eq('habit_id', id).eq('user_id', userIdRef.current).eq('date', TODAY_DATE)
       }
       await sb.from('habits').update({ streak: newStreak }).eq('id', id)
     }
@@ -1081,7 +1104,7 @@ export default function MovePage() {
             title="daily habits"
             action={
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.55, letterSpacing: '0.3px' }}>resets monday</span>
+                <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.55, letterSpacing: '0.3px' }}>resets daily</span>
                 <EditToggle editing={habitsEditing} onToggle={() => setHabitsEditing(e => !e)} />
               </div>
             }
@@ -1089,6 +1112,7 @@ export default function MovePage() {
           <HabitsSection
             habits={habits}
             editing={habitsEditing}
+            loading={habitsLoading}
             onToggle={toggleHabit}
             onEdit={openHabitModal}
             onDelete={deleteHabit}
