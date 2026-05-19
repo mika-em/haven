@@ -1,11 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="120" fill="#FDF0F0"/>
-  <!-- petals -->
-  <ellipse cx="256" cy="185" rx="28" ry="52" fill="#EEC8C8" opacity="0.9"/>
-  <ellipse cx="327" cy="256" rx="52" ry="28" fill="#EEC8C8" opacity="0.9"/>
-  <ellipse cx="256" cy="327" rx="28" ry="52" fill="#EEC8C8" opacity="0.9"/>
-  <ellipse cx="185" cy="256" rx="52" ry="28" fill="#EEC8C8" opacity="0.9"/>
-  <!-- center -->
-  <circle cx="256" cy="256" r="36" fill="#C47880"/>
-  <circle cx="256" cy="256" r="16" fill="#8A5868"/>
+  <defs>
+    <radialGradient id="bg" cx="40%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#FDF8F8"/>
+      <stop offset="100%" stop-color="#F5E4E4"/>
+    </radialGradient>
+    <radialGradient id="petalFront" cx="50%" cy="20%" r="75%">
+      <stop offset="0%" stop-color="#F8DEDE"/>
+      <stop offset="100%" stop-color="#E4B4BC"/>
+    </radialGradient>
+    <radialGradient id="petalBack" cx="50%" cy="20%" r="75%">
+      <stop offset="0%" stop-color="#E0B8C0"/>
+      <stop offset="100%" stop-color="#C8949C"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="115" fill="url(#bg)"/>
+
+  <!-- Back petals (offset 36° so they peek between front petals) -->
+  <ellipse cx="256" cy="188" rx="38" ry="78" fill="url(#petalBack)" opacity="0.75" transform="rotate(36,  256,256)"/>
+  <ellipse cx="256" cy="188" rx="38" ry="78" fill="url(#petalBack)" opacity="0.75" transform="rotate(108, 256,256)"/>
+  <ellipse cx="256" cy="188" rx="38" ry="78" fill="url(#petalBack)" opacity="0.75" transform="rotate(180, 256,256)"/>
+  <ellipse cx="256" cy="188" rx="38" ry="78" fill="url(#petalBack)" opacity="0.75" transform="rotate(252, 256,256)"/>
+  <ellipse cx="256" cy="188" rx="38" ry="78" fill="url(#petalBack)" opacity="0.75" transform="rotate(324, 256,256)"/>
+
+  <!-- Front petals -->
+  <ellipse cx="256" cy="186" rx="44" ry="82" fill="url(#petalFront)" transform="rotate(0,   256,256)"/>
+  <ellipse cx="256" cy="186" rx="44" ry="82" fill="url(#petalFront)" transform="rotate(72,  256,256)"/>
+  <ellipse cx="256" cy="186" rx="44" ry="82" fill="url(#petalFront)" transform="rotate(144, 256,256)"/>
+  <ellipse cx="256" cy="186" rx="44" ry="82" fill="url(#petalFront)" transform="rotate(216, 256,256)"/>
+  <ellipse cx="256" cy="186" rx="44" ry="82" fill="url(#petalFront)" transform="rotate(288, 256,256)"/>
+
+  <!-- Centre -->
+  <circle cx="256" cy="256" r="52" fill="#C47880"/>
+  <circle cx="256" cy="256" r="26" fill="#8A5868"/>
+  <circle cx="256" cy="256" r="10" fill="#C47880" opacity="0.6"/>
 </svg>
