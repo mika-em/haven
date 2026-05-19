@@ -137,19 +137,19 @@ function MoodStats({ checkIns }: { checkIns: CheckIn[] }) {
   return (
     <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
       {streak > 0 && (
-        <div style={{ flex: 1, background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 16, padding: '12px 14px', textAlign: 'center' }}>
+        <div style={{ flex: 1, background: 'var(--glass)', border: 'none', borderRadius: 16, padding: '12px 14px', textAlign: 'center' }}>
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, color: 'var(--plum)', fontWeight: 400, lineHeight: 1 }}>{streak}</div>
           <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 4 }}>day streak</div>
         </div>
       )}
       {topMood && MOOD_STYLE[topMood as keyof typeof MOOD_STYLE] && (
-        <div style={{ flex: 1, background: MOOD_STYLE[topMood as keyof typeof MOOD_STYLE].bg, border: '1px solid rgba(255,255,255,0.85)', borderRadius: 16, padding: '12px 14px', textAlign: 'center' }}>
+        <div style={{ flex: 1, background: MOOD_STYLE[topMood as keyof typeof MOOD_STYLE].bg, border: 'none', borderRadius: 16, padding: '12px 14px', textAlign: 'center' }}>
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 16, color: MOOD_STYLE[topMood as keyof typeof MOOD_STYLE].color, fontWeight: 500, lineHeight: 1.2 }}>{topMood}</div>
           <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 4 }}>most common</div>
         </div>
       )}
       {avgEnergy && (
-        <div style={{ flex: 1, background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 16, padding: '12px 14px', textAlign: 'center' }}>
+        <div style={{ flex: 1, background: 'var(--glass)', border: 'none', borderRadius: 16, padding: '12px 14px', textAlign: 'center' }}>
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, color: 'var(--plum)', fontWeight: 400, lineHeight: 1 }}>{avgEnergy}</div>
           <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 4 }}>avg energy (7d)</div>
         </div>
@@ -209,7 +209,7 @@ function WheelInsights({ entries }: { entries: WheelEntry[] }) {
 
   if (entries.length === 0) {
     return (
-      <div style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '24px 18px', textAlign: 'center' }}>
+      <div style={{ background: 'var(--glass)', border: 'none', borderRadius: 20, padding: '24px 18px', textAlign: 'center' }}>
         <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', margin: 0 }}>
           complete a wheel check-in on the Self tab to see trends here
         </p>
@@ -230,7 +230,7 @@ function WheelInsights({ entries }: { entries: WheelEntry[] }) {
   return (
     <div>
       {/* Period switcher */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 18, padding: 4, borderRadius: 14, background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', width: 'fit-content' }}>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 18, padding: 4, borderRadius: 14, background: 'var(--glass)', border: 'none', width: 'fit-content' }}>
         {(['weekly', 'monthly', 'quarterly'] as Period[]).map(p => (
           <button key={p} onClick={() => setPeriod(p)} style={{ position: 'relative', padding: '6px 14px', borderRadius: 10, border: 'none', background: period === p ? 'var(--plum)' : 'transparent', color: period === p ? 'rgba(255,248,248,0.95)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 10, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', cursor: 'pointer', transition: 'all 0.2s' }}>
             {p}
@@ -291,7 +291,7 @@ function WheelInsights({ entries }: { entries: WheelEntry[] }) {
             <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10, opacity: 0.7 }}>reflections</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {areasWithNotes.map(area => (
-                <div key={area.id} style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14, padding: '12px 14px' }}>
+                <div key={area.id} style={{ background: 'var(--glass)', border: 'none', borderRadius: 14, padding: '12px 14px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <div style={{ width: 7, height: 7, borderRadius: '50%', background: area.color }} />
@@ -315,7 +315,7 @@ function WheelInsights({ entries }: { entries: WheelEntry[] }) {
       <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12, opacity: 0.7 }}>
         trends · {aggregated.length} {period === 'weekly' ? 'weeks' : period === 'monthly' ? 'months' : 'quarters'}
       </div>
-      <div style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ background: 'var(--glass)', border: 'none', borderRadius: 20, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {WHEEL_AREAS.map(area => {
           const vals   = aggregated.map(e => e.scores[area.id] ?? 5)
           const latest = vals[idx]
@@ -386,13 +386,13 @@ export default function TrendsPage() {
         {/* ── Mood history ── */}
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>mood — last 28 days</div>
         {checkIns.length === 0 ? (
-          <div style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '20px 18px', marginBottom: 20, textAlign: 'center' }}>
+          <div style={{ background: 'var(--glass)', border: 'none', borderRadius: 20, padding: '20px 18px', marginBottom: 20, textAlign: 'center' }}>
             <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', margin: 0 }}>
               start checking in daily to see your mood history
             </p>
           </div>
         ) : (
-          <div style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '16px 18px', marginBottom: 20 }}>
+          <div style={{ background: 'var(--glass)', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 20 }}>
             <MoodGrid checkIns={checkIns} />
           </div>
         )}

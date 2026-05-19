@@ -47,7 +47,7 @@ function HabitEditorList({ habits, onAdd, onEdit, onDelete }: {
           return (
             <div key={h.id} style={{
               background: 'var(--glass)', backdropFilter: 'blur(12px)',
-              border: '1px solid rgba(255,255,255,0.85)', borderRadius: 16,
+              border: 'none', borderRadius: 16,
               padding: 14, position: 'relative',
             }}>
               {/* Edit / delete */}
@@ -165,7 +165,7 @@ function RoutineList({ cards, onAdd, onEdit, onDelete }: {
           <div key={card.id} style={{
             display: 'flex', alignItems: 'center', gap: 10,
             background: 'var(--glass)', backdropFilter: 'blur(12px)',
-            border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14,
+            border: 'none', borderRadius: 14,
             padding: '11px 14px', marginBottom: 6,
           }}>
             <div style={{ minWidth: 40, textAlign: 'right', flexShrink: 0 }}>

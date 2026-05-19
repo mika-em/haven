@@ -153,7 +153,7 @@ function RoutineSection({ title, cards, onAdd, onEdit, onDelete, onReorder }: {
           <div key={card.id} style={{
             display: 'flex', alignItems: 'center', gap: 10,
             background: 'var(--glass)', backdropFilter: 'blur(12px)',
-            border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14,
+            border: 'none', borderRadius: 14,
             padding: '11px 14px', marginBottom: 6,
           }}>
             {/* Time */}

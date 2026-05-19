@@ -386,7 +386,7 @@ function BreathingCard() {
   useEffect(() => () => clearTimer(), [])
 
   return (
-    <div style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: 20, marginBottom: 10, textAlign: 'center' }}>
+    <div style={{ background: 'var(--glass)', border: 'none', borderRadius: 20, padding: 20, marginBottom: 10, textAlign: 'center' }}>
       <div
         style={{
           width: 76, height: 76, borderRadius: '50%', margin: '28px auto 44px',
@@ -603,14 +603,14 @@ export default function SelfPage() {
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>self</div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-              {getGreeting()}, <em style={{ color: 'var(--rose)' }}>how are you?</em>
+              {getGreeting()}, <em style={{ color: '#8858a8' }}>how are you?</em>
             </div>
           </div>
 
           {/* ── Daily check-in — first because it's the primary action ── */}
           <SectionHeader title="today's check-in" />
           {todayCI ? (
-            <div style={{ background: MOOD_CARD_BG[todayCI.mood], backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+            <div style={{ background: MOOD_CARD_BG[todayCI.mood], backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', background: MOOD_STYLE[todayCI.mood].bg, color: MOOD_STYLE[todayCI.mood].color, padding: '2px 8px', borderRadius: 6 }}>
@@ -647,7 +647,7 @@ export default function SelfPage() {
               )}
             </div>
           ) : (
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '22px 18px', marginBottom: 10, textAlign: 'center' }}>
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '22px 18px', marginBottom: 10, textAlign: 'center' }}>
               <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: '0 0 14px', lineHeight: 1.5 }}>
                 you haven&apos;t checked in yet today
               </p>
@@ -658,17 +658,18 @@ export default function SelfPage() {
           )}
 
           {/* ── 7-day mood strip — context for the check-in ── */}
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '14px 18px', marginBottom: 10 }}>
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '14px 18px', marginBottom: 10 }}>
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 14 }}>this week</div>
             {/* Connecting line + dots rendered together in SVG for precise alignment */}
             <svg viewBox="0 0 280 54" width="100%" style={{ display: 'block', overflow: 'visible' }}>
               {(() => {
-                const STEP = 280 / 6  // spacing between 7 points (0..6)
-                const CY   = 18       // dot center y
+                const R    = 14
+                const STEP = (280 - R * 2) / 6  // inset so first/last circles stay within viewBox
+                const CY   = 18
                 const dots = last7.map((date, i) => {
                   const ci = ciByDate[date]
                   const ms = ci ? MOOD_STYLE[ci.mood] : null
-                  return { x: i * STEP, ms, isToday: date === t, letter: getDayLetter(date) }
+                  return { x: R + i * STEP, ms, isToday: date === t, letter: getDayLetter(date) }
                 })
                 // Connecting line segments between filled dots
                 const segments: { x1:number; y1:number; x2:number; y2:number; color:string }[] = []
@@ -708,7 +709,7 @@ export default function SelfPage() {
           {snapshot && (
             <>
               <SectionHeader title="today at a glance" />
-              <div style={{ background: 'linear-gradient(135deg, rgba(168,187,160,0.1), rgba(168,184,208,0.08))', border: '1px solid rgba(255,255,255,0.7)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+              <div style={{ background: 'linear-gradient(135deg, rgba(168,187,160,0.1), rgba(168,184,208,0.08))', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
                 <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
                   {snapshot.habitsTotal > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
@@ -748,7 +749,7 @@ export default function SelfPage() {
               </Link>
             }
           />
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
             {latestWheel ? (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <WheelChart scores={latestWheel.scores} size={220} />
@@ -773,7 +774,7 @@ export default function SelfPage() {
 
           {/* ── Brain dump — daily mental clearing before thought parking ── */}
           <SectionHeader title="brain dump" />
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '14px 16px', marginBottom: 10 }}>
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '14px 16px', marginBottom: 10 }}>
             {brainDumpEditing ? (
               <>
                 <textarea
@@ -817,7 +818,7 @@ export default function SelfPage() {
               </button>
             }
           />
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '14px 16px', marginBottom: 10 }}>
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '14px 16px', marginBottom: 10 }}>
             <p style={{ fontSize: 11, color: 'var(--soft)', margin: '0 0 10px', lineHeight: 1.5, fontStyle: 'italic', opacity: 0.8 }}>
               park anxious or looping thoughts here — getting them out of your head is enough.
             </p>

@@ -246,7 +246,7 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onAdvanceStage }: {
   const category = item.category ?? 'other'
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
       <div style={{ marginTop: 1, flexShrink: 0 }}><IconBubble iconIdx={item.iconIdx} size={28} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 500, color: stage === 'done' ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: stage === 'done' ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
@@ -296,7 +296,7 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
   }
 
   return (
-    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
 
       {/* Main row */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
@@ -393,7 +393,7 @@ function ReadingItemRow({ item, editing, onEdit, onDelete, onAdvanceStatus }: {
   const typeStyle   = READ_TYPE_STYLE[item.readType]
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
       <div style={{ width: 7, height: 7, borderRadius: '50%', background: typeStyle.color, flexShrink: 0, marginTop: 6, opacity: 0.7 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 500, color: item.status === 'done' ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: item.status === 'done' ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
@@ -468,7 +468,7 @@ function PomodoroCard() {
   useEffect(() => () => clearTimer(), [])
 
   return (
-    <div style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: 20, marginBottom: 10, textAlign: 'center' }}>
+    <div style={{ background: 'var(--glass)', border: 'none', borderRadius: 20, padding: 20, marginBottom: 10, textAlign: 'center' }}>
       <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>{mode.label}</div>
       <div style={{ position: 'relative', width: 80, height: 80, margin: '0 auto 14px' }}>
         <svg width="80" height="80" viewBox="0 0 80 80" style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)' }}>
@@ -794,7 +794,7 @@ export default function GrowPage() {
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>grow</div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-              learning &amp; <em style={{ color: 'var(--rose)' }}>becoming</em>
+              learning &amp; <em style={{ color: '#b8882a' }}>becoming</em>
             </div>
           </div>
 
@@ -900,7 +900,7 @@ export default function GrowPage() {
             const isPromptDay = dow === 0 || dow === 1
             if (!isPromptDay && !promptResponse) return null
             return (
-              <div style={{ background: 'linear-gradient(135deg, rgba(196,120,128,0.06), rgba(138,88,104,0.04))', border: '1px solid rgba(255,255,255,0.7)', borderRadius: 20, padding: '18px 18px', marginBottom: 22 }}>
+              <div style={{ background: 'linear-gradient(135deg, rgba(196,120,128,0.06), rgba(138,88,104,0.04))', border: 'none', borderRadius: 20, padding: '18px 18px', marginBottom: 22 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>this week&rsquo;s prompt</div>
                   {isPromptDay && promptResponse && !promptEditing && (

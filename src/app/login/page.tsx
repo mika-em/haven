@@ -64,7 +64,7 @@ export default function LoginPage() {
         <div
           style={{
             background: 'var(--glass)', backdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255,255,255,0.85)', borderRadius: 24,
+            border: 'none', borderRadius: 24,
             padding: '28px 26px',
             boxShadow: '0 4px 32px rgba(196,120,128,0.1)',
           }}

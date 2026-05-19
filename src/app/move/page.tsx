@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Waves, Sprout, Sun, Moon, Sparkles } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
@@ -64,27 +66,11 @@ const AFFIRMATIONS = [
   'Every workout is a deposit in your health account.',
 ]
 
-const CYCLE_PHASES = [
-  {
-    label: 'menstrual',
-    note: 'rest is not laziness right now. iron-rich foods, gentle movement, go slow.',
-    icon: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>',
-  },
-  {
-    label: 'follicular',
-    note: 'energy rising — great window for hard cognitive work. iron-rich foods support you.',
-    icon: '<path d="M12 2c0 0-2 3-2 6s2 6 2 6 2-3 2-6-2-6-2-6z"/><path d="M6 12c0 0 2-2 6-2s6 2 6 2"/>',
-  },
-  {
-    label: 'ovulation',
-    note: 'peak energy and confidence. your best window for presentations and hard conversations.',
-    icon: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>',
-  },
-  {
-    label: 'luteal',
-    note: 'energy dropping — prioritize rest, nourishing food, and lighter tasks.',
-    icon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
-  },
+const CYCLE_PHASES: { label: string; note: string; Icon: LucideIcon }[] = [
+  { label: 'menstrual',  note: 'rest is not laziness right now. iron-rich foods, gentle movement, go slow.',                                       Icon: Waves    },
+  { label: 'follicular', note: 'energy rising — great window for hard cognitive work. iron-rich foods support you.',                               Icon: Sprout   },
+  { label: 'ovulation',  note: 'peak energy and confidence. your best window for presentations and hard conversations.',                            Icon: Sun      },
+  { label: 'luteal',     note: 'energy dropping — prioritize rest, nourishing food, and lighter tasks.',                                           Icon: Moon     },
 ]
 
 const DEFAULT_HABITS: Habit[] = [
@@ -188,7 +174,7 @@ function AffirmationCard() {
   return (
     <div style={{
       background: 'linear-gradient(135deg, rgba(196,120,128,0.08), rgba(138,88,104,0.06))',
-      border: '1px solid rgba(255,255,255,0.6)', borderRadius: 20,
+      borderRadius: 20,
       padding: '22px 18px', textAlign: 'center', marginBottom: 10,
     }}>
       <svg
@@ -253,7 +239,7 @@ function HabitsSection({
                 ? 'linear-gradient(135deg, rgba(168,187,160,0.25), rgba(168,187,160,0.12))'
                 : 'var(--glass)',
               backdropFilter: 'blur(12px)',
-              border: `1px solid ${h.done ? 'rgba(168,187,160,0.45)' : 'rgba(255,255,255,0.85)'}`,
+              border: h.done ? '1px solid rgba(168,187,160,0.45)' : 'none',
               borderRadius: 16, padding: 14,
               cursor: editing ? 'default' : 'pointer',
               transition: 'all 0.2s',
@@ -372,7 +358,7 @@ function WorkoutWeekStrip({ workouts, workoutDone, activeDay, onSelectDay }: {
   onSelectDay: (d: Day) => void
 }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 2px' }}>
       {DAYS.map(d => {
         const exs    = workouts[d] ?? []
         const col    = WORKOUT_COLOR[getDayType(exs)]
@@ -381,24 +367,24 @@ function WorkoutWeekStrip({ workouts, workoutDone, activeDay, onSelectDay }: {
 
         return (
           <button key={d} onClick={() => onSelectDay(d)}
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, flex: 1, background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px', minWidth: 0 }}>
-            <div style={{ position: 'relative', width: 32, height: 32 }}>
-              {active && (
-                <motion.div layoutId="active-day-ring"
-                  style={{ position: 'absolute', inset: -3, borderRadius: '50%', background: 'var(--plum)' }}
-                  transition={{ type: 'spring', stiffness: 350, damping: 30 }} />
-              )}
-              <div style={{ position: 'relative', width: 32, height: 32, borderRadius: '50%', overflow: 'hidden', background: active ? col.bg : (exs.length > 0 ? col.bg : 'rgba(196,120,128,0.06)'), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, flex: 1, background: 'none', border: 'none', cursor: 'pointer', padding: '0 3px', minWidth: 0 }}>
+            {/* Outer ring wrapper — gives the boxShadow room to render without being clipped */}
+            <div style={{ padding: 3, flexShrink: 0 }}>
+              <motion.div
+                animate={{ boxShadow: active ? `0 0 0 2px ${col.accent}` : '0 0 0 0px transparent', opacity: active ? 1 : 0.6 }}
+                transition={{ type: 'spring', stiffness: 350, damping: 30 }}
+                style={{ position: 'relative', width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', background: exs.length > 0 ? col.bg : 'rgba(196,120,128,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
                 {prog.total > 0 && !active && (
-                  <motion.div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: col.accent, opacity: 0.3 }}
+                  <motion.div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: col.accent, opacity: 0.28 }}
                     animate={{ height: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
                 )}
                 {prog.total > 0 && prog.n === prog.total && (
-                  <span style={{ position: 'relative', fontSize: 11, color: col.accent }}>✓</span>
+                  <span style={{ position: 'relative', fontSize: 12, color: col.accent }}>✓</span>
                 )}
-              </div>
+              </motion.div>
             </div>
-            <span style={{ fontSize: 9, fontWeight: active ? 700 : 400, color: active ? 'var(--plum)' : 'var(--soft)', letterSpacing: '0.3px' }}>
+            <span style={{ fontSize: 9, fontWeight: active ? 700 : 400, color: active ? col.accent : 'var(--soft)', letterSpacing: '0.3px' }}>
               {d}
             </span>
           </button>
@@ -677,11 +663,7 @@ function CycleSection({ lastPeriodDate, cycleLength, onSetup }: {
                 opacity: i === info.phase ? 1 : 0.38,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
-                <svg viewBox="0 0 24 24" width={16} height={16} fill="none"
-                  stroke={i === info.phase ? 'var(--rose)' : 'var(--soft)'}
-                  strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-                  dangerouslySetInnerHTML={{ __html: p.icon }}
-                />
+                <p.Icon size={16} stroke={i === info.phase ? 'var(--rose)' : 'var(--soft)'} strokeWidth={1.8} />
               </div>
             ))}
           </div>
@@ -1063,7 +1045,7 @@ export default function MovePage() {
               move
             </div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-              body &amp; <em style={{ color: 'var(--rose)' }}>habits</em>
+              body &amp; <em style={{ color: '#6a9a68' }}>habits</em>
             </div>
           </div>
 
@@ -1113,17 +1095,29 @@ export default function MovePage() {
               </div>
             }
           />
-          <WorkoutSection
-            workouts={workouts}
-            workoutDone={workoutDone}
-            activeDay={activeDay}
-            editing={workoutEditing}
-            onSelectDay={setActiveDay}
-            onToggleDone={toggleWorkoutDone}
-            onEdit={openExModal}
-            onDelete={deleteExercise}
-          />
-          {workoutEditing && <DashedAddBtn label="+ add exercise" onClick={() => openExModal()} />}
+          {generating ? (
+            <div style={{ background: 'linear-gradient(135deg, rgba(168,184,208,0.15), rgba(196,120,128,0.08))', borderRadius: 20, padding: '32px 20px', textAlign: 'center', marginBottom: 10 }}>
+              <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
+              <Sparkles size={26} color="#4868a8" style={{ display: 'block', margin: '0 auto 12px', animation: 'sparkle-pulse 1.6s ease-in-out infinite' }} />
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: 0 }}>
+                building your week...
+              </p>
+            </div>
+          ) : (
+            <>
+              <WorkoutSection
+                workouts={workouts}
+                workoutDone={workoutDone}
+                activeDay={activeDay}
+                editing={workoutEditing}
+                onSelectDay={setActiveDay}
+                onToggleDone={toggleWorkoutDone}
+                onEdit={openExModal}
+                onDelete={deleteExercise}
+              />
+              {workoutEditing && <DashedAddBtn label="+ add exercise" onClick={() => openExModal()} />}
+            </>
+          )}
 
           {/* ── Body awareness ── */}
           <SectionHeader title="body awareness" />

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { Sun, Star, Moon, Sparkles } from 'lucide-react'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import IconBubble from '@/components/ui/IconBubble'
@@ -41,6 +42,8 @@ function getTargetSection(time: string, morningEndMins: number, eveningCutoffMin
 
 interface Section { id: string; title: string; cards: Card[] }
 
+interface QuickTask { id: string; text: string; done: boolean }
+
 type ModalState =
   | { type: 'add-card'; prefillTime?: string }
   | { type: 'edit-card'; card: Card }
@@ -57,6 +60,30 @@ function ensureSections(raw: Section[]): Section[] {
   const byId: Record<string, Section> = {}
   for (const s of raw) byId[s.id] = s
   return FIXED_SECTIONS.map(id => byId[id] ?? { id, title: '', cards: [] })
+}
+
+// Always rebuild morning/evening from the current routine templates so that
+// edits in the Routines page are immediately reflected. The main section is
+// taken from the stored schedule unchanged. Done-states for routine cards are
+// preserved by matching on card id.
+function mergeRoutines(stored: Section[]): Section[] {
+  const { morning, evening } = readRoutines()
+  const fresh = buildFreshDay(morning, evening)
+  const storedById: Record<string, Section> = {}
+  for (const s of stored) storedById[s.id] = s
+
+  return fresh.map(s => {
+    if (s.id === 'main') {
+      // use saved main cards entirely (the user's daily tasks)
+      return storedById['main'] ?? s
+    }
+    // morning / evening: use template cards but restore today's done-state by card id
+    const savedSection = storedById[s.id]
+    if (!savedSection) return s
+    const doneById: Record<string, boolean> = {}
+    for (const c of savedSection.cards) doneById[c.id] = c.done
+    return { ...s, cards: s.cards.map(c => ({ ...c, done: doneById[c.id] ?? false })) }
+  })
 }
 
 
@@ -92,7 +119,7 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete }: {
         ? 'linear-gradient(135deg,rgba(168,184,208,0.2),rgba(196,120,128,0.08))'
         : 'var(--glass)',
       backdropFilter: 'blur(12px)',
-      border: card.highlight ? '1.5px solid rgba(168,184,208,0.35)' : '1px solid rgba(255,255,255,0.85)',
+      border: card.highlight ? '1.5px solid rgba(168,184,208,0.35)' : 'none',
       borderRadius: 14, padding: '11px 14px', marginBottom: 6,
       opacity: card.done ? 0.28 : 1, transition: 'opacity 0.2s',
     }}>
@@ -136,7 +163,7 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete }: {
 
 // ── SectionBlock ──────────────────────────────────────────────────────────────
 
-function SectionBlock({ section, title, subtitle, editing, onToggleEdit, onToggleCard, onEditCard, onDeleteCard, onAdd, onEditSubtitle, routinesHref }: {
+function SectionBlock({ section, title, subtitle, editing, onToggleEdit, onToggleCard, onEditCard, onDeleteCard, onAdd, onEditSubtitle, routinesHref, inCard, noHeader }: {
   section: Section
   title: string
   subtitle: string
@@ -147,55 +174,33 @@ function SectionBlock({ section, title, subtitle, editing, onToggleEdit, onToggl
   onDeleteCard: (id: string) => void
   onAdd: () => void
   onEditSubtitle?: () => void
-  routinesHref?: string   // when set, shows an "edit routines" button in the header
+  routinesHref?: string
+  inCard?: boolean
+  noHeader?: boolean
 }) {
   const hasTitle = title.length > 0
   return (
     <div>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 0 10px' }}>
+      {/* Header — suppressed when rendered outside the card via noHeader */}
+      {!noHeader && <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: inCard ? '14px 0 10px' : '22px 0 10px' }}>
         {hasTitle && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>
-              {title}
-            </span>
-            {routinesHref && (
-              <Link
-                href={routinesHref}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 3,
-                  background: 'rgba(196,120,128,0.08)',
-                  border: '1px solid rgba(196,120,128,0.2)',
-                  borderRadius: 7, padding: '2px 7px',
-                  fontSize: 9, fontWeight: 600, letterSpacing: '0.4px',
-                  textTransform: 'uppercase', color: 'var(--soft)',
-                  textDecoration: 'none', fontFamily: 'DM Sans, sans-serif',
-                  transition: 'all 0.15s',
-                }}
-              >
-                <svg viewBox="0 0 24 24" width={8} height={8} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                </svg>
-                edit routines
-              </Link>
-            )}
-          </div>
+          <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            {title}
+          </span>
         )}
         <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
         {subtitle && (onEditSubtitle ? (
-          <button onClick={onEditSubtitle} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: 3 }}>
+          <button onClick={onEditSubtitle} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
             <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.7, whiteSpace: 'nowrap', letterSpacing: '0.3px', textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>
               {subtitle}
             </span>
-            <svg viewBox="0 0 24 24" width={8} height={8} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.5 }}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           </button>
         ) : (
-          <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.6, whiteSpace: 'nowrap', letterSpacing: '0.3px' }}>
+          <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.6, whiteSpace: 'nowrap', letterSpacing: '0.3px', flexShrink: 0 }}>
             {subtitle}
           </span>
         ))}
-        <div style={{ display: 'flex', gap: 5 }}>
+        <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
           <button
             onClick={onAdd}
             style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '2px 8px', fontSize: 13, lineHeight: 1.4, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
@@ -208,8 +213,16 @@ function SectionBlock({ section, title, subtitle, editing, onToggleEdit, onToggl
           >
             {editing ? 'done' : 'edit'}
           </button>
+          {routinesHref && (
+            <Link href={routinesHref} title="edit routines" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', opacity: 0.6, textDecoration: 'none', flexShrink: 0 }}>
+              <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+              </svg>
+            </Link>
+          )}
         </div>
-      </div>
+      </div>}
 
       {section.cards.length === 0 && (
         <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '4px 0 8px' }}>
@@ -359,53 +372,115 @@ function Toast({ message }: { message: string }) {
   )
 }
 
-// ── Wake prompt ───────────────────────────────────────────────────────────────
+// ── Morning setup flow (3 steps: wake → intention → priorities) ───────────────
 
-function WakePrompt({ draft, onChangeDraft, onConfirm, onSkip }: {
-  draft: string
-  onChangeDraft: (t: string) => void
-  onConfirm: () => void
-  onSkip: () => void
+function MorningFlow({ initialWake, onDone }: {
+  initialWake: string
+  onDone: (data: { wakeTime: string; intention: string; priorities: string[] }) => void
 }) {
+  const [step,   setStep]   = useState<1 | 2 | 3>(1)
+  const [wake,   setWake]   = useState(initialWake)
+  const [intent, setIntent] = useState('')
+  const [p1, setP1] = useState('')
+  const [p2, setP2] = useState('')
+  const [p3, setP3] = useState('')
+
+  function finish() {
+    onDone({ wakeTime: wake || '07:30', intention: intent, priorities: [p1, p2, p3] })
+  }
+
+  const inputSt: React.CSSProperties = {
+    width: '100%', background: 'var(--glass)', backdropFilter: 'blur(16px)',
+    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 14,
+    padding: '13px 16px', fontSize: 15, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+  }
+
+  const primaryBtn: React.CSSProperties = {
+    width: '100%', padding: '14px', borderRadius: 16, border: 'none',
+    background: 'linear-gradient(135deg, var(--rose), var(--mauve))',
+    color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 15,
+    fontWeight: 600, cursor: 'pointer', marginBottom: 12,
+  }
+
+  const skipBtn: React.CSSProperties = {
+    width: '100%', background: 'none', border: 'none', fontSize: 12,
+    color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'center',
+  }
+
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px' }}>
-      <div style={{ width: '100%', maxWidth: 340, textAlign: 'center' }}>
-        <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 34, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6 }}>
-          good morning, Mika
-        </h1>
-        <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 32, lineHeight: 1.5 }}>
-          what time did you wake up?
-        </p>
-        <input
-          type="time"
-          value={draft}
-          onChange={e => onChangeDraft(e.target.value)}
-          style={{
-            width: '100%', textAlign: 'center',
-            background: 'var(--glass)', backdropFilter: 'blur(16px)',
-            border: '1px solid rgba(255,255,255,0.85)', borderRadius: 16,
-            padding: '16px', fontSize: 28, color: 'var(--plum)', outline: 'none',
-            fontFamily: 'DM Sans, sans-serif', marginBottom: 20,
-          }}
-        />
-        <button
-          onClick={onConfirm}
-          disabled={!draft}
-          style={{
-            width: '100%', padding: '14px', borderRadius: 16, border: 'none',
-            background: draft ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(196,120,128,0.3)',
-            color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 15,
-            fontWeight: 600, cursor: draft ? 'pointer' : 'not-allowed', marginBottom: 12,
-          }}
-        >
-          start my day
-        </button>
-        <button
-          onClick={onSkip}
-          style={{ background: 'none', border: 'none', fontSize: 12, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
-        >
-          skip
-        </button>
+      {/* Step dots */}
+      <div style={{ display: 'flex', gap: 6, marginBottom: 44 }}>
+        {[1, 2, 3].map(s => (
+          <div key={s} style={{ width: 6, height: 6, borderRadius: '50%', background: s <= step ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
+        ))}
+      </div>
+
+      <div style={{ width: '100%', maxWidth: 320 }}>
+
+        {step === 1 && (
+          <>
+            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 34, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
+              good morning
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 28, lineHeight: 1.5, textAlign: 'center' }}>
+              what time did you wake up?
+            </p>
+            <input
+              type="time" value={wake} onChange={e => setWake(e.target.value)}
+              style={{ ...inputSt, textAlign: 'center', fontSize: 28, padding: '16px', marginBottom: 20 }}
+            />
+            <button onClick={() => setStep(2)} disabled={!wake}
+              style={{ ...primaryBtn, background: wake ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(196,120,128,0.3)', cursor: wake ? 'pointer' : 'not-allowed' }}>
+              next
+            </button>
+            <button onClick={finish} style={skipBtn}>skip setup</button>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
+              today&apos;s intention
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
+              what do you want to carry with you today?
+            </p>
+            <textarea
+              value={intent} onChange={e => setIntent(e.target.value)}
+              placeholder="I intend to..." rows={3} autoFocus
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setStep(3) } }}
+              style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, lineHeight: 1.5, marginBottom: 20 }}
+            />
+            <button onClick={() => setStep(3)} style={primaryBtn}>
+              {intent.trim() ? 'set intention' : 'skip'}
+            </button>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
+              top 3 for today
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
+              what are the three most important things?
+            </p>
+            {([{ val: p1, set: setP1, ph: 'first priority...' }, { val: p2, set: setP2, ph: 'second priority...' }, { val: p3, set: setP3, ph: 'third priority...' }]).map(({ val, set, ph }, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(196,120,128,0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
+                <input value={val} onChange={e => set(e.target.value)} placeholder={ph} autoFocus={i === 0}
+                  onKeyDown={e => { if (e.key === 'Enter') finish() }}
+                  style={{ ...inputSt, flex: 1 }} />
+              </div>
+            ))}
+            <div style={{ marginTop: 12 }} />
+            <button onClick={finish} style={primaryBtn}>let&apos;s go</button>
+            <button onClick={finish} style={skipBtn}>skip</button>
+          </>
+        )}
+
       </div>
     </div>
   )
@@ -414,11 +489,12 @@ function WakePrompt({ draft, onChangeDraft, onConfirm, onSkip }: {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function TodayPage() {
-  const [greeting, setGreeting]         = useState('')
-  const [wakeTime, setWakeTime]         = useState('')
-  const [showWakePrompt, setShowWakePrompt] = useState(false)
-  const [wakeDraft, setWakeDraft]       = useState('')
-  const [eveningCutoff, setEveningCutoff] = useState(DEFAULT_EVENING_CUTOFF_MINS)
+  const [greeting, setGreeting]             = useState('')
+  const [wakeTime, setWakeTime]             = useState('')
+  const [showMorningFlow, setShowMorningFlow] = useState(false)
+  const [morningInitialWake, setMorningInitialWake] = useState('07:30')
+  const [showRestartConfirm, setShowRestartConfirm] = useState(false)
+  const [eveningCutoff, setEveningCutoff]   = useState(DEFAULT_EVENING_CUTOFF_MINS)
   const [eveningModalOpen, setEveningModalOpen] = useState(false)
   const [eveningDraft, setEveningDraft] = useState('')
   const [energy, setEnergy]             = useState<'high' | 'medium' | 'low' | null>(null)
@@ -432,6 +508,17 @@ export default function TodayPage() {
   const [genDesc, setGenDesc]         = useState('')
   const [generating, setGenerating]   = useState(false)
   const [loaded, setLoaded]           = useState(false)
+
+  // Quick-capture tasks + top 3 priorities — scoped to today, localStorage only
+  const [quickTasks,       setQuickTasks]       = useState<QuickTask[]>([])
+  const [priorities,       setPriorities]       = useState<{ text: string; done: boolean }[]>(
+    [{ text: '', done: false }, { text: '', done: false }, { text: '', done: false }]
+  )
+  const [taskDraft,        setTaskDraft]        = useState('')
+  const [taskAdding,       setTaskAdding]       = useState(false)
+  const [editingPriority,  setEditingPriority]  = useState<number | null>(null)
+  const [priorityDraft,    setPriorityDraft]    = useState('')
+  const quickTasksBooted = useRef(false)
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sbRef      = useRef<SupabaseClient | null>(null)
@@ -460,25 +547,25 @@ export default function TodayPage() {
         if (typeof s.eveningCutoff === 'number') setEveningCutoff(s.eveningCutoff)
         const scheduleKey = `schedule_${TODAY}`
         if (s[scheduleKey]?.sections?.length) {
-          setSections(ensureSections(s[scheduleKey].sections.map(migrateDur)))
+          setSections(mergeRoutines(ensureSections(s[scheduleKey].sections.map(migrateDur))))
           if (s[scheduleKey].energy)    setEnergy(s[scheduleKey].energy)
           if (s[scheduleKey].intention) { setIntention(s[scheduleKey].intention); setDraft(s[scheduleKey].intention); setIntentionSet(true) }
           sectionsSet = true
         } else if (s.todaySections?.length) {
-          setSections(ensureSections(s.todaySections.map(migrateDur)))
+          setSections(mergeRoutines(ensureSections(s.todaySections.map(migrateDur))))
           if (s.todayEnergy)    setEnergy(s.todayEnergy)
           if (s.todayIntention) { setIntention(s.todayIntention); setDraft(s.todayIntention); setIntentionSet(true) }
           sectionsSet = true
         }
-        // Wake time (show prompt if not set — but never block section loading)
+        // Wake time — show morning flow if not yet set today
         const todayWake = s[`wakeTime_${TODAY}`]
         if (todayWake) {
           setWakeTime(todayWake)
         } else {
           const now = new Date()
           const ph = now.getHours(), pm = now.getMinutes()
-          setWakeDraft(ph < 10 ? `${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}` : '07:30')
-          setShowWakePrompt(true)
+          setMorningInitialWake(ph < 10 ? `${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}` : '07:30')
+          setShowMorningFlow(true)
         }
       } catch { /* localStorage unavailable */ }
 
@@ -491,6 +578,18 @@ export default function TodayPage() {
 
       // Batch loaded=true with whatever setSections was called — prevents persist
       // effect from firing with stale initial state
+      // Load quick tasks for today (stored as { date, tasks } — clears on new day)
+      try {
+        const raw = localStorage.getItem('haven_v4')
+        const s = raw ? JSON.parse(raw) : {}
+        const saved = s.quickTasks
+        if (saved?.date === TODAY) {
+          if (Array.isArray(saved.tasks))      setQuickTasks(saved.tasks)
+          if (Array.isArray(saved.priorities)) setPriorities(saved.priorities)
+        }
+      } catch {}
+      quickTasksBooted.current = true
+
       setLoaded(true)
     }
 
@@ -503,7 +602,7 @@ export default function TodayPage() {
       sbRef.current = sb; userIdRef.current = user.id
       const { data } = await sb.from('schedules').select('sections, energy, intention').eq('user_id', user.id).eq('date', TODAY).maybeSingle()
       if (!data) return
-      if (data.sections?.length) setSections(ensureSections(data.sections.map(migrateDur)))
+      if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur))))
       if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
       if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
     }
@@ -534,17 +633,58 @@ export default function TodayPage() {
     return () => clearTimeout(timer)
   }, [sections, energy, intention, loaded])
 
+  // ── Quick tasks persist ──────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!quickTasksBooted.current) return
+    try {
+      const raw = localStorage.getItem('haven_v4')
+      const existing = raw ? JSON.parse(raw) : {}
+      localStorage.setItem('haven_v4', JSON.stringify({
+        ...existing,
+        quickTasks: { date: TODAY, tasks: quickTasks, priorities },
+      }))
+    } catch {}
+  }, [quickTasks, priorities])
+
+  function savePriority(idx: number) {
+    const text = priorityDraft.trim().toLowerCase()
+    setPriorities(p => p.map((pr, i) => i === idx ? { ...pr, text } : pr))
+    setEditingPriority(null)
+    setPriorityDraft('')
+  }
+  function togglePriority(idx: number) {
+    setPriorities(p => p.map((pr, i) => i === idx ? { ...pr, done: !pr.done } : pr))
+  }
+
+  function addQuickTask() {
+    if (!taskDraft.trim()) return
+    setQuickTasks(p => [...p, { id: uid(), text: taskDraft.trim().toLowerCase(), done: false }])
+    setTaskDraft('')
+  }
+  function toggleQuickTask(id: string) {
+    setQuickTasks(p => p.map(t => t.id === id ? { ...t, done: !t.done } : t))
+  }
+  function deleteQuickTask(id: string) {
+    setQuickTasks(p => p.filter(t => t.id !== id))
+  }
+
   function showToast(msg: string) {
     setToast(msg)
     if (toastTimer.current) clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToast(''), 2200)
   }
 
-  function handleSetWakeTime() {
-    if (!wakeDraft) return
-    const time = fromPickerTime(wakeDraft)
+  function handleMorningFlowDone(data: { wakeTime: string; intention: string; priorities: string[] }) {
+    const time = fromPickerTime(data.wakeTime) || '7:30'
     setWakeTime(time)
-    setShowWakePrompt(false)
+    setShowMorningFlow(false)
+    if (data.intention.trim()) {
+      const iv = data.intention.trim()
+      setIntention(iv); setDraft(iv); setIntentionSet(true)
+    }
+    if (data.priorities.some(p => p.trim())) {
+      setPriorities(prev => prev.map((pr, i) => ({ ...pr, text: (data.priorities[i] ?? '').trim().toLowerCase() })))
+    }
     try {
       const raw = localStorage.getItem('haven_v4')
       const existing = raw ? JSON.parse(raw) : {}
@@ -552,15 +692,16 @@ export default function TodayPage() {
     } catch {}
   }
 
-  function handleSkipWake() {
-    const time = '7:30'
-    setWakeTime(time)
-    setShowWakePrompt(false)
-    try {
-      const raw = localStorage.getItem('haven_v4')
-      const existing = raw ? JSON.parse(raw) : {}
-      localStorage.setItem('haven_v4', JSON.stringify({ ...existing, [`wakeTime_${TODAY}`]: time }))
-    } catch {}
+  function restartDay() {
+    setIntention(''); setIntentionSet(false); setDraft('')
+    setPriorities([{ text: '', done: false }, { text: '', done: false }, { text: '', done: false }])
+    setQuickTasks([])
+    setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: [] } : s))
+    setShowRestartConfirm(false)
+    const now = new Date()
+    const ph = now.getHours(), pm = now.getMinutes()
+    setMorningInitialWake(`${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}`)
+    setShowMorningFlow(true)
   }
 
   // Progress
@@ -697,13 +838,8 @@ export default function TodayPage() {
         .modal-field::placeholder { color:rgba(138,88,104,0.32); }
       `}</style>
 
-      {showWakePrompt && (
-        <WakePrompt
-          draft={wakeDraft}
-          onChangeDraft={setWakeDraft}
-          onConfirm={handleSetWakeTime}
-          onSkip={handleSkipWake}
-        />
+      {showMorningFlow && (
+        <MorningFlow initialWake={morningInitialWake} onDone={handleMorningFlowDone} />
       )}
 
       <div className="min-h-screen pb-28">
@@ -712,35 +848,23 @@ export default function TodayPage() {
           <div style={{ paddingTop: 80 }}>
 
             {/* Greeting */}
-            <div style={{ marginBottom: 22 }}>
-              <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>{greeting}</div>
-              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-                good to see you, <em style={{ color: 'var(--rose)' }}>Mika</em>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22 }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>{greeting}</div>
+                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
+                  good to see you, <em style={{ color: 'var(--rose)' }}>Mika</em>
+                </div>
               </div>
+              <button
+                onClick={() => setShowRestartConfirm(true)}
+                style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 10, padding: '5px 11px', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginTop: 4, flexShrink: 0 }}
+              >
+                ↺ restart
+              </button>
             </div>
 
-            {/* Energy */}
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '16px 18px', marginBottom: 10, boxShadow: '0 2px 16px rgba(196,120,128,0.07)' }}>
-              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>energy today</div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {([
-                  { level: 'high',   iconPath: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>' },
-                  { level: 'medium', iconPath: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>' },
-                  { level: 'low',    iconPath: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>' },
-                ] as const).map(({ level, iconPath }) => {
-                  const sel = energy === level
-                  return (
-                    <button key={level} onClick={() => setEnergy(level)} style={{ flex: 1, padding: '10px 6px', borderRadius: 13, border: `1.5px solid ${sel ? 'var(--rose)' : 'var(--line)'}`, background: sel ? 'rgba(238,200,200,0.5)' : 'rgba(255,248,248,0.5)', fontFamily: 'DM Sans, sans-serif', fontSize: 11.5, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'center' }}>
-                      <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block', margin: '0 auto 4px' }} dangerouslySetInnerHTML={{ __html: iconPath }} />
-                      {level}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Intention */}
-            <div style={{ background: 'linear-gradient(135deg,rgba(238,200,200,0.28),rgba(168,184,208,0.15))', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+            {/* ── Intention — the why ── */}
+            <div style={{ background: 'linear-gradient(135deg,rgba(238,200,200,0.28),rgba(168,184,208,0.15))', border: 'none', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>today&apos;s intention</div>
                 {intentionSet && <button onClick={() => { setDraft(intention); setIntentionSet(false) }} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>edit</button>}
@@ -755,7 +879,78 @@ export default function TodayPage() {
               )}
             </div>
 
-            {/* Progress */}
+            {/* ── Top 3 priorities ── */}
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
+              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>top 3 priorities</div>
+              {priorities.map((pr, idx) => (
+                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: idx < 2 ? '1px solid rgba(196,120,128,0.07)' : 'none' }}>
+                  <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 300, color: pr.text ? 'var(--rose)' : 'rgba(196,120,128,0.25)', flexShrink: 0, width: 16, textAlign: 'center', lineHeight: 1 }}>
+                    {idx + 1}
+                  </span>
+                  {pr.text ? (
+                    <button onClick={() => togglePriority(idx)}
+                      style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0, border: pr.done ? 'none' : '1.5px solid rgba(196,120,128,0.3)', background: pr.done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+                      {pr.done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+                    </button>
+                  ) : (
+                    <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.2)', flexShrink: 0 }} />
+                  )}
+                  {editingPriority === idx ? (
+                    <input autoFocus value={priorityDraft} onChange={e => setPriorityDraft(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') savePriority(idx); if (e.key === 'Escape') { setEditingPriority(null); setPriorityDraft('') } }}
+                      onBlur={() => savePriority(idx)} placeholder={`priority ${idx + 1}...`}
+                      style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
+                  ) : (
+                    <button onClick={() => { setEditingPriority(idx); setPriorityDraft(pr.text) }}
+                      style={{ flex: 1, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}>
+                      <span style={{ fontSize: 13, color: pr.text ? 'var(--plum)' : 'rgba(196,120,128,0.35)', textDecoration: pr.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', opacity: pr.done ? 0.5 : 1 }}>
+                        {pr.text || `add priority ${idx + 1}...`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* ── Energy ── */}
+            {(() => {
+              const ENERGY_OPTS = [
+                { level: 'high'   as const, Icon: Sun,  accent: '#b8922a', bg: 'rgba(200,168,50,0.14)',  pill: 'rgba(200,168,50,0.1)'  },
+                { level: 'medium' as const, Icon: Star, accent: '#4868a8', bg: 'rgba(168,184,208,0.2)',  pill: 'rgba(168,184,208,0.12)'},
+                { level: 'low'    as const, Icon: Moon, accent: '#7858a8', bg: 'rgba(168,148,208,0.18)', pill: 'rgba(168,148,208,0.1)' },
+              ]
+              const selected = ENERGY_OPTS.find(o => o.level === energy)
+              return (
+                <div style={{ background: 'var(--glass)', backdropFilter: 'blur(16px)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selected ? 10 : 12 }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>energy today</div>
+                    {selected && (
+                      <button onClick={() => setEnergy(null)} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.4px' }}>edit</button>
+                    )}
+                  </div>
+                  {selected ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
+                      <div style={{ width: 36, height: 36, borderRadius: 12, background: selected.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <selected.Icon size={18} color={selected.accent} strokeWidth={1.8} />
+                      </div>
+                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: selected.accent, fontWeight: 300 }}>{selected.level} energy</span>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {ENERGY_OPTS.map(({ level, Icon, accent, bg }) => (
+                        <button key={level} onClick={() => setEnergy(level)}
+                          style={{ flex: 1, padding: '12px 6px', borderRadius: 13, border: 'none', background: bg, fontFamily: 'DM Sans, sans-serif', fontSize: 11.5, fontWeight: 600, color: accent, cursor: 'pointer', transition: 'all 0.2s', textAlign: 'center' }}>
+                          <Icon size={18} color={accent} strokeWidth={1.8} style={{ display: 'block', margin: '0 auto 5px' }} />
+                          {level}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
+
+            {/* ── Progress ── */}
             <div style={{ marginBottom: 18 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--soft)', marginBottom: 5 }}>
                 <span>progress</span><span>{doneCount} of {total}</span>
@@ -765,37 +960,142 @@ export default function TodayPage() {
               </div>
             </div>
 
-            {/* Schedule sections first — the primary content */}
+            {/* ── Schedule sections — title outside, cards inside ── */}
             {sections.map(section => {
-              const meta = getSectionMeta(section.id as SectionId)
+              const meta      = getSectionMeta(section.id as SectionId)
+              const isRoutine = section.id !== 'main'
+              const sid       = section.id as SectionId
               return (
-                <SectionBlock
-                  key={section.id}
-                  section={section}
-                  title={meta.title}
-                  subtitle={meta.subtitle}
-                  editing={editingId === section.id}
-                  onToggleEdit={() => setEditingId(prev => prev === section.id ? null : section.id)}
-                  onToggleCard={cardId => toggleCard(section.id, cardId)}
-                  onEditCard={card => setModal({ type: 'edit-card', card })}
-                  onDeleteCard={cardId => deleteCard(section.id, cardId)}
-                  onAdd={() => setModal({ type: 'add-card', prefillTime: meta.prefillTime })}
-                  onEditSubtitle={section.id === 'evening' ? () => { setEveningDraft(toPickerTime(minutesToTime(eveningCutoff))); setEveningModalOpen(true) } : undefined}
-                  routinesHref={section.id === 'morning' || section.id === 'evening' ? '/routines' : undefined}
-                />
+                <div key={section.id}>
+                  {/* Section title row — outside the card, consistent with rest of app */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '18px 0 8px' }}>
+                    {meta.title && (
+                      <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        {meta.title}
+                      </span>
+                    )}
+                    <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+                    {meta.subtitle && (sid === 'evening' ? (
+                      <button onClick={() => { setEveningDraft(toPickerTime(minutesToTime(eveningCutoff))); setEveningModalOpen(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}>
+                        <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.7, whiteSpace: 'nowrap', letterSpacing: '0.3px', textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>
+                          {meta.subtitle}
+                        </span>
+                      </button>
+                    ) : (
+                      <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.6, whiteSpace: 'nowrap', letterSpacing: '0.3px', flexShrink: 0 }}>
+                        {meta.subtitle}
+                      </span>
+                    ))}
+                    <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                      <button onClick={() => setModal({ type: 'add-card', prefillTime: meta.prefillTime })}
+                        style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '2px 8px', fontSize: 13, lineHeight: 1.4, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
+                        +
+                      </button>
+                      <button onClick={() => setEditingId(prev => prev === section.id ? null : section.id)}
+                        style={{ background: editingId === section.id ? 'rgba(196,120,128,0.08)' : 'none', border: `1px solid ${editingId === section.id ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editingId === section.id ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>
+                        {editingId === section.id ? 'done' : 'edit'}
+                      </button>
+                      {isRoutine && (
+                        <Link href="/routines" title="edit routines" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', opacity: 0.6, textDecoration: 'none', flexShrink: 0 }}>
+                          <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                          </svg>
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card — just the schedule items */}
+                  <div style={{
+                    background: isRoutine
+                      ? 'linear-gradient(135deg, rgba(238,200,200,0.12), rgba(168,184,208,0.08))'
+                      : 'var(--glass)',
+                    backdropFilter: 'blur(12px)',
+                    border: 'none',
+                    borderRadius: 20, padding: '14px 20px', marginBottom: 6,
+                  }}>
+                    <SectionBlock
+                      section={section}
+                      title={meta.title}
+                      subtitle={meta.subtitle}
+                      editing={editingId === section.id}
+                      noHeader
+                      onToggleEdit={() => setEditingId(prev => prev === section.id ? null : section.id)}
+                      onToggleCard={cardId => toggleCard(section.id, cardId)}
+                      onEditCard={card => setModal({ type: 'edit-card', card })}
+                      onDeleteCard={cardId => deleteCard(section.id, cardId)}
+                      onAdd={() => setModal({ type: 'add-card', prefillTime: meta.prefillTime })}
+                      onEditSubtitle={sid === 'evening' ? () => { setEveningDraft(toPickerTime(minutesToTime(eveningCutoff))); setEveningModalOpen(true) } : undefined}
+                      routinesHref={isRoutine ? '/routines' : undefined}
+                    />
+                  </div>
+                </div>
               )
             })}
 
-            {/* Generate my day — tool at the bottom, use when you want AI help */}
+            {/* ── Tasks ── */}
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px 6px' }}>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>tasks</span>
+                {quickTasks.filter(t => t.done).length > 0 && quickTasks.length > 0 && (
+                  <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.5 }}>{quickTasks.filter(t => t.done).length}/{quickTasks.length}</span>
+                )}
+              </div>
+              {quickTasks.map(task => (
+                <div key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderTop: '1px solid rgba(196,120,128,0.07)', opacity: task.done ? 0.4 : 1, transition: 'opacity 0.2s' }}>
+                  <button onClick={() => toggleQuickTask(task.id)}
+                    style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0, border: task.done ? 'none' : '1.5px solid rgba(196,120,128,0.3)', background: task.done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+                    {task.done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+                  </button>
+                  <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', textDecoration: task.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', lineHeight: 1.4 }}>{task.text}</span>
+                  <button onClick={() => deleteQuickTask(task.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.35)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                    <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              ))}
+              {taskAdding ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderTop: '1px solid rgba(196,120,128,0.07)' }}>
+                  <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.25)', flexShrink: 0 }} />
+                  <input autoFocus value={taskDraft} onChange={e => setTaskDraft(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') { addQuickTask(); setTaskAdding(true) } if (e.key === 'Escape') { setTaskAdding(false); setTaskDraft('') } }}
+                    onBlur={() => { if (!taskDraft.trim()) setTaskAdding(false) }}
+                    placeholder="add a task..."
+                    style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
+                  <button onClick={() => { addQuickTask(); setTaskAdding(false) }} style={{ background: 'none', border: 'none', color: 'var(--soft)', cursor: 'pointer', fontSize: 11, fontFamily: 'DM Sans, sans-serif', padding: '0 2px', flexShrink: 0, opacity: taskDraft.trim() ? 1 : 0.4 }}>add</button>
+                </div>
+              ) : (
+                <button onClick={() => { setTaskAdding(true); setTaskDraft('') }}
+                  style={{ width: '100%', padding: '12px 20px', background: 'none', border: 'none', borderTop: '1px solid rgba(196,120,128,0.07)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}>
+                  <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.22)', flexShrink: 0 }} />
+                  <span style={{ fontSize: 13, color: 'var(--soft)', opacity: 0.6, fontFamily: 'DM Sans, sans-serif' }}>add a task...</span>
+                </button>
+              )}
+            </div>
+
+            {/* Generate my day */}
             <div style={{ marginTop: 8, marginBottom: 22 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 10px' }}>
                 <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>generate my day</span>
                 <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
               </div>
-              <textarea value={genDesc} onChange={e => setGenDesc(e.target.value)} placeholder="describe your day... e.g. I need to study 9–12, pick up Matt at 7, low energy afternoon, therapy at 3pm" rows={3} style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', fontSize: 13, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.6, fontFamily: 'DM Sans, sans-serif', marginBottom: 8 }} />
-              <button onClick={generateSchedule} disabled={generating || !genDesc.trim()} style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: generating || !genDesc.trim() ? 'not-allowed' : 'pointer', opacity: generating || !genDesc.trim() ? 0.55 : 1, transition: 'opacity 0.2s' }}>
-                {generating ? 'generating...' : 'generate my schedule'}
-              </button>
+
+              {generating ? (
+                <div style={{ background: 'linear-gradient(135deg, rgba(238,200,200,0.2), rgba(168,184,208,0.12))', borderRadius: 16, padding: '28px 20px', textAlign: 'center' }}>
+                  <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
+                  <Sparkles size={26} color="var(--rose)" style={{ display: 'block', margin: '0 auto 12px', animation: 'sparkle-pulse 1.6s ease-in-out infinite' }} />
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: 0 }}>
+                    crafting your schedule...
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <textarea value={genDesc} onChange={e => setGenDesc(e.target.value)} placeholder="describe your day... e.g. I need to study 9–12, pick up Matt at 7, low energy afternoon, therapy at 3pm" rows={3} style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', fontSize: 13, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.6, fontFamily: 'DM Sans, sans-serif', marginBottom: 8 }} />
+                  <button onClick={generateSchedule} disabled={!genDesc.trim()} style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: !genDesc.trim() ? 'not-allowed' : 'pointer', opacity: !genDesc.trim() ? 0.55 : 1, transition: 'opacity 0.2s' }}>
+                    generate my schedule
+                  </button>
+                </>
+              )}
             </div>
 
           </div>
@@ -822,6 +1122,21 @@ export default function TodayPage() {
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setEveningModalOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
               <button onClick={saveEveningCutoff} disabled={!eveningDraft} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: eveningDraft ? 'pointer' : 'not-allowed', opacity: eveningDraft ? 1 : 0.5 }}>save</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showRestartConfirm && (
+        <div onClick={e => { if (e.target === e.currentTarget) setShowRestartConfirm(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+          <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: '24px 22px 36px', width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
+            <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--mauve)', fontStyle: 'italic', marginBottom: 8 }}>restart today?</h3>
+            <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 22 }}>
+              this clears your intention, priorities, tasks, and today&apos;s schedule. your morning and evening routines stay untouched.
+            </p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => setShowRestartConfirm(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
+              <button onClick={restartDay} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>restart</button>
             </div>
           </div>
         </div>
