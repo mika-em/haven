@@ -1,20 +1,19 @@
 interface SectionHeaderProps {
   title: string
+  action?: React.ReactNode
 }
 
-export default function SectionHeader({ title }: SectionHeaderProps) {
+export default function SectionHeader({ title, action }: SectionHeaderProps) {
   return (
-    <div className="flex items-center gap-3 mt-6 mb-3">
-      <span
-        className="text-[10px] font-semibold tracking-widest uppercase whitespace-nowrap"
-        style={{ color: 'var(--soft)' }}
-      >
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 0 10px' }}>
+      <span style={{
+        fontSize: 10, fontWeight: 600, letterSpacing: '1.5px',
+        textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap',
+      }}>
         {title}
       </span>
-      <div
-        className="flex-1 h-px"
-        style={{ background: 'linear-gradient(90deg, var(--line), transparent)' }}
-      />
+      <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+      {action}
     </div>
   )
 }

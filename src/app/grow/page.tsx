@@ -1,0 +1,1017 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import TopNav from '@/components/layout/TopNav'
+import BottomNav from '@/components/layout/BottomNav'
+import SectionHeader from '@/components/ui/SectionHeader'
+import IconBubble from '@/components/ui/IconBubble'
+import IconPicker from '@/components/ui/IconPicker'
+import BottomModal from '@/components/ui/BottomModal'
+import { tryCreateClient } from '@/lib/supabase'
+import { getMondayOfWeek } from '@/lib/schedule'
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+export type GrowStage    = 'exploring' | 'learning' | 'practicing' | 'done'
+export type GrowCategory = 'work' | 'personal' | 'health' | 'creative' | 'other'
+type ReadType   = 'book' | 'article' | 'course' | 'podcast'
+type ReadStatus = 'want' | 'reading' | 'done'
+
+interface Milestone {
+  id: string
+  label: string
+  done: boolean
+}
+
+interface GrowItem {
+  id: string
+  iconIdx: number
+  label: string
+  note: string
+  stage?: GrowStage
+  category?: GrowCategory
+  dueDate?: string        // YYYY-MM-DD, intentions only
+  milestones?: Milestone[] // intentions only
+}
+
+interface Win {
+  id: string
+  text: string
+  date?: string  // YYYY-MM-DD
+}
+
+interface ReadingItem {
+  id: string
+  title: string
+  readType: ReadType
+  status: ReadStatus
+  note?: string
+}
+
+// ── Style maps ────────────────────────────────────────────────────────────────
+
+const STAGE_STYLE: Record<GrowStage, { bg: string; color: string; label: string; next: GrowStage }> = {
+  exploring:  { bg: 'rgba(168,184,208,0.3)',  color: '#4868a8',        label: 'exploring',  next: 'learning'   },
+  learning:   { bg: 'rgba(200,168,112,0.35)', color: '#987020',        label: 'learning',   next: 'practicing' },
+  practicing: { bg: 'rgba(168,187,160,0.4)',  color: '#487850',        label: 'practicing', next: 'done'       },
+  done:       { bg: 'rgba(61,40,48,0.08)',    color: 'var(--soft)',    label: 'done',       next: 'exploring'  },
+}
+
+const CATEGORY_STYLE: Record<GrowCategory, { color: string; bg: string; label: string }> = {
+  work:     { color: '#4868a8',        bg: 'rgba(168,184,208,0.25)', label: 'work'     },
+  personal: { color: '#b85868',        bg: 'rgba(238,200,200,0.4)',  label: 'personal' },
+  health:   { color: '#487850',        bg: 'rgba(168,187,160,0.3)',  label: 'health'   },
+  creative: { color: '#987020',        bg: 'rgba(200,168,112,0.3)',  label: 'creative' },
+  other:    { color: 'var(--soft)',    bg: 'rgba(61,40,48,0.06)',    label: 'other'    },
+}
+
+const READ_STATUS_STYLE: Record<ReadStatus, { label: string; color: string; bg: string; next: ReadStatus }> = {
+  want:    { label: 'want to read', color: 'var(--soft)', bg: 'rgba(61,40,48,0.06)',    next: 'reading' },
+  reading: { label: 'reading',      color: '#987020',     bg: 'rgba(200,168,112,0.3)',  next: 'done'    },
+  done:    { label: 'done',         color: '#487850',     bg: 'rgba(168,187,160,0.3)',  next: 'want'    },
+}
+
+const READ_TYPE_STYLE: Record<ReadType, { label: string; color: string }> = {
+  book:    { label: 'book',    color: '#4868a8' },
+  article: { label: 'article', color: '#b85868' },
+  course:  { label: 'course',  color: '#987020' },
+  podcast: { label: 'podcast', color: '#487850' },
+}
+
+// ── Weekly prompts ────────────────────────────────────────────────────────────
+
+const GROW_PROMPTS = [
+  "What's one thing you've learned about yourself this month?",
+  "What skill have you been putting off developing?",
+  "What would you attempt if you knew you couldn't fail?",
+  "Where did you grow the most this week — and why?",
+  "What old belief is it time to let go of?",
+  "What would your future self thank you for doing today?",
+  "What's one thing you're consistently avoiding?",
+  "Who do you admire, and what quality of theirs are you cultivating?",
+  "What does your ideal day look like, and how close are you living it?",
+  "What's the gap between who you are and who you want to be?",
+  "What are you most curious about right now?",
+  "What habit, if kept for a year, would change your life the most?",
+  "What's something you've been meaning to start but haven't?",
+  "How have you shown up for yourself this week?",
+  "What does 'enough' look like for you right now?",
+  "What are you learning that excites you most?",
+  "Where are you spending energy that doesn't align with your goals?",
+  "What would you tell your past self from six months ago?",
+  "What's one relationship you want to invest more in?",
+  "If this were the last week of the year, what would you want to have done?",
+]
+
+function getCurrentPrompt(): { prompt: string; weekKey: string } {
+  const monday = getMondayOfWeek()
+  const seed   = parseInt(monday.replace(/-/g, ''), 10)
+  return { prompt: GROW_PROMPTS[seed % GROW_PROMPTS.length], weekKey: `prompt_${monday}` }
+}
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+
+const STORAGE_KEY = 'haven_v4'
+const CIRC = 2 * Math.PI * 34
+
+const POM_MODES = [
+  { mins: 25, label: 'focus' },
+  { mins: 5,  label: 'short break' },
+  { mins: 15, label: 'long break' },
+] as const
+
+const DEFAULT_LEARN: GrowItem[] = [
+  { id: 'l1', iconIdx: 12, label: 'Next.js',       note: 'building Haven — app router, Supabase, Tailwind', stage: 'practicing', category: 'work' },
+  { id: 'l2', iconIdx: 4,  label: 'Groovy & Java',  note: 'integration patterns, ETL, connector code',       stage: 'learning',   category: 'work' },
+]
+
+const DEFAULT_WINS: Win[] = [
+  { id: 'w1', text: 'scored 9.5/10 on the mock interview',          date: getMondayOfWeek() },
+  { id: 'w2', text: 'showed up every day this week even when tired', date: getMondayOfWeek() },
+]
+
+const DEFAULT_INTENTS: GrowItem[] = [
+  { id: 'i1', iconIdx: 3, label: 'take care of myself first', note: 'rest, eat well, move — these come before everything else', milestones: [] },
+  { id: 'i2', iconIdx: 2, label: 'keep building',             note: 'Haven, Next.js, growing as a developer — one step at a time', milestones: [] },
+]
+
+// ── localStorage helpers ──────────────────────────────────────────────────────
+
+function readKey<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return fallback
+    const p = JSON.parse(raw)
+    return p[key] !== undefined ? p[key] : fallback
+  } catch { return fallback }
+}
+
+function writeKeys(patch: Record<string, unknown>) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    const existing = raw ? JSON.parse(raw) : {}
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, ...patch }))
+  } catch {}
+}
+
+function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function winsThisWeek(wins: Win[]): number {
+  const monday = getMondayOfWeek()
+  return wins.filter(w => w.date && w.date >= monday).length
+}
+
+function dueDateLabel(dueDate: string): { text: string; overdue: boolean } {
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const due   = new Date(dueDate + 'T00:00:00')
+  const diff  = Math.round((due.getTime() - today.getTime()) / 86400000)
+  if (diff === 0) return { text: 'due today', overdue: false }
+  if (diff < 0)   return { text: `${Math.abs(diff)}d overdue`, overdue: true }
+  if (diff <= 7)  return { text: `in ${diff}d`, overdue: false }
+  return { text: `in ${Math.ceil(diff / 7)}w`, overdue: false }
+}
+
+// ── Shared small UI ───────────────────────────────────────────────────────────
+
+function EditToggle({ editing, onToggle }: { editing: boolean; onToggle: () => void }) {
+  return (
+    <button onClick={onToggle} style={{ background: editing ? 'rgba(196,120,128,0.08)' : 'none', border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editing ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>
+      {editing ? 'done' : 'edit'}
+    </button>
+  )
+}
+
+function DashedAddBtn({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', marginBottom: 8 }}>
+      {label}
+    </button>
+  )
+}
+
+function Chip({ label, bg, color, onClick }: { label: string; bg: string; color: string; onClick?: () => void }) {
+  return (
+    <span onClick={onClick} style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', background: bg, color, padding: '2px 7px', borderRadius: 6, cursor: onClick ? 'pointer' : 'default', userSelect: 'none', transition: onClick ? 'opacity 0.15s' : undefined, flexShrink: 0 }}>
+      {label}
+    </span>
+  )
+}
+
+function ModalField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>{label}</div>
+      {children}
+    </div>
+  )
+}
+
+const fieldStyle: React.CSSProperties = {
+  width: '100%', background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.15)',
+  borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+  fontFamily: 'DM Sans, sans-serif',
+}
+
+function PillSelect<T extends string>({ options, value, onChange, getLabel }: {
+  options: T[]; value: T; onChange: (v: T) => void; getLabel: (v: T) => string
+}) {
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      {options.map(o => (
+        <button key={o} type="button" onClick={() => onChange(o)} style={{
+          padding: '6px 12px', borderRadius: 10, cursor: 'pointer',
+          border: `1.5px solid ${o === value ? 'var(--rose)' : 'var(--line)'}`,
+          background: o === value ? 'rgba(238,200,200,0.4)' : 'rgba(255,248,248,0.5)',
+          fontSize: 11, fontWeight: 500, color: o === value ? 'var(--plum)' : 'var(--soft)',
+          fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
+        }}>
+          {getLabel(o)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ── Learn item row ────────────────────────────────────────────────────────────
+
+function LearnItemRow({ item, editing, onEdit, onDelete, onAdvanceStage }: {
+  item: GrowItem; editing: boolean
+  onEdit: () => void; onDelete: () => void; onAdvanceStage: () => void
+}) {
+  const stage    = item.stage    ?? 'exploring'
+  const category = item.category ?? 'other'
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
+      <div style={{ marginTop: 1, flexShrink: 0 }}><IconBubble iconIdx={item.iconIdx} size={28} /></div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 500, color: stage === 'done' ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: stage === 'done' ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
+          {item.label}
+        </div>
+        {item.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{item.note}</div>}
+        <div style={{ display: 'flex', gap: 5, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Chip label={STAGE_STYLE[stage].label} bg={STAGE_STYLE[stage].bg} color={STAGE_STYLE[stage].color} onClick={onAdvanceStage} />
+          <Chip label={CATEGORY_STYLE[category].label} bg={CATEGORY_STYLE[category].bg} color={CATEGORY_STYLE[category].color} />
+        </div>
+      </div>
+      {editing && (
+        <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Intention row with milestones ─────────────────────────────────────────────
+
+function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAddMilestone, onDeleteMilestone }: {
+  item: GrowItem; editing: boolean
+  onEdit: () => void; onDelete: () => void
+  onToggleMilestone: (mId: string) => void
+  onAddMilestone: (label: string) => void
+  onDeleteMilestone: (mId: string) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const [adding, setAdding]     = useState(false)
+  const [newLabel, setNewLabel] = useState('')
+  const milestones  = item.milestones ?? []
+  const doneCount   = milestones.filter(m => m.done).length
+  const allDone     = milestones.length > 0 && doneCount === milestones.length
+
+  function submitMilestone() {
+    if (!newLabel.trim()) return
+    onAddMilestone(newLabel.trim())
+    setNewLabel('')
+    setAdding(false)
+  }
+
+  return (
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
+
+      {/* Main row */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+        <div style={{ marginTop: 1, flexShrink: 0 }}><IconBubble iconIdx={item.iconIdx} size={28} /></div>
+
+        <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => setExpanded(e => !e)}>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3 }}>{item.label}</div>
+          {item.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{item.note}</div>}
+          <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            {item.dueDate && (() => {
+              const { text, overdue } = dueDateLabel(item.dueDate)
+              return <span style={{ fontSize: 10, color: overdue ? 'var(--rose)' : 'var(--soft)', letterSpacing: '0.3px' }}>→ {text}</span>
+            })()}
+            {milestones.length > 0 && (
+              <span style={{ fontSize: 10, fontWeight: 600, color: allDone ? '#487850' : 'var(--soft)' }}>
+                {doneCount}/{milestones.length} steps
+              </span>
+            )}
+            <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" style={{ transition: 'transform 0.2s', transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', marginLeft: 'auto', flexShrink: 0 }}>
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </div>
+        </div>
+
+        {editing && (
+          <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+            <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Milestones panel */}
+      {expanded && (
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(196,120,128,0.1)' }}>
+          {milestones.map(m => (
+            <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
+              <button
+                onClick={() => onToggleMilestone(m.id)}
+                style={{ width: 16, height: 16, borderRadius: 5, flexShrink: 0, border: m.done ? 'none' : '1.5px solid rgba(196,120,128,0.35)', background: m.done ? '#487850' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+              >
+                {m.done && (
+                  <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                )}
+              </button>
+              <span style={{ fontSize: 12, color: m.done ? 'var(--soft)' : 'var(--plum)', textDecoration: m.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', flex: 1, lineHeight: 1.4 }}>
+                {m.label}
+              </span>
+              {editing && (
+                <button onClick={() => onDeleteMilestone(m.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.4)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center' }}>
+                  <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              )}
+            </div>
+          ))}
+
+          {adding ? (
+            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+              <input
+                autoFocus
+                value={newLabel}
+                onChange={e => setNewLabel(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') submitMilestone(); if (e.key === 'Escape') { setAdding(false); setNewLabel('') } }}
+                placeholder="step..."
+                style={{ flex: 1, background: 'rgba(255,248,248,0.7)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 8, padding: '5px 10px', fontSize: 12, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
+              />
+              <button onClick={submitMilestone} style={{ padding: '5px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>add</button>
+              <button onClick={() => { setAdding(false); setNewLabel('') }} style={{ padding: '5px 8px', borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>✕</button>
+            </div>
+          ) : (
+            <button onClick={() => setAdding(true)} style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', padding: '5px 0', fontFamily: 'DM Sans, sans-serif', marginTop: 2 }}>
+              <span style={{ fontSize: 15, lineHeight: 1, color: 'rgba(196,120,128,0.5)' }}>+</span> add step
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Reading item row ──────────────────────────────────────────────────────────
+
+function ReadingItemRow({ item, editing, onEdit, onDelete, onAdvanceStatus }: {
+  item: ReadingItem; editing: boolean
+  onEdit: () => void; onDelete: () => void; onAdvanceStatus: () => void
+}) {
+  const statusStyle = READ_STATUS_STYLE[item.status]
+  const typeStyle   = READ_TYPE_STYLE[item.readType]
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
+      <div style={{ width: 7, height: 7, borderRadius: '50%', background: typeStyle.color, flexShrink: 0, marginTop: 6, opacity: 0.7 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 500, color: item.status === 'done' ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: item.status === 'done' ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
+          {item.title}
+        </div>
+        {item.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{item.note}</div>}
+        <div style={{ display: 'flex', gap: 5, marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', color: typeStyle.color, opacity: 0.8 }}>{typeStyle.label}</span>
+          <Chip label={statusStyle.label} bg={statusStyle.bg} color={statusStyle.color} onClick={onAdvanceStatus} />
+        </div>
+      </div>
+      {editing && (
+        <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Win row ───────────────────────────────────────────────────────────────────
+
+function WinRow({ win, editing, onDelete }: { win: Win; editing: boolean; onDelete: () => void }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 14px', borderRadius: 14, marginBottom: 6, background: 'linear-gradient(135deg, rgba(168,187,160,0.18), rgba(200,168,112,0.1))', border: '1px solid rgba(168,187,160,0.25)' }}>
+      <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--sage-d)', flexShrink: 0, marginTop: 6, opacity: 0.7 }} />
+      <div style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4, flex: 1 }}>{win.text}</div>
+      {editing && (
+        <button onClick={onDelete} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.4)', cursor: 'pointer', padding: '0 4px', display: 'flex', alignItems: 'center' }}>
+          <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ── Pomodoro ──────────────────────────────────────────────────────────────────
+
+function PomodoroCard() {
+  const [modeIdx, setModeIdx]     = useState(0)
+  const [running, setRunning]     = useState(false)
+  const [remaining, setRemaining] = useState(POM_MODES[0].mins * 60)
+  const totalRef    = useRef(POM_MODES[0].mins * 60)
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const mode    = POM_MODES[modeIdx]
+  const offset  = CIRC * (1 - remaining / totalRef.current)
+  const display = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+
+  function clearTimer() { if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null } }
+
+  const tick = useCallback(() => {
+    setRemaining(r => {
+      if (r <= 1) { clearTimer(); setRunning(false); beep(); return 0 }
+      return r - 1
+    })
+  }, [])
+
+  function toggleTimer() {
+    if (running) { clearTimer(); setRunning(false) }
+    else { setRunning(true); intervalRef.current = setInterval(tick, 1000) }
+  }
+  function resetTimer() { clearTimer(); setRunning(false); setRemaining(totalRef.current) }
+  function selectMode(i: number) {
+    clearTimer(); setRunning(false); setModeIdx(i)
+    const s = POM_MODES[i].mins * 60; totalRef.current = s; setRemaining(s)
+  }
+  useEffect(() => () => clearTimer(), [])
+
+  return (
+    <div style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: 20, marginBottom: 10, textAlign: 'center' }}>
+      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>{mode.label}</div>
+      <div style={{ position: 'relative', width: 80, height: 80, margin: '0 auto 14px' }}>
+        <svg width="80" height="80" viewBox="0 0 80 80" style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)' }}>
+          <defs><linearGradient id="pomGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stopColor="#EEC8C8"/><stop offset="100%" stopColor="#A8B8D0"/></linearGradient></defs>
+          <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(196,120,128,0.12)" strokeWidth="4"/>
+          <circle cx="40" cy="40" r="34" fill="none" stroke="url(#pomGrad)" strokeWidth="4" strokeLinecap="round" strokeDasharray={CIRC} strokeDashoffset={offset} style={{ transition: running ? 'stroke-dashoffset 0.9s linear' : 'none' }}/>
+        </svg>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: 18, color: 'var(--mauve)' }}>{display}</div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 10 }}>
+        <button onClick={toggleTimer} style={{ padding: '8px 22px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+          {running ? 'pause' : remaining === 0 ? 'done' : 'start'}
+        </button>
+        <button onClick={resetTimer} style={{ padding: '8px 18px', borderRadius: 12, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>reset</button>
+      </div>
+      <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+        {POM_MODES.map((m, i) => (
+          <button key={m.mins} onClick={() => selectMode(i)} style={{ padding: '4px 10px', borderRadius: 8, border: `1px solid ${i === modeIdx ? 'var(--rose)' : 'var(--line)'}`, background: i === modeIdx ? 'rgba(238,200,200,0.4)' : 'rgba(255,248,248,0.5)', fontSize: 10, fontWeight: 600, color: i === modeIdx ? 'var(--mauve)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+            {m.mins} min
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function beep() {
+  try {
+    const ctx  = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
+    const osc  = ctx.createOscillator(); const gain = ctx.createGain()
+    osc.connect(gain); gain.connect(ctx.destination)
+    osc.type = 'sine'; osc.frequency.value = 528
+    gain.gain.setValueAtTime(0.28, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.8)
+    osc.start(); osc.stop(ctx.currentTime + 1.8)
+  } catch {}
+}
+
+// ── DB row shapes ─────────────────────────────────────────────────────────────
+
+interface DbGrowRow { id: string; icon_idx: number; label: string; note: string; stage?: string; category?: string; due_date?: string; milestones?: unknown }
+interface DbWinRow  { id: string; text: string; created_at?: string }
+interface DbReadRow { id: string; title: string; read_type: string; status: string; note: string }
+
+function rowToItem(r: DbGrowRow): GrowItem {
+  return {
+    id: r.id, iconIdx: r.icon_idx, label: r.label, note: r.note,
+    stage:      (r.stage    as GrowStage    | undefined) ?? 'exploring',
+    category:   (r.category as GrowCategory | undefined) ?? 'other',
+    dueDate:    r.due_date ?? undefined,
+    milestones: Array.isArray(r.milestones) ? (r.milestones as Milestone[]) : [],
+  }
+}
+
+function rowToReading(r: DbReadRow): ReadingItem {
+  return { id: r.id, title: r.title, readType: r.read_type as ReadType, status: r.status as ReadStatus, note: r.note || undefined }
+}
+
+// ── Modal type ────────────────────────────────────────────────────────────────
+
+type GrowModal =
+  | { type: 'add-learn' }
+  | { type: 'edit-learn';  item: GrowItem }
+  | { type: 'add-intent' }
+  | { type: 'edit-intent'; item: GrowItem }
+  | { type: 'add-win' }
+  | { type: 'add-read' }
+  | { type: 'edit-read';   item: ReadingItem }
+
+// ── Main page ─────────────────────────────────────────────────────────────────
+
+export default function GrowPage() {
+  const [learn,   setLearn]   = useState<GrowItem[]>(DEFAULT_LEARN)
+  const [wins,    setWins]    = useState<Win[]>(DEFAULT_WINS)
+  const [intents, setIntents] = useState<GrowItem[]>(DEFAULT_INTENTS)
+  const [reading, setReading] = useState<ReadingItem[]>([])
+
+  const [learnEditing,   setLearnEditing]   = useState(false)
+  const [winsEditing,    setWinsEditing]    = useState(false)
+  const [intentsEditing, setIntentsEditing] = useState(false)
+  const [readEditing,    setReadEditing]    = useState(false)
+  const [learnFilter,    setLearnFilter]    = useState<GrowCategory | 'all'>('all')
+  const [readFilter,     setReadFilter]     = useState<ReadStatus | 'all'>('all')
+
+  // Prompt (stable across renders — rotates once per week)
+  const [promptMeta]      = useState(getCurrentPrompt)
+  const [promptResponse,  setPromptResponse]  = useState('')
+  const [promptSaved,     setPromptSaved]     = useState(false)
+  const [promptEditing,   setPromptEditing]   = useState(false)
+
+  // Modal state
+  const [modal,       setModal]       = useState<GrowModal | null>(null)
+  const [itemLabel,   setItemLabel]   = useState('')
+  const [itemNote,    setItemNote]    = useState('')
+  const [itemIcon,    setItemIcon]    = useState(0)
+  const [itemStage,   setItemStage]   = useState<GrowStage>('exploring')
+  const [itemCat,     setItemCat]     = useState<GrowCategory>('work')
+  const [itemDue,     setItemDue]     = useState('')
+  const [winText,     setWinText]     = useState('')
+  const [readTitle,   setReadTitle]   = useState('')
+  const [readType,    setReadType]    = useState<ReadType>('book')
+  const [readStatus,  setReadStatus]  = useState<ReadStatus>('want')
+  const [readNote,    setReadNote]    = useState('')
+
+  const sbRef          = useRef<SupabaseClient | null>(null)
+  const userIdRef      = useRef<string | null>(null)
+  const lsOnly         = useRef(false)
+  const readingBooted  = useRef(false)
+
+  // ── Boot ──────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    // Load this week's prompt response
+    const saved = readKey(promptMeta.weekKey, '')
+    setPromptResponse(saved)
+    setPromptSaved(!!saved)
+
+    async function boot() {
+      const sb = tryCreateClient()
+      if (sb) {
+        const { data: { user } } = await sb.auth.getUser()
+        if (user) {
+          sbRef.current = sb; userIdRef.current = user.id
+          const [{ data: items }, { data: winsData }, { data: readData }] = await Promise.all([
+            sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
+            sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
+            sb.from('reading_items').select('id, title, read_type, status, note').eq('user_id', user.id).order('created_at'),
+          ])
+          const learnRows  = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'learn').map(rowToItem)
+          const intentRows = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'intent').map(rowToItem)
+          if (learnRows.length === 0 && intentRows.length === 0) {
+            const seeds = [
+              ...DEFAULT_LEARN.map(x => ({ user_id: user.id, type: 'learn', icon_idx: x.iconIdx, label: x.label, note: x.note, stage: x.stage ?? 'exploring', category: x.category ?? 'other' })),
+              ...DEFAULT_INTENTS.map(x => ({ user_id: user.id, type: 'intent', icon_idx: x.iconIdx, label: x.label, note: x.note, stage: 'exploring', category: 'other' })),
+            ]
+            const { data: seeded } = await sb.from('grow_items').insert(seeds).select('id, type, icon_idx, label, note, stage, category, due_date')
+            if (seeded) {
+              setLearn((seeded as ({ type: string } & DbGrowRow)[]).filter(r => r.type === 'learn').map(rowToItem))
+              setIntents((seeded as ({ type: string } & DbGrowRow)[]).filter(r => r.type === 'intent').map(rowToItem))
+            }
+          } else {
+            setLearn(learnRows); setIntents(intentRows)
+          }
+          if (winsData) {
+            setWins((winsData as DbWinRow[]).map(r => ({ id: r.id, text: r.text, date: r.created_at ? r.created_at.split('T')[0] : undefined })))
+          }
+          // Reading list from Supabase
+          readingBooted.current = true
+          if (readData) setReading((readData as DbReadRow[]).map(rowToReading))
+          else setReading(readKey('readingItems', []))
+          return
+        }
+      }
+      lsOnly.current = true
+      readingBooted.current = true
+      setLearn(readKey('learn', DEFAULT_LEARN))
+      setWins(readKey('wins', DEFAULT_WINS))
+      setIntents(readKey('intents', DEFAULT_INTENTS))
+      setReading(readKey('readingItems', []))
+    }
+    boot()
+  }, [promptMeta.weekKey])
+
+  useEffect(() => { if (lsOnly.current)        writeKeys({ learn })                 }, [learn])
+  useEffect(() => { if (lsOnly.current)        writeKeys({ wins })                  }, [wins])
+  useEffect(() => { if (lsOnly.current)        writeKeys({ intents })               }, [intents])
+  useEffect(() => { if (readingBooted.current) writeKeys({ readingItems: reading }) }, [reading])
+
+  // ── Prompt ────────────────────────────────────────────────────────────────
+  function savePromptResponse() {
+    writeKeys({ [promptMeta.weekKey]: promptResponse })
+    setPromptSaved(true)
+  }
+
+  // ── Modal open ────────────────────────────────────────────────────────────
+  function openModal(m: GrowModal) {
+    if (m.type === 'add-read') {
+      setReadTitle(''); setReadType('book'); setReadStatus('want'); setReadNote('')
+    } else if (m.type === 'edit-read') {
+      setReadTitle(m.item.title); setReadType(m.item.readType); setReadStatus(m.item.status); setReadNote(m.item.note ?? '')
+    } else {
+      const item = (m.type === 'edit-learn' || m.type === 'edit-intent') ? m.item : null
+      setItemLabel(item?.label ?? ''); setItemNote(item?.note ?? ''); setItemIcon(item?.iconIdx ?? 0)
+      setItemStage(item?.stage ?? 'exploring'); setItemCat(item?.category ?? 'work'); setItemDue(item?.dueDate ?? '')
+      setWinText('')
+    }
+    setModal(m)
+  }
+
+  // ── Stage / status advance ────────────────────────────────────────────────
+  async function advanceStage(id: string) {
+    setLearn(prev => prev.map(x => {
+      if (x.id !== id) return x
+      const next = STAGE_STYLE[x.stage ?? 'exploring'].next
+      if (sbRef.current) sbRef.current.from('grow_items').update({ stage: next }).eq('id', id)
+      return { ...x, stage: next }
+    }))
+  }
+
+  function advanceReadStatus(id: string) {
+    setReading(prev => prev.map(x => {
+      if (x.id !== id) return x
+      const next = { ...x, status: READ_STATUS_STYLE[x.status].next }
+      if (sbRef.current) sbRef.current.from('reading_items').update({ status: next.status }).eq('id', id)
+      return next
+    }))
+  }
+
+  // ── Milestones — update Supabase milestones column ────────────────────────
+  function syncMilestones(intentId: string, updater: (prev: Milestone[]) => Milestone[]) {
+    setIntents(p => p.map(x => {
+      if (x.id !== intentId) return x
+      const updated = updater(x.milestones ?? [])
+      if (sbRef.current) sbRef.current.from('grow_items').update({ milestones: updated }).eq('id', intentId)
+      return { ...x, milestones: updated }
+    }))
+  }
+  function toggleMilestone(intentId: string, mId: string) {
+    syncMilestones(intentId, ms => ms.map(m => m.id === mId ? { ...m, done: !m.done } : m))
+  }
+  function addMilestone(intentId: string, label: string) {
+    syncMilestones(intentId, ms => [...ms, { id: uid(), label, done: false }])
+  }
+  function deleteMilestone(intentId: string, mId: string) {
+    syncMilestones(intentId, ms => ms.filter(m => m.id !== mId))
+  }
+
+  // ── CRUD: grow items ──────────────────────────────────────────────────────
+  async function saveGrowItem() {
+    if (!itemLabel.trim() || !modal) return
+    const m       = modal
+    const isLearn = m.type === 'add-learn'  || m.type === 'edit-learn'
+    const isEdit  = m.type === 'edit-learn' || m.type === 'edit-intent'
+    const setter  = isLearn ? setLearn : setIntents
+    const patch   = {
+      icon_idx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(),
+      ...(isLearn ? { stage: itemStage, category: itemCat } : {}),
+      ...(!isLearn && itemDue ? { due_date: itemDue } : { due_date: null }),
+    }
+
+    if (sbRef.current && userIdRef.current) {
+      if (isEdit) {
+        const item = (m as { item: GrowItem }).item
+        await sbRef.current.from('grow_items').update(patch).eq('id', item.id)
+        setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? itemStage : x.stage, category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
+      } else {
+        const { data } = await sbRef.current.from('grow_items').insert({ user_id: userIdRef.current, type: isLearn ? 'learn' : 'intent', ...patch }).select('id').single()
+        if (data) setter(p => [...p, { id: data.id, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? itemStage : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
+      }
+    } else {
+      if (isEdit) {
+        const item = (m as { item: GrowItem }).item
+        setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? itemStage : x.stage, category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
+      } else {
+        setter(p => [...p, { id: uid(), iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? itemStage : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
+      }
+    }
+    setModal(null)
+  }
+
+  // ── CRUD: reading ─────────────────────────────────────────────────────────
+  async function saveReadingItem() {
+    if (!readTitle.trim() || !modal) return
+    const m = modal
+    const patch = { title: readTitle.trim(), read_type: readType, status: readStatus, note: readNote.trim() }
+    if (m.type === 'edit-read') {
+      setReading(p => p.map(x => x.id !== m.item.id ? x : { ...x, title: readTitle.trim(), readType, status: readStatus, note: readNote.trim() || undefined }))
+      if (sbRef.current) await sbRef.current.from('reading_items').update(patch).eq('id', m.item.id)
+    } else {
+      if (sbRef.current && userIdRef.current) {
+        const { data } = await sbRef.current.from('reading_items').insert({ user_id: userIdRef.current, ...patch }).select('id').single()
+        if (data) setReading(p => [...p, { id: data.id, title: readTitle.trim(), readType, status: readStatus, note: readNote.trim() || undefined }])
+      } else {
+        setReading(p => [...p, { id: uid(), title: readTitle.trim(), readType, status: readStatus, note: readNote.trim() || undefined }])
+      }
+    }
+    setModal(null)
+  }
+
+  // ── CRUD: wins ────────────────────────────────────────────────────────────
+  async function saveWin() {
+    if (!winText.trim()) return
+    const date = new Date().toISOString().split('T')[0]
+    if (sbRef.current && userIdRef.current) {
+      const { data } = await sbRef.current.from('wins').insert({ user_id: userIdRef.current, text: winText.trim() }).select('id').single()
+      if (data) setWins(p => [...p, { id: data.id, text: winText.trim(), date }])
+    } else {
+      setWins(p => [...p, { id: uid(), text: winText.trim(), date }])
+    }
+    setModal(null)
+  }
+
+  async function deleteGrowItem(id: string, isLearn: boolean) {
+    (isLearn ? setLearn : setIntents)(p => p.filter(x => x.id !== id))
+    if (sbRef.current) await sbRef.current.from('grow_items').delete().eq('id', id)
+  }
+  async function deleteWin(id: string) {
+    setWins(p => p.filter(x => x.id !== id))
+    if (sbRef.current) await sbRef.current.from('wins').delete().eq('id', id)
+  }
+  async function deleteReading(id: string) {
+    setReading(p => p.filter(x => x.id !== id))
+    if (sbRef.current) await sbRef.current.from('reading_items').delete().eq('id', id)
+  }
+
+  // ── Derived ───────────────────────────────────────────────────────────────
+  const filteredLearn   = learnFilter === 'all' ? learn   : learn.filter(l => l.category === learnFilter)
+  const filteredReading = readFilter  === 'all' ? reading : reading.filter(r => r.status  === readFilter)
+  const thisWeek        = winsThisWeek(wins)
+  const isWin           = modal?.type === 'add-win'
+  const isReadModal     = modal?.type === 'add-read' || modal?.type === 'edit-read'
+  const isLearnModal    = modal?.type === 'add-learn' || modal?.type === 'edit-learn'
+  const isGrowItemModal = modal !== null && !isWin && !isReadModal
+
+  return (
+    <>
+      <style>{`@keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }`}</style>
+
+      <div className="min-h-screen pb-28">
+        <TopNav />
+        <main style={{ maxWidth: 430, margin: '0 auto', padding: '80px 22px 0' }}>
+
+          {/* Greeting */}
+          <div style={{ marginBottom: 22 }}>
+            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>grow</div>
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
+              learning &amp; <em style={{ color: 'var(--rose)' }}>becoming</em>
+            </div>
+          </div>
+
+          {/* ── Weekly prompt — editable Sun/Mon only ── */}
+          {(() => {
+            const dow = new Date().getDay() // 0=Sun, 1=Mon
+            const isPromptDay = dow === 0 || dow === 1
+            if (!isPromptDay && !promptResponse) return null
+            return (
+              <div style={{ background: 'linear-gradient(135deg, rgba(196,120,128,0.06), rgba(138,88,104,0.04))', border: '1px solid rgba(255,255,255,0.7)', borderRadius: 20, padding: '18px 18px', marginBottom: 22 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>this week&rsquo;s prompt</div>
+                  {isPromptDay && promptResponse && !promptEditing && (
+                    <button onClick={() => setPromptEditing(true)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
+                  )}
+                </div>
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 400, color: 'var(--mauve)', lineHeight: 1.5, margin: '0 0 12px', fontStyle: 'italic' }}>
+                  {promptMeta.prompt}
+                </p>
+                {promptEditing ? (
+                  <>
+                    <textarea
+                      autoFocus
+                      value={promptResponse}
+                      onChange={e => setPromptResponse(e.target.value)}
+                      placeholder="write your thoughts..."
+                      rows={3}
+                      style={{ width: '100%', background: 'rgba(255,248,248,0.5)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 13, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
+                    />
+                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
+                      <button onClick={() => { setPromptEditing(false); setPromptResponse(readKey(promptMeta.weekKey, '')) }} style={{ background: 'rgba(196,120,128,0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
+                      <button onClick={() => { savePromptResponse(); setPromptEditing(false) }} disabled={!promptResponse.trim()} style={{ background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', border: 'none', borderRadius: 10, padding: '6px 14px', fontSize: 11, fontWeight: 600, color: 'var(--mauve)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: !promptResponse.trim() ? 0.4 : 1 }}>save</button>
+                    </div>
+                  </>
+                ) : promptResponse ? (
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 15, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.6, margin: 0, opacity: 0.85 }}>
+                    {promptResponse}
+                  </p>
+                ) : isPromptDay ? (
+                  <button onClick={() => setPromptEditing(true)} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px' }}>
+                    + write your thoughts
+                  </button>
+                ) : null}
+              </div>
+            )
+          })()}
+
+          {/* ── What I'm working on ── */}
+          <SectionHeader
+            title="what I'm working on"
+            action={<EditToggle editing={learnEditing} onToggle={() => setLearnEditing(e => !e)} />}
+          />
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
+            {(['all', 'work', 'personal', 'health', 'creative', 'other'] as const).map(cat => {
+              const active = learnFilter === cat
+              const style  = cat !== 'all' ? CATEGORY_STYLE[cat] : null
+              return (
+                <button key={cat} onClick={() => setLearnFilter(cat)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (style?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (style?.bg ?? 'rgba(238,200,200,0.35)') : 'rgba(255,248,248,0.5)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (style?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                  {cat}
+                </button>
+              )
+            })}
+          </div>
+          {filteredLearn.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
+              {learnFilter === 'all' ? "no items yet — add something you're learning" : `nothing in ${learnFilter} yet`}
+            </p>
+          ) : filteredLearn.map(item => (
+            <LearnItemRow
+              key={item.id} item={item} editing={learnEditing}
+              onEdit={() => openModal({ type: 'edit-learn', item })}
+              onDelete={() => deleteGrowItem(item.id, true)}
+              onAdvanceStage={() => advanceStage(item.id)}
+            />
+          ))}
+          {learnEditing && <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-learn' })} />}
+
+          {/* ── Reading list ── */}
+          <SectionHeader
+            title="reading list"
+            action={<EditToggle editing={readEditing} onToggle={() => setReadEditing(e => !e)} />}
+          />
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
+            {(['all', 'want', 'reading', 'done'] as const).map(s => {
+              const active = readFilter === s
+              const sStyle = s !== 'all' ? READ_STATUS_STYLE[s] : null
+              return (
+                <button key={s} onClick={() => setReadFilter(s)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (sStyle?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (sStyle?.bg ?? 'rgba(238,200,200,0.35)') : 'rgba(255,248,248,0.5)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (sStyle?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                  {s === 'all' ? 'all' : sStyle!.label}
+                </button>
+              )
+            })}
+          </div>
+          {filteredReading.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
+              {readFilter === 'all' ? 'nothing on your list yet' : readFilter === 'want' ? 'nothing on the want-to-read list' : readFilter === 'reading' ? 'nothing in progress' : 'nothing finished yet'}
+            </p>
+          ) : filteredReading.map(item => (
+            <ReadingItemRow
+              key={item.id} item={item} editing={readEditing}
+              onEdit={() => openModal({ type: 'edit-read', item })}
+              onDelete={() => deleteReading(item.id)}
+              onAdvanceStatus={() => advanceReadStatus(item.id)}
+            />
+          ))}
+          <DashedAddBtn label="+ add to reading list" onClick={() => openModal({ type: 'add-read' })} />
+
+          {/* ── Small wins ── */}
+          <SectionHeader
+            title="small wins"
+            action={
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {thisWeek > 0 && <span style={{ fontSize: 10, color: 'var(--sage-d)', fontWeight: 600 }}>{thisWeek} this week</span>}
+                <EditToggle editing={winsEditing} onToggle={() => setWinsEditing(e => !e)} />
+              </div>
+            }
+          />
+          {wins.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>no wins yet — add your first one</p>
+          ) : [...wins].reverse().map(w => (
+            <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />
+          ))}
+          <DashedAddBtn label="+ add a win" onClick={() => openModal({ type: 'add-win' })} />
+
+          {/* ── Intentions this month ── */}
+          <SectionHeader
+            title="intentions this month"
+            action={<EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />}
+          />
+          {intents.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>no intentions yet — what do you want to grow toward?</p>
+          ) : intents.map(item => (
+            <IntentionRow
+              key={item.id} item={item} editing={intentsEditing}
+              onEdit={() => openModal({ type: 'edit-intent', item })}
+              onDelete={() => deleteGrowItem(item.id, false)}
+              onToggleMilestone={mId => toggleMilestone(item.id, mId)}
+              onAddMilestone={label => addMilestone(item.id, label)}
+              onDeleteMilestone={mId => deleteMilestone(item.id, mId)}
+            />
+          ))}
+          {intentsEditing && <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />}
+
+          {/* ── Focus session ── */}
+          <SectionHeader title="focus session" />
+          <PomodoroCard />
+
+        </main>
+        <BottomNav />
+      </div>
+
+      {/* ── Learn / Intent modal ── */}
+      {isGrowItemModal && (
+        <BottomModal
+          title={modal!.type === 'add-learn' ? 'add learning' : modal!.type === 'edit-learn' ? 'edit item' : modal!.type === 'add-intent' ? 'add intention' : 'edit intention'}
+          onClose={() => setModal(null)}
+          onSave={saveGrowItem}
+          saveDisabled={!itemLabel.trim()}
+        >
+          <ModalField label="icon"><IconPicker selected={itemIcon} onSelect={setItemIcon} /></ModalField>
+          <ModalField label="label">
+            <input style={fieldStyle} value={itemLabel} onChange={e => setItemLabel(e.target.value)} placeholder={isLearnModal ? 'e.g. Next.js' : 'e.g. launch side project'} autoFocus />
+          </ModalField>
+          <ModalField label="note">
+            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={itemNote} onChange={e => setItemNote(e.target.value)} placeholder="a little context..." rows={2} />
+          </ModalField>
+          {isLearnModal && (
+            <>
+              <ModalField label="stage">
+                <PillSelect options={['exploring', 'learning', 'practicing', 'done'] as GrowStage[]} value={itemStage} onChange={setItemStage} getLabel={s => STAGE_STYLE[s].label} />
+              </ModalField>
+              <ModalField label="category">
+                <PillSelect options={['work', 'personal', 'health', 'creative', 'other'] as GrowCategory[]} value={itemCat} onChange={setItemCat} getLabel={c => CATEGORY_STYLE[c].label} />
+              </ModalField>
+            </>
+          )}
+          {!isLearnModal && (
+            <ModalField label="target date (optional)">
+              <input type="date" style={fieldStyle} value={itemDue} onChange={e => setItemDue(e.target.value)} min={new Date().toISOString().split('T')[0]} />
+            </ModalField>
+          )}
+        </BottomModal>
+      )}
+
+      {/* ── Reading modal ── */}
+      {isReadModal && (
+        <BottomModal
+          title={modal!.type === 'add-read' ? 'add to reading list' : 'edit item'}
+          onClose={() => setModal(null)}
+          onSave={saveReadingItem}
+          saveDisabled={!readTitle.trim()}
+        >
+          <ModalField label="title">
+            <input style={fieldStyle} value={readTitle} onChange={e => setReadTitle(e.target.value)} placeholder="e.g. Atomic Habits" autoFocus />
+          </ModalField>
+          <ModalField label="type">
+            <PillSelect options={['book', 'article', 'course', 'podcast'] as ReadType[]} value={readType} onChange={setReadType} getLabel={t => READ_TYPE_STYLE[t].label} />
+          </ModalField>
+          <ModalField label="status">
+            <PillSelect options={['want', 'reading', 'done'] as ReadStatus[]} value={readStatus} onChange={setReadStatus} getLabel={s => READ_STATUS_STYLE[s].label} />
+          </ModalField>
+          <ModalField label="note (optional)">
+            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={readNote} onChange={e => setReadNote(e.target.value)} placeholder="why you want to read it, or a key takeaway..." rows={2} />
+          </ModalField>
+        </BottomModal>
+      )}
+
+      {/* ── Win modal ── */}
+      {isWin && (
+        <BottomModal title="add a win" onClose={() => setModal(null)} onSave={saveWin} saveLabel="add" saveDisabled={!winText.trim()}>
+          <ModalField label="what did you do well?">
+            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={winText} onChange={e => setWinText(e.target.value)} placeholder="even the small ones count..." rows={3} autoFocus />
+          </ModalField>
+        </BottomModal>
+      )}
+    </>
+  )
+}

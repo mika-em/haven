@@ -1,0 +1,333 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import IconBubble from '@/components/ui/IconBubble'
+import IconPicker from '@/components/ui/IconPicker'
+import BottomModal from '@/components/ui/BottomModal'
+import {
+  type Card,
+  formatDur, formatTimeDisplay, toPickerTime, fromPickerTime,
+  insertCardSorted, parseDur,
+  DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE,
+  readRoutines, saveRoutines,
+} from '@/lib/schedule'
+import { ICONS } from '@/lib/icons'
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
+
+type CardModal =
+  | { type: 'add'; section: 'morning' | 'evening' }
+  | { type: 'edit'; section: 'morning' | 'evening'; card: Card }
+  | null
+
+// ── Card editor modal ─────────────────────────────────────────────────────────
+
+function CardEditorModal({ modal, onClose, onSave }: {
+  modal: CardModal
+  onClose: () => void
+  onSave: (section: 'morning' | 'evening', card: Omit<Card, 'done' | 'id'> & { id?: string }) => void
+}) {
+  const existing: Card | null = modal?.type === 'edit' ? modal.card : null
+
+  const [iconIdx, setIconIdx] = useState<number>(existing?.iconIdx ?? 0)
+  const [time,    setTime]    = useState<string>(existing ? (toPickerTime(existing.time) ?? '') : '')
+  const [dur,     setDur]     = useState<number>(existing?.dur ?? 0)
+  const [label,   setLabel]   = useState<string>(existing?.label ?? '')
+  const [note,    setNote]    = useState<string>(existing?.note ?? '')
+  const [errors,  setErrors]  = useState<Partial<Record<'label', string>>>({})
+
+  if (!modal) return null
+  const m = modal  // captured as non-null for closures
+
+  const fieldStyle: React.CSSProperties = {
+    width: '100%', background: 'rgba(255,248,248,0.6)',
+    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+    padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif',
+  }
+
+  function handleSave() {
+    if (!label.trim()) { setErrors({ label: 'task name is required' }); return }
+    onSave(m.section, {
+      ...(existing ? { id: existing.id } : {}),
+      iconIdx,
+      time:     time ? fromPickerTime(time) : 'after',
+      dur,
+      label:    label.trim(),
+      note:     note.trim(),
+      tip:      '',
+      highlight: existing?.highlight ?? false,
+      routine:  true,
+    })
+  }
+
+  return (
+    <BottomModal
+      title={existing ? 'edit routine step' : 'add routine step'}
+      onClose={onClose}
+      onSave={handleSave}
+      saveDisabled={!label.trim()}
+    >
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>icon</div>
+        <IconPicker selected={iconIdx} onSelect={setIconIdx} />
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
+        <input
+          type="time" value={time} onChange={e => setTime(e.target.value)}
+          style={fieldStyle}
+          placeholder="leave blank for 'after previous'"
+        />
+        <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>
+          leave blank to flow after the previous step
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
+        <input
+          type="number" min={0} max={240} value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))}
+          placeholder="e.g. 20" style={fieldStyle}
+        />
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>
+          step name *
+        </div>
+        <input
+          value={label} onChange={e => { setLabel(e.target.value); setErrors({}) }}
+          placeholder="e.g. five minutes of stillness"
+          autoFocus={!existing}
+          style={{ ...fieldStyle, borderColor: errors.label ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }}
+        />
+        {errors.label && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{errors.label}</div>}
+      </div>
+
+      <div style={{ marginBottom: 4 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>note</div>
+        <textarea
+          value={note} onChange={e => setNote(e.target.value)}
+          placeholder="optional reminder or intention"
+          rows={2}
+          style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties}
+        />
+      </div>
+    </BottomModal>
+  )
+}
+
+// ── Routine section ───────────────────────────────────────────────────────────
+
+function RoutineSection({ title, cards, onAdd, onEdit, onDelete, onReorder }: {
+  title: string
+  cards: Card[]
+  onAdd: () => void
+  onEdit: (card: Card) => void
+  onDelete: (id: string) => void
+  onReorder: (from: number, to: number) => void
+}) {
+  return (
+    <div style={{ marginBottom: 32 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+        <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>
+          {title}
+        </span>
+        <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+      </div>
+
+      {cards.length === 0 && (
+        <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 10, opacity: 0.7 }}>
+          no steps yet
+        </p>
+      )}
+
+      {cards.map((card, i) => {
+        const ic = ICONS[card.iconIdx] ?? ICONS[0]
+        return (
+          <div key={card.id} style={{
+            display: 'flex', alignItems: 'center', gap: 10,
+            background: 'var(--glass)', backdropFilter: 'blur(12px)',
+            border: '1px solid rgba(255,255,255,0.85)', borderRadius: 14,
+            padding: '11px 14px', marginBottom: 6,
+          }}>
+            {/* Time */}
+            <div style={{ minWidth: 44, textAlign: 'right', flexShrink: 0 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--soft)' }}>
+                {formatTimeDisplay(card.time)}
+              </div>
+              {card.dur > 0 && (
+                <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.6, marginTop: 1 }}>
+                  {formatDur(card.dur)}
+                </div>
+              )}
+            </div>
+
+            {/* Icon */}
+            <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+            </div>
+
+            {/* Content */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3 }}>{card.label}</div>
+              {card.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1, lineHeight: 1.4 }}>{card.note}</div>}
+            </div>
+
+            {/* Actions */}
+            <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+              {i > 0 && (
+                <button onClick={() => onReorder(i, i - 1)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', cursor: 'pointer', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  ↑
+                </button>
+              )}
+              {i < cards.length - 1 && (
+                <button onClick={() => onReorder(i, i + 1)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', cursor: 'pointer', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  ↓
+                </button>
+              )}
+              <button onClick={() => onEdit(card)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+              <button onClick={() => onDelete(card.id)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+        )
+      })}
+
+      <button
+        onClick={onAdd}
+        style={{
+          width: '100%', padding: 9, borderRadius: 12,
+          border: '1.5px dashed rgba(196,120,128,0.2)',
+          background: 'transparent', fontFamily: 'DM Sans, sans-serif',
+          fontSize: 11, fontWeight: 500, color: 'var(--soft)',
+          cursor: 'pointer', marginTop: 4,
+        }}
+      >
+        + add step
+      </button>
+    </div>
+  )
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────────
+
+export default function RoutinesPage() {
+  const [morning, setMorning] = useState<Card[]>(DEFAULT_MORNING_ROUTINE)
+  const [evening, setEvening] = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
+  const [modal, setModal]     = useState<CardModal>(null)
+  const [saved, setSaved]     = useState(false)
+
+  useEffect(() => {
+    const { morning: m, evening: e } = readRoutines()
+    setMorning(m)
+    setEvening(e)
+  }, [])
+
+  function getList(section: 'morning' | 'evening') {
+    return section === 'morning' ? morning : evening
+  }
+  function setList(section: 'morning' | 'evening', cards: Card[]) {
+    if (section === 'morning') setMorning(cards)
+    else setEvening(cards)
+  }
+
+  function handleSave(section: 'morning' | 'evening', data: Omit<Card, 'done' | 'id'> & { id?: string }) {
+    const list = getList(section)
+    let updated: Card[]
+    if (data.id) {
+      updated = list.map(c => c.id === data.id ? { ...c, ...data, id: c.id, done: false } : c)
+    } else {
+      const newCard: Card = { ...data, id: uid(), done: false, routine: true }
+      updated = insertCardSorted(list, newCard)
+    }
+    setList(section, updated)
+    setModal(null)
+    persist(section === 'morning' ? updated : morning, section === 'evening' ? updated : evening)
+  }
+
+  function handleDelete(section: 'morning' | 'evening', id: string) {
+    const updated = getList(section).filter(c => c.id !== id)
+    setList(section, updated)
+    persist(section === 'morning' ? updated : morning, section === 'evening' ? updated : evening)
+  }
+
+  function handleReorder(section: 'morning' | 'evening', from: number, to: number) {
+    const list = [...getList(section)]
+    const [item] = list.splice(from, 1)
+    list.splice(to, 0, item)
+    setList(section, list)
+    persist(section === 'morning' ? list : morning, section === 'evening' ? list : evening)
+  }
+
+  function persist(m: Card[], e: Card[]) {
+    saveRoutines(m, e)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 1800)
+  }
+
+  return (
+    <>
+      <style>{`@keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }`}</style>
+
+      <div className="bg-haven min-h-screen">
+        <header style={{
+          position: 'sticky', top: 0, zIndex: 50,
+          background: 'rgba(253,240,240,0.92)', backdropFilter: 'blur(20px)',
+          borderBottom: '1px solid var(--line)', padding: '16px 22px 12px',
+        }}>
+          <div style={{ maxWidth: 430, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Link href="/today" style={{ display: 'flex', alignItems: 'center', gap: 6, textDecoration: 'none', color: 'var(--soft)', fontSize: 13 }}>
+              <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              today
+            </Link>
+            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 22, color: 'var(--mauve)', fontWeight: 300 }}>
+              my routines
+            </h1>
+            {saved ? (
+              <span style={{ fontSize: 11, color: 'var(--sage-d)', fontWeight: 500 }}>saved ✦</span>
+            ) : (
+              <span style={{ width: 60 }} />
+            )}
+          </div>
+        </header>
+
+        <main style={{ maxWidth: 430, margin: '0 auto', padding: '28px 22px 48px' }}>
+          <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 28, opacity: 0.8 }}>
+            changes take effect from tomorrow. each morning and evening your routine loads fresh, ready to check off.
+          </p>
+
+          <RoutineSection
+            title="morning routine"
+            cards={morning}
+            onAdd={() => setModal({ type: 'add', section: 'morning' })}
+            onEdit={card => setModal({ type: 'edit', section: 'morning', card })}
+            onDelete={id => handleDelete('morning', id)}
+            onReorder={(from, to) => handleReorder('morning', from, to)}
+          />
+
+          <RoutineSection
+            title="evening routine"
+            cards={evening}
+            onAdd={() => setModal({ type: 'add', section: 'evening' })}
+            onEdit={card => setModal({ type: 'edit', section: 'evening', card })}
+            onDelete={id => handleDelete('evening', id)}
+            onReorder={(from, to) => handleReorder('evening', from, to)}
+          />
+        </main>
+      </div>
+
+      {modal && (
+        <CardEditorModal modal={modal} onClose={() => setModal(null)} onSave={handleSave} />
+      )}
+    </>
+  )
+}

@@ -62,6 +62,41 @@ create table if not exists mood_entries (
 alter table mood_entries enable row level security;
 create policy "Users see own mood entries" on mood_entries for all using (auth.uid() = user_id);
 
+-- GROW ITEMS (what I'm working on + intentions this month)
+create table if not exists grow_items (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  type text not null check (type in ('learn', 'intent')),
+  icon_idx integer not null default 0,
+  label text not null,
+  note text not null default '',
+  -- learning-specific fields
+  stage text not null default 'exploring' check (stage in ('exploring','learning','practicing','done')),
+  category text not null default 'other' check (category in ('work','personal','health','creative','other')),
+  -- intention-specific field
+  due_date date,
+  created_at timestamptz default now()
+);
+
+-- Migration: add columns to existing grow_items table (run if table already exists)
+-- alter table grow_items add column if not exists stage text not null default 'exploring';
+-- alter table grow_items add column if not exists category text not null default 'other';
+-- alter table grow_items add column if not exists due_date date;
+
+alter table grow_items enable row level security;
+create policy "Users see own grow items" on grow_items for all using (auth.uid() = user_id);
+
+-- WINS (small wins log)
+create table if not exists wins (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  text text not null,
+  created_at timestamptz default now()
+);
+
+alter table wins enable row level security;
+create policy "Users see own wins" on wins for all using (auth.uid() = user_id);
+
 -- JOB APPLICATIONS
 create table if not exists job_applications (
   id uuid default gen_random_uuid() primary key,
@@ -76,3 +111,98 @@ create table if not exists job_applications (
 
 alter table job_applications enable row level security;
 create policy "Users see own applications" on job_applications for all using (auth.uid() = user_id);
+
+-- USER WORKOUTS (full weekly plan — one row per user)
+create table if not exists user_workouts (
+  user_id uuid references auth.users(id) on delete cascade not null primary key,
+  workouts jsonb not null default '{}',
+  workout_done jsonb not null default '{}',
+  updated_at timestamptz default now()
+);
+
+alter table user_workouts enable row level security;
+create policy "Users see own workouts" on user_workouts for all using (auth.uid() = user_id);
+
+-- CHECK-INS (daily mood check-in)
+create table if not exists check_ins (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  date date not null default current_date,
+  mood text not null,
+  energy integer not null default 3,
+  sleep text not null default 'good',
+  note text not null default '',
+  gratitudes jsonb not null default '[]',
+  created_at timestamptz default now(),
+  unique(user_id, date)
+);
+
+alter table check_ins enable row level security;
+create policy "Users see own check-ins" on check_ins for all using (auth.uid() = user_id);
+
+-- WHEEL ENTRIES (wheel of life scores per entry)
+create table if not exists wheel_entries (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  date date not null default current_date,
+  scores jsonb not null default '{}',
+  created_at timestamptz default now()
+);
+
+alter table wheel_entries enable row level security;
+create policy "Users see own wheel entries" on wheel_entries for all using (auth.uid() = user_id);
+
+-- THOUGHTS (thought parking)
+create table if not exists thoughts (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  text text not null,
+  date date not null default current_date,
+  resolved boolean not null default false,
+  created_at timestamptz default now()
+);
+
+alter table thoughts enable row level security;
+create policy "Users see own thoughts" on thoughts for all using (auth.uid() = user_id);
+
+-- DAILY NOTES (brain dump — one per day)
+create table if not exists daily_notes (
+  user_id uuid references auth.users(id) on delete cascade not null,
+  date date not null,
+  content text not null default '',
+  updated_at timestamptz default now(),
+  primary key(user_id, date)
+);
+
+alter table daily_notes enable row level security;
+create policy "Users see own daily notes" on daily_notes for all using (auth.uid() = user_id);
+
+-- READING ITEMS (books, articles, courses, podcasts)
+create table if not exists reading_items (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  title text not null,
+  read_type text not null default 'book',
+  status text not null default 'want',
+  note text not null default '',
+  created_at timestamptz default now()
+);
+
+alter table reading_items enable row level security;
+create policy "Users see own reading items" on reading_items for all using (auth.uid() = user_id);
+
+-- USER SETTINGS (cycle data, body stats)
+create table if not exists user_settings (
+  user_id uuid references auth.users(id) on delete cascade not null primary key,
+  last_period_date text,
+  cycle_length integer default 28,
+  body_stats jsonb,
+  updated_at timestamptz default now()
+);
+
+alter table user_settings enable row level security;
+create policy "Users see own settings" on user_settings for all using (auth.uid() = user_id);
+
+-- Migrations for existing tables
+alter table wheel_entries add column if not exists notes text not null default '';
+alter table grow_items    add column if not exists milestones jsonb not null default '[]';
