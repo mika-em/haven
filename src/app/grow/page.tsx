@@ -10,6 +10,7 @@ import BottomModal from '@/components/ui/BottomModal'
 import { tryCreateClient } from '@/lib/supabase'
 import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -77,6 +78,35 @@ const READ_TYPE_STYLE: Record<ReadType, { label: string; color: string }> = {
   article: { label: 'article', color: '#b85868' },
   course:  { label: 'course',  color: '#987020' },
   podcast: { label: 'podcast', color: '#487850' },
+}
+
+// ── Week helpers ──────────────────────────────────────────────────────────────
+
+function getMondayOfDate(dateStr: string): string {
+  const d = new Date(dateStr + 'T00:00:00')
+  const day = d.getDay()
+  const diff = day === 0 ? -6 : 1 - day
+  const mon = new Date(d)
+  mon.setDate(d.getDate() + diff)
+  return `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`
+}
+
+function formatWeekLabel(mondayStr: string): string {
+  const d = new Date(mondayStr + 'T00:00:00')
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return `week of ${months[d.getMonth()]} ${d.getDate()}`
+}
+
+function groupWinsByWeek(winsList: Win[]): { label: string; wins: Win[] }[] {
+  const groups = new Map<string, Win[]>()
+  for (const w of [...winsList].reverse()) {
+    const key = w.date ? getMondayOfDate(w.date) : 'undated'
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(w)
+  }
+  return Array.from(groups.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([key, ws]) => ({ label: key === 'undated' ? 'earlier' : formatWeekLabel(key), wins: ws }))
 }
 
 // ── Weekly prompts ────────────────────────────────────────────────────────────
@@ -160,11 +190,6 @@ function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(3
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function winsThisWeek(wins: Win[]): number {
-  const monday = getMondayOfWeek()
-  return wins.filter(w => w.date && w.date >= monday).length
-}
-
 function dueDateLabel(dueDate: string): { text: string; overdue: boolean } {
   const today = new Date(); today.setHours(0, 0, 0, 0)
   const due   = new Date(dueDate + 'T00:00:00')
@@ -238,23 +263,37 @@ function PillSelect<T extends string>({ options, value, onChange, getLabel }: {
 
 // ── Learn item row ────────────────────────────────────────────────────────────
 
-function LearnItemRow({ item, editing, onEdit, onDelete, onAdvanceStage }: {
+function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
   item: GrowItem; editing: boolean
-  onEdit: () => void; onDelete: () => void; onAdvanceStage: () => void
+  onEdit: () => void; onDelete: () => void; onToggleDone: () => void
 }) {
-  const stage    = item.stage    ?? 'exploring'
+  const done     = (item.stage ?? 'exploring') === 'done'
   const category = item.category ?? 'other'
+  const { sparkleKey, trigger } = useSparkle()
+
+  function handleToggle() {
+    if (!done) trigger()
+    onToggleDone()
+  }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
-      <div style={{ marginTop: 1, flexShrink: 0 }}><IconBubble iconIdx={item.iconIdx} size={28} /></div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.2s' }}>
+      <div style={{ position: 'relative', flexShrink: 0 }}>
+        <button
+          onClick={handleToggle}
+          style={{ width: 20, height: 20, borderRadius: '50%', border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(196,120,128,0.2)'}`, background: done ? 'var(--sage)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'all 0.2s' }}
+        >
+          {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
+        </button>
+        <SparkleParticles sparkleKey={sparkleKey} />
+      </div>
+      <div style={{ flexShrink: 0 }}><IconBubble iconIdx={item.iconIdx} size={28} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 500, color: stage === 'done' ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: stage === 'done' ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
+        <div style={{ fontSize: 13, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
           {item.label}
         </div>
         {item.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{item.note}</div>}
-        <div style={{ display: 'flex', gap: 5, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Chip label={STAGE_STYLE[stage].label} bg={STAGE_STYLE[stage].bg} color={STAGE_STYLE[stage].color} onClick={onAdvanceStage} />
+        <div style={{ display: 'flex', gap: 5, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
           <Chip label={CATEGORY_STYLE[category].label} bg={CATEGORY_STYLE[category].bg} color={CATEGORY_STYLE[category].color} />
         </div>
       </div>
@@ -546,12 +585,14 @@ export default function GrowPage() {
   const [intents, setIntents] = useState<GrowItem[]>(DEFAULT_INTENTS)
   const [reading, setReading] = useState<ReadingItem[]>([])
 
-  const [learnEditing,   setLearnEditing]   = useState(false)
-  const [winsEditing,    setWinsEditing]    = useState(false)
-  const [intentsEditing, setIntentsEditing] = useState(false)
-  const [readEditing,    setReadEditing]    = useState(false)
-  const [learnFilter,    setLearnFilter]    = useState<GrowCategory | 'all'>('all')
-  const [readFilter,     setReadFilter]     = useState<ReadStatus | 'all'>('all')
+  const [learnEditing,        setLearnEditing]        = useState(false)
+  const [winsEditing,         setWinsEditing]         = useState(false)
+  const [intentsEditing,      setIntentsEditing]      = useState(false)
+  const [readEditing,         setReadEditing]         = useState(false)
+  const [learnFilter,         setLearnFilter]         = useState<GrowCategory | 'all'>('all')
+  const [readFilter,          setReadFilter]          = useState<ReadStatus | 'all'>('all')
+  const [showCompletedLearn,  setShowCompletedLearn]  = useState(false)
+  const [showWinsHistory,     setShowWinsHistory]     = useState(false)
 
   // Prompt (stable across renders — rotates once per week)
   const [promptMeta]      = useState(getCurrentPrompt)
@@ -564,7 +605,6 @@ export default function GrowPage() {
   const [itemLabel,   setItemLabel]   = useState('')
   const [itemNote,    setItemNote]    = useState('')
   const [itemIcon,    setItemIcon]    = useState(0)
-  const [itemStage,   setItemStage]   = useState<GrowStage>('exploring')
   const [itemCat,     setItemCat]     = useState<GrowCategory>('work')
   const [itemDue,     setItemDue]     = useState('')
   const [winText,     setWinText]     = useState('')
@@ -651,19 +691,19 @@ export default function GrowPage() {
     } else {
       const item = (m.type === 'edit-learn' || m.type === 'edit-intent') ? m.item : null
       setItemLabel(item?.label ?? ''); setItemNote(item?.note ?? ''); setItemIcon(item?.iconIdx ?? 0)
-      setItemStage(item?.stage ?? 'exploring'); setItemCat(item?.category ?? 'work'); setItemDue(item?.dueDate ?? '')
+      setItemCat(item?.category ?? 'work'); setItemDue(item?.dueDate ?? '')
       setWinText('')
     }
     setModal(m)
   }
 
-  // ── Stage / status advance ────────────────────────────────────────────────
-  async function advanceStage(id: string) {
+  // ── Toggle learn item done ────────────────────────────────────────────────
+  function toggleLearnDone(id: string) {
     setLearn(prev => prev.map(x => {
       if (x.id !== id) return x
-      const next = STAGE_STYLE[x.stage ?? 'exploring'].next
+      const next = (x.stage ?? 'exploring') === 'done' ? 'exploring' : 'done'
       if (sbRef.current) sbRef.current.from('grow_items').update({ stage: next }).eq('id', id)
-      return { ...x, stage: next }
+      return { ...x, stage: next as GrowStage }
     }))
   }
 
@@ -704,7 +744,7 @@ export default function GrowPage() {
     const setter  = isLearn ? setLearn : setIntents
     const patch   = {
       icon_idx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(),
-      ...(isLearn ? { stage: itemStage, category: itemCat } : {}),
+      ...(isLearn ? { category: itemCat } : {}),
       ...(!isLearn && itemDue ? { due_date: itemDue } : { due_date: null }),
     }
 
@@ -712,17 +752,17 @@ export default function GrowPage() {
       if (isEdit) {
         const item = (m as { item: GrowItem }).item
         await sbRef.current.from('grow_items').update(patch).eq('id', item.id)
-        setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? itemStage : x.stage, category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
+        setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
       } else {
-        const { data } = await sbRef.current.from('grow_items').insert({ user_id: userIdRef.current, type: isLearn ? 'learn' : 'intent', ...patch }).select('id').single()
-        if (data) setter(p => [...p, { id: data.id, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? itemStage : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
+        const { data } = await sbRef.current.from('grow_items').insert({ user_id: userIdRef.current, type: isLearn ? 'learn' : 'intent', ...patch, ...(isLearn ? { stage: 'exploring' } : {}) }).select('id').single()
+        if (data) setter(p => [...p, { id: data.id, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? 'exploring' : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
       }
     } else {
       if (isEdit) {
         const item = (m as { item: GrowItem }).item
-        setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? itemStage : x.stage, category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
+        setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
       } else {
-        setter(p => [...p, { id: uid(), iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? itemStage : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
+        setter(p => [...p, { id: uid(), iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? 'exploring' : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
       }
     }
     setModal(null)
@@ -774,10 +814,14 @@ export default function GrowPage() {
   }
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const filteredLearn   = learnFilter === 'all' ? learn   : learn.filter(l => l.category === learnFilter)
-  const filteredReading = readFilter  === 'all' ? reading : reading.filter(r => r.status  === readFilter)
-  const thisWeek        = winsThisWeek(wins)
-  const isWin           = modal?.type === 'add-win'
+  const filteredLearn    = learnFilter === 'all' ? learn   : learn.filter(l => l.category === learnFilter)
+  const activeLearn      = filteredLearn.filter(item => (item.stage ?? 'exploring') !== 'done')
+  const completedLearn   = learn.filter(item => (item.stage ?? 'exploring') === 'done')
+  const filteredReading  = readFilter  === 'all' ? reading : reading.filter(r => r.status  === readFilter)
+  const monday           = getMondayOfWeek()
+  const thisWeekWins     = wins.filter(w => w.date && w.date >= monday)
+  const pastWins         = wins.filter(w => !w.date || w.date < monday)
+  const isWin            = modal?.type === 'add-win'
   const isReadModal     = modal?.type === 'add-read' || modal?.type === 'edit-read'
   const isLearnModal    = modal?.type === 'add-learn' || modal?.type === 'edit-learn'
   const isGrowItemModal = modal !== null && !isWin && !isReadModal
@@ -833,19 +877,39 @@ export default function GrowPage() {
               )
             })}
           </div>
-          {filteredLearn.length === 0 ? (
+          {activeLearn.length === 0 ? (
             <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
-              {learnFilter === 'all' ? "no items yet — add something you're learning" : `nothing in ${learnFilter} yet`}
+              {learnFilter === 'all' ? "no items yet — add something you're learning" : `nothing active in ${learnFilter}`}
             </p>
-          ) : filteredLearn.map(item => (
+          ) : activeLearn.map(item => (
             <LearnItemRow
               key={item.id} item={item} editing={learnEditing}
               onEdit={() => openModal({ type: 'edit-learn', item })}
               onDelete={() => deleteGrowItem(item.id, true)}
-              onAdvanceStage={() => advanceStage(item.id)}
+              onToggleDone={() => toggleLearnDone(item.id)}
             />
           ))}
           {learnEditing && <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-learn' })} />}
+
+          {/* Completed items history */}
+          {completedLearn.length > 0 && (
+            <div style={{ marginBottom: 10 }}>
+              <button
+                onClick={() => setShowCompletedLearn(e => !e)}
+                style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showCompletedLearn ? 8 : 0 }}
+              >
+                {showCompletedLearn ? 'hide completed' : `completed (${completedLearn.length})`}
+              </button>
+              {showCompletedLearn && completedLearn.map(item => (
+                <LearnItemRow
+                  key={item.id} item={item} editing={learnEditing}
+                  onEdit={() => openModal({ type: 'edit-learn', item })}
+                  onDelete={() => deleteGrowItem(item.id, true)}
+                  onToggleDone={() => toggleLearnDone(item.id)}
+                />
+              ))}
+            </div>
+          )}
 
           {/* ── Reading list ── */}
           <SectionHeader
@@ -879,20 +943,40 @@ export default function GrowPage() {
 
           {/* ── Small wins ── */}
           <SectionHeader
-            title="small wins"
+            title="small wins this week"
             action={
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                {thisWeek > 0 && <span style={{ fontSize: 10, color: 'var(--sage-d)', fontWeight: 600 }}>{thisWeek} this week</span>}
+                {thisWeekWins.length > 0 && <span style={{ fontSize: 10, color: 'var(--sage-d)', fontWeight: 600 }}>{thisWeekWins.length} this week</span>}
                 <EditToggle editing={winsEditing} onToggle={() => setWinsEditing(e => !e)} />
               </div>
             }
           />
-          {wins.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>no wins yet — add your first one</p>
-          ) : [...wins].reverse().map(w => (
+          {thisWeekWins.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>no wins this week yet — add your first one</p>
+          ) : [...thisWeekWins].reverse().map(w => (
             <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />
           ))}
           <DashedAddBtn label="+ add a win" onClick={() => openModal({ type: 'add-win' })} />
+
+          {/* Past wins history */}
+          {pastWins.length > 0 && (
+            <div style={{ marginBottom: 10 }}>
+              <button
+                onClick={() => setShowWinsHistory(e => !e)}
+                style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showWinsHistory ? 12 : 0 }}
+              >
+                {showWinsHistory ? 'hide history' : `past wins (${pastWins.length})`}
+              </button>
+              {showWinsHistory && groupWinsByWeek(pastWins).map(({ label, wins: weekWins }) => (
+                <div key={label} style={{ marginBottom: 12 }}>
+                  <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.6, marginBottom: 6 }}>{label}</div>
+                  {weekWins.map(w => (
+                    <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* ── Weekly prompt — reflection comes after the work sections ── */}
           {(() => {
@@ -964,14 +1048,9 @@ export default function GrowPage() {
             <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={itemNote} onChange={e => setItemNote(e.target.value)} placeholder="a little context..." rows={2} />
           </ModalField>
           {isLearnModal && (
-            <>
-              <ModalField label="stage">
-                <PillSelect options={['exploring', 'learning', 'practicing', 'done'] as GrowStage[]} value={itemStage} onChange={setItemStage} getLabel={s => STAGE_STYLE[s].label} />
-              </ModalField>
-              <ModalField label="category">
-                <PillSelect options={['work', 'personal', 'health', 'creative', 'other'] as GrowCategory[]} value={itemCat} onChange={setItemCat} getLabel={c => CATEGORY_STYLE[c].label} />
-              </ModalField>
-            </>
+            <ModalField label="category">
+              <PillSelect options={['work', 'personal', 'health', 'creative', 'other'] as GrowCategory[]} value={itemCat} onChange={setItemCat} getLabel={c => CATEGORY_STYLE[c].label} />
+            </ModalField>
           )}
           {!isLearnModal && (
             <ModalField label="target date (optional)">

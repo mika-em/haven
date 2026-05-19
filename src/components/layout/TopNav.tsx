@@ -128,6 +128,24 @@ export default function TopNav() {
                 zIndex: 100,
               }}>
                 <button
+                  onClick={() => { setMenuOpen(false); router.push('/profile') }}
+                  style={{
+                    width: '100%', background: 'none', border: 'none', cursor: 'pointer',
+                    padding: '10px 16px', textAlign: 'left',
+                    display: 'flex', alignItems: 'center', gap: 10,
+                    fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)',
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                  </svg>
+                  my profile
+                </button>
+
+                <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
+
+                <button
                   onClick={restartSetup}
                   style={{
                     width: '100%', background: 'none', border: 'none', cursor: 'pointer',

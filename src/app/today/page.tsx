@@ -1,6 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import {
+  DndContext, closestCenter, PointerSensor, TouchSensor,
+  useSensor, useSensors, DragOverlay,
+  type DragEndEvent, type DragStartEvent,
+} from '@dnd-kit/core'
+import {
+  SortableContext, useSortable, verticalListSortingStrategy, arrayMove,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { Sun, Star, Moon, Sparkles } from 'lucide-react'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
@@ -13,19 +22,21 @@ import {
   formatDur, parseDur, toPickerTime, fromPickerTime,
   timeToMinutes, minutesToTime, formatTimeDisplay, insertCardSorted,
   DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE, buildFreshDay,
-  readRoutines, isOnboarded, localDateStr,
+  readRoutines, saveRoutines, isOnboarded, localDateStr,
 } from '@/lib/schedule'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
 const DEFAULT_EVENING_CUTOFF_MINS = 21 * 60 + 30  // 21:30 default
-const MORNING_BUFFER_MINS = 120                    // 2 hours after wake
 
-function getMorningEndMins(wakeTime: string): number {
+function getMorningEndMins(wakeTime: string, morningCards: Card[]): number {
   const t = timeToMinutes(wakeTime)
-  return t !== null ? t + MORNING_BUFFER_MINS : 9 * 60
+  if (t === null) return 9 * 60
+  const totalDur = morningCards.reduce((sum, c) => sum + (c.dur || 0), 0)
+  return t + Math.max(totalDur, 60)
 }
 
 type SectionId = 'morning' | 'main' | 'evening'
@@ -90,27 +101,70 @@ function mergeRoutines(stored: Section[]): Section[] {
 // ── CheckButton ───────────────────────────────────────────────────────────────
 
 function CheckButton({ done, onToggle }: { done: boolean; onToggle: () => void }) {
+  const { sparkleKey, trigger } = useSparkle()
+  function handleToggle() {
+    if (!done) trigger()
+    onToggle()
+  }
   return (
-    <button
-      onClick={onToggle}
-      style={{
-        width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
-        border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(196,120,128,0.2)'}`,
-        background: done ? 'var(--sage)' : 'transparent',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        cursor: 'pointer', transition: 'all 0.2s',
-      }}
-    >
-      {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
-    </button>
+    <div style={{ position: 'relative', width: 20, height: 20, flexShrink: 0 }}>
+      <button
+        onClick={handleToggle}
+        style={{
+          width: 20, height: 20, borderRadius: '50%',
+          border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(196,120,128,0.2)'}`,
+          background: done ? 'var(--sage)' : 'transparent',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          cursor: 'pointer', transition: 'all 0.2s',
+        }}
+      >
+        {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
+      </button>
+      <SparkleParticles sparkleKey={sparkleKey} />
+    </div>
+  )
+}
+
+function PriorityCheckbox({ done, onToggle }: { done: boolean; onToggle: () => void }) {
+  const { sparkleKey, trigger } = useSparkle()
+  function handleToggle() {
+    if (!done) trigger()
+    onToggle()
+  }
+  return (
+    <div style={{ position: 'relative', flexShrink: 0 }}>
+      <button onClick={handleToggle}
+        style={{ width: 18, height: 18, borderRadius: 5, border: done ? 'none' : '1.5px solid rgba(196,120,128,0.3)', background: done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+        {done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+      </button>
+      <SparkleParticles sparkleKey={sparkleKey} />
+    </div>
+  )
+}
+
+function QuickTaskCheckbox({ done, onToggle }: { done: boolean; onToggle: () => void }) {
+  const { sparkleKey, trigger } = useSparkle()
+  function handleToggle() {
+    if (!done) trigger()
+    onToggle()
+  }
+  return (
+    <div style={{ position: 'relative', flexShrink: 0 }}>
+      <button onClick={handleToggle}
+        style={{ width: 18, height: 18, borderRadius: 5, border: done ? 'none' : '1.5px solid rgba(196,120,128,0.3)', background: done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+        {done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+      </button>
+      <SparkleParticles sparkleKey={sparkleKey} />
+    </div>
   )
 }
 
 // ── ScheduleCard ──────────────────────────────────────────────────────────────
 
-function ScheduleCard({ card, editing, onToggle, onEdit, onDelete }: {
+function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, dragHandleProps }: {
   card: Card; editing: boolean
   onToggle: () => void; onEdit: () => void; onDelete: () => void
+  dragHandleProps?: Record<string, unknown>
 }) {
   return (
     <div style={{
@@ -123,6 +177,18 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete }: {
       borderRadius: 14, padding: '11px 14px', marginBottom: 6,
       opacity: card.done ? 0.28 : 1, transition: 'opacity 0.2s',
     }}>
+      {dragHandleProps && (
+        <div
+          {...(dragHandleProps as React.HTMLAttributes<HTMLDivElement>)}
+          style={{ cursor: 'grab', padding: '2px 4px', color: 'rgba(196,120,128,0.25)', display: 'flex', alignItems: 'center', flexShrink: 0, touchAction: 'none' }}
+        >
+          <svg viewBox="0 0 8 14" width={8} height={14} fill="currentColor">
+            <circle cx="2" cy="2"  r="1.3"/><circle cx="6" cy="2"  r="1.3"/>
+            <circle cx="2" cy="7"  r="1.3"/><circle cx="6" cy="7"  r="1.3"/>
+            <circle cx="2" cy="12" r="1.3"/><circle cx="6" cy="12" r="1.3"/>
+          </svg>
+        </div>
+      )}
       <div style={{ minWidth: 48, textAlign: 'right', flexShrink: 0 }}>
         <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--soft)' }}>{formatTimeDisplay(card.time)}</div>
         {card.dur > 0 && <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.6, marginTop: 1 }}>{formatDur(card.dur)}</div>}
@@ -240,6 +306,30 @@ function SectionBlock({ section, title, subtitle, editing, onToggleEdit, onToggl
       ))}
     </div>
   )
+}
+
+// ── Sortable drag wrapper (main section only) ─────────────────────────────────
+
+function SortableCard(props: Omit<React.ComponentProps<typeof ScheduleCard>, 'dragHandleProps'>) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: props.card.id })
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0 : 1 }}>
+      <ScheduleCard {...props} dragHandleProps={{ ...attributes, ...listeners }} />
+    </div>
+  )
+}
+
+function snapToPosition(cards: Card[], movedIdx: number): string {
+  const prev = movedIdx > 0 ? cards[movedIdx - 1] : null
+  const next = movedIdx < cards.length - 1 ? cards[movedIdx + 1] : null
+  const tPrev = prev ? timeToMinutes(prev.time) : null
+  const tNext = next ? timeToMinutes(next.time) : null
+  if (tPrev !== null && tNext !== null)
+    return minutesToTime(Math.round(((tPrev + tNext) / 2) / 15) * 15)
+  if (tPrev !== null) return minutesToTime(tPrev + 30)
+  if (tNext !== null) return minutesToTime(Math.max(0, tNext - 30))
+  return cards[movedIdx].time
 }
 
 // ── Icon picker ───────────────────────────────────────────────────────────────
@@ -490,6 +580,7 @@ function MorningFlow({ initialWake, onDone }: {
 
 export default function TodayPage() {
   const [greeting, setGreeting]             = useState('')
+  const [userName, setUserName]             = useState('')
   const [wakeTime, setWakeTime]             = useState('')
   const [showMorningFlow, setShowMorningFlow] = useState(false)
   const [morningInitialWake, setMorningInitialWake] = useState('07:30')
@@ -520,10 +611,17 @@ export default function TodayPage() {
   const [priorityDraft,    setPriorityDraft]    = useState('')
   const quickTasksBooted = useRef(false)
 
+  const [activeCardId, setActiveCardId] = useState<string | null>(null)
+
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sbRef      = useRef<SupabaseClient | null>(null)
   const userIdRef  = useRef<string | null>(null)
   const router     = useRouter()
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor,   { activationConstraint: { delay: 200, tolerance: 5 } }),
+  )
 
   // ── Boot ────────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -600,17 +698,43 @@ export default function TodayPage() {
       const { data: { user } } = await sb.auth.getUser()
       if (!user) return
       sbRef.current = sb; userIdRef.current = user.id
-      const { data } = await sb.from('schedules').select('sections, energy, intention').eq('user_id', user.id).eq('date', TODAY).maybeSingle()
+      const name = user.user_metadata?.full_name ?? user.user_metadata?.name ?? ''
+      if (name) setUserName(name)
+
+      // Load user settings: routines + eveningCutoff
+      const { data: settings } = await sb.from('user_settings')
+        .select('morning_routine, evening_routine, evening_cutoff')
+        .eq('user_id', user.id)
+        .maybeSingle()
+      if (settings) {
+        if (typeof settings.evening_cutoff === 'number') {
+          setEveningCutoff(settings.evening_cutoff)
+          try {
+            const raw = localStorage.getItem('haven_v4')
+            const existing = raw ? JSON.parse(raw) : {}
+            localStorage.setItem('haven_v4', JSON.stringify({ ...existing, eveningCutoff: settings.evening_cutoff }))
+          } catch {}
+        }
+        if (Array.isArray(settings.morning_routine) && settings.morning_routine.length) {
+          saveRoutines(settings.morning_routine as Card[], (settings.evening_routine ?? []) as Card[])
+          // Rebuild sections so routine cards reflect Supabase templates
+          setSections(prev => mergeRoutines(ensureSections(prev)))
+        }
+      }
+
+      const { data } = await sb.from('schedules').select('sections, energy, intention, tasks, priorities').eq('user_id', user.id).eq('date', TODAY).maybeSingle()
       if (!data) return
       if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur))))
       if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
       if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
+      if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
+      if (Array.isArray(data.priorities)) setPriorities(data.priorities)
     }
 
     syncSupabase()
   }, [])
 
-  // ── Persist immediately to localStorage (per-day key) ───────────────────────
+  // ── Persist to localStorage (per-day key, includes tasks + priorities) ────────
   useEffect(() => {
     if (!loaded) return
     try {
@@ -619,32 +743,20 @@ export default function TodayPage() {
       localStorage.setItem('haven_v4', JSON.stringify({
         ...existing,
         [`schedule_${TODAY}`]: { sections, energy, intention },
+        quickTasks: { date: TODAY, tasks: quickTasks, priorities },
       }))
     } catch {}
-  }, [sections, energy, intention, loaded])
+  }, [sections, energy, intention, quickTasks, priorities, loaded])
 
   // ── Debounced Supabase write ─────────────────────────────────────────────────
   useEffect(() => {
     if (!loaded || !sbRef.current || !userIdRef.current) return
     const sb = sbRef.current, uid = userIdRef.current
     const timer = setTimeout(() => {
-      sb.from('schedules').upsert({ user_id: uid, date: TODAY, sections, energy, intention }, { onConflict: 'user_id,date' })
+      sb.from('schedules').upsert({ user_id: uid, date: TODAY, sections, energy, intention, tasks: quickTasks, priorities }, { onConflict: 'user_id,date' })
     }, 1000)
     return () => clearTimeout(timer)
-  }, [sections, energy, intention, loaded])
-
-  // ── Quick tasks persist ──────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!quickTasksBooted.current) return
-    try {
-      const raw = localStorage.getItem('haven_v4')
-      const existing = raw ? JSON.parse(raw) : {}
-      localStorage.setItem('haven_v4', JSON.stringify({
-        ...existing,
-        quickTasks: { date: TODAY, tasks: quickTasks, priorities },
-      }))
-    } catch {}
-  }, [quickTasks, priorities])
+  }, [sections, energy, intention, quickTasks, priorities, loaded])
 
   function savePriority(idx: number) {
     const text = priorityDraft.trim().toLowerCase()
@@ -710,14 +822,15 @@ export default function TodayPage() {
   const total     = allCards.length
   const pct       = total ? Math.round((doneCount / total) * 100) : 0
 
-  const morningEndMins = getMorningEndMins(wakeTime)
+  const morningCards   = sections.find(s => s.id === 'morning')?.cards ?? []
+  const morningEndMins = getMorningEndMins(wakeTime, morningCards)
   const morningEndStr  = formatTimeDisplay(minutesToTime(morningEndMins))
 
   // Section metadata
   function getSectionMeta(id: SectionId): { title: string; subtitle: string; prefillTime: string } {
     if (id === 'morning') return {
       title: 'morning routine',
-      subtitle: wakeTime ? `until ${morningEndStr}` : '',
+      subtitle: wakeTime ? `${formatTimeDisplay(wakeTime)} – ${morningEndStr}` : '',
       prefillTime: wakeTime ? toPickerTime(minutesToTime(timeToMinutes(wakeTime)! + 30)) || '07:30' : '07:30',
     }
     if (id === 'evening') return {
@@ -745,6 +858,24 @@ export default function TodayPage() {
     showToast('task removed')
   }
 
+  function handleDragEnd(event: DragEndEvent) {
+    setActiveCardId(null)
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    setSections(prev => {
+      const main = prev.find(s => s.id === 'main')
+      if (!main) return prev
+      const oldIdx = main.cards.findIndex(c => c.id === active.id)
+      const newIdx = main.cards.findIndex(c => c.id === over.id)
+      if (oldIdx === -1 || newIdx === -1) return prev
+      const reordered = arrayMove(main.cards, oldIdx, newIdx)
+      const snapped = reordered.map((c, i) =>
+        i === newIdx ? { ...c, time: snapToPosition(reordered, newIdx) } : c
+      )
+      return prev.map(s => s.id === 'main' ? { ...s, cards: snapped } : s)
+    })
+  }
+
   function saveEveningCutoff() {
     const mins = timeToMinutes(fromPickerTime(eveningDraft))
     if (mins === null) return
@@ -755,6 +886,13 @@ export default function TodayPage() {
       const existing = raw ? JSON.parse(raw) : {}
       localStorage.setItem('haven_v4', JSON.stringify({ ...existing, eveningCutoff: mins }))
     } catch {}
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('user_settings').upsert({
+        user_id: userIdRef.current,
+        evening_cutoff: mins,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' })
+    }
   }
 
   function saveCard(data: Omit<Card, 'id' | 'done'> & { id?: string }) {
@@ -766,16 +904,17 @@ export default function TodayPage() {
         if (!currentSec) return prev
         const original = currentSec.cards.find(c => c.id === d.id)!
         const updated: Card = { ...original, ...d, id: original.id, done: original.done }
-        const targetId = getTargetSection(updated.time, morningEndMins, eveningCutoff) as string
+        // Routine cards stay in their section; all user-created cards live in main
+        const targetId = original.routine ? currentSec.id : 'main'
         const withoutCard = prev.map(s => ({ ...s, cards: s.cards.filter(c => c.id !== d.id) }))
         return withoutCard.map(s =>
           s.id !== targetId ? s : { ...s, cards: insertCardSorted(s.cards, updated) }
         )
       }
+      // New user-created cards always go to main regardless of time
       const newCard: Card = { ...d, id: uid(), done: false }
-      const targetId = getTargetSection(newCard.time, morningEndMins, eveningCutoff) as string
       return prev.map(s =>
-        s.id !== targetId ? s : { ...s, cards: insertCardSorted(s.cards, newCard) }
+        s.id !== 'main' ? s : { ...s, cards: insertCardSorted(s.cards, newCard) }
       )
     })
     setModal(null)
@@ -852,7 +991,7 @@ export default function TodayPage() {
               <div>
                 <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>{greeting}</div>
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-                  good to see you, <em style={{ color: 'var(--rose)' }}>Mika</em>
+                  good to see you{userName ? <>, <em style={{ color: 'var(--rose)' }}>{userName}</em></> : ''}
                 </div>
               </div>
               <button
@@ -888,10 +1027,7 @@ export default function TodayPage() {
                     {idx + 1}
                   </span>
                   {pr.text ? (
-                    <button onClick={() => togglePriority(idx)}
-                      style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0, border: pr.done ? 'none' : '1.5px solid rgba(196,120,128,0.3)', background: pr.done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
-                      {pr.done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
-                    </button>
+                    <PriorityCheckbox done={pr.done} onToggle={() => togglePriority(idx)} />
                   ) : (
                     <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.2)', flexShrink: 0 }} />
                   )}
@@ -1015,20 +1151,56 @@ export default function TodayPage() {
                     border: 'none',
                     borderRadius: 20, padding: '14px 20px', marginBottom: 6,
                   }}>
-                    <SectionBlock
-                      section={section}
-                      title={meta.title}
-                      subtitle={meta.subtitle}
-                      editing={editingId === section.id}
-                      noHeader
-                      onToggleEdit={() => setEditingId(prev => prev === section.id ? null : section.id)}
-                      onToggleCard={cardId => toggleCard(section.id, cardId)}
-                      onEditCard={card => setModal({ type: 'edit-card', card })}
-                      onDeleteCard={cardId => deleteCard(section.id, cardId)}
-                      onAdd={() => setModal({ type: 'add-card', prefillTime: meta.prefillTime })}
-                      onEditSubtitle={sid === 'evening' ? () => { setEveningDraft(toPickerTime(minutesToTime(eveningCutoff))); setEveningModalOpen(true) } : undefined}
-                      routinesHref={isRoutine ? '/routines' : undefined}
-                    />
+                    {section.id === 'main' ? (
+                      <DndContext
+                        sensors={sensors}
+                        collisionDetection={closestCenter}
+                        onDragStart={(e: DragStartEvent) => setActiveCardId(e.active.id as string)}
+                        onDragEnd={handleDragEnd}
+                      >
+                        <SortableContext items={section.cards.map(c => c.id)} strategy={verticalListSortingStrategy}>
+                          {section.cards.length === 0 && (
+                            <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '4px 0 8px' }}>
+                              nothing here yet — tap + to add
+                            </p>
+                          )}
+                          {section.cards.map(card => (
+                            <SortableCard
+                              key={card.id} card={card}
+                              editing={editingId === section.id}
+                              onToggle={() => toggleCard(section.id, card.id)}
+                              onEdit={() => setModal({ type: 'edit-card', card })}
+                              onDelete={() => deleteCard(section.id, card.id)}
+                            />
+                          ))}
+                        </SortableContext>
+                        <DragOverlay dropAnimation={{ duration: 150, easing: 'ease' }}>
+                          {activeCardId ? (() => {
+                            const card = section.cards.find(c => c.id === activeCardId)
+                            return card ? (
+                              <div style={{ boxShadow: '0 8px 28px rgba(61,40,48,0.18)', borderRadius: 14, opacity: 0.96 }}>
+                                <ScheduleCard card={card} editing={false} onToggle={() => {}} onEdit={() => {}} onDelete={() => {}} />
+                              </div>
+                            ) : null
+                          })() : null}
+                        </DragOverlay>
+                      </DndContext>
+                    ) : (
+                      <SectionBlock
+                        section={section}
+                        title={meta.title}
+                        subtitle={meta.subtitle}
+                        editing={editingId === section.id}
+                        noHeader
+                        onToggleEdit={() => setEditingId(prev => prev === section.id ? null : section.id)}
+                        onToggleCard={cardId => toggleCard(section.id, cardId)}
+                        onEditCard={card => setModal({ type: 'edit-card', card })}
+                        onDeleteCard={cardId => deleteCard(section.id, cardId)}
+                        onAdd={() => setModal({ type: 'add-card', prefillTime: meta.prefillTime })}
+                        onEditSubtitle={sid === 'evening' ? () => { setEveningDraft(toPickerTime(minutesToTime(eveningCutoff))); setEveningModalOpen(true) } : undefined}
+                        routinesHref={isRoutine ? '/routines' : undefined}
+                      />
+                    )}
                   </div>
                 </div>
               )
@@ -1044,10 +1216,7 @@ export default function TodayPage() {
               </div>
               {quickTasks.map(task => (
                 <div key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderTop: '1px solid rgba(196,120,128,0.07)', opacity: task.done ? 0.4 : 1, transition: 'opacity 0.2s' }}>
-                  <button onClick={() => toggleQuickTask(task.id)}
-                    style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0, border: task.done ? 'none' : '1.5px solid rgba(196,120,128,0.3)', background: task.done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
-                    {task.done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
-                  </button>
+                  <QuickTaskCheckbox done={task.done} onToggle={() => toggleQuickTask(task.id)} />
                   <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', textDecoration: task.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', lineHeight: 1.4 }}>{task.text}</span>
                   <button onClick={() => deleteQuickTask(task.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.35)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                     <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>

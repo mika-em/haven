@@ -13,6 +13,7 @@ import BottomModal from '@/components/ui/BottomModal'
 import { ICONS } from '@/lib/icons'
 import { tryCreateClient } from '@/lib/supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -208,6 +209,104 @@ function AffirmationCard() {
 
 // ── Habits section ────────────────────────────────────────────────────────────
 
+function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
+  h: Habit; editing: boolean
+  onToggle: () => void; onEdit: () => void; onDelete: () => void
+}) {
+  const ic = ICONS[h.iconIdx] ?? ICONS[0]
+  const { sparkleKey, trigger } = useSparkle()
+
+  function handleToggle() {
+    if (!h.done) trigger()
+    onToggle()
+  }
+
+  return (
+    <div
+      onClick={editing ? undefined : handleToggle}
+      style={{
+        background: h.done
+          ? 'linear-gradient(135deg, rgba(168,187,160,0.25), rgba(168,187,160,0.12))'
+          : 'var(--glass)',
+        backdropFilter: 'blur(12px)',
+        border: h.done ? '1px solid rgba(168,187,160,0.45)' : 'none',
+        borderRadius: 16, padding: 14,
+        cursor: editing ? 'default' : 'pointer',
+        transition: 'all 0.2s',
+        boxShadow: '0 1px 8px rgba(196,120,128,0.05)',
+        position: 'relative', userSelect: 'none',
+      }}
+    >
+      {/* Edit overlay */}
+      {editing && (
+        <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
+          <button
+            onClick={(e) => { e.stopPropagation(); onEdit() }}
+            style={{
+              width: 22, height: 22, borderRadius: 7, border: 'none',
+              background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)',
+              fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+            </svg>
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onDelete() }}
+            style={{
+              width: 22, height: 22, borderRadius: 7, border: 'none',
+              background: 'rgba(196,120,128,0.15)', color: 'var(--rose)',
+              fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {/* Icon */}
+      <div style={{
+        width: 28, height: 28, borderRadius: '50%',
+        background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        marginBottom: 8,
+      }}>
+        <svg
+          viewBox="0 0 24 24" width={13} height={13}
+          fill="none" stroke={ic.stroke} strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round"
+          dangerouslySetInnerHTML={{ __html: ic.path }}
+        />
+      </div>
+
+      <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--plum)', marginBottom: 3 }}>{h.name}</div>
+      <div style={{ fontSize: 10, color: 'var(--soft)' }}>
+        streak <strong style={{ color: 'var(--gold)' }}>{h.streak} days</strong>
+      </div>
+
+      {/* Check with sparkle */}
+      <div style={{ position: 'relative', width: 16, height: 16, marginTop: 8 }}>
+        <div style={{
+          width: 16, height: 16, borderRadius: '50%',
+          border: `1.5px solid ${h.done ? 'var(--sage-d)' : 'var(--line)'}`,
+          background: h.done ? 'var(--sage)' : 'transparent',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}>
+          {h.done && (
+            <svg viewBox="0 0 12 12" width={8} height={8} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
+              <polyline points="2,6 5,9 10,3" />
+            </svg>
+          )}
+        </div>
+        <SparkleParticles sparkleKey={sparkleKey} />
+      </div>
+    </div>
+  )
+}
+
 function HabitsSection({
   habits, editing,
   onToggle, onEdit, onDelete,
@@ -228,91 +327,16 @@ function HabitsSection({
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
-      {habits.map(h => {
-        const ic = ICONS[h.iconIdx] ?? ICONS[0]
-        return (
-          <div
-            key={h.id}
-            onClick={editing ? undefined : () => onToggle(h.id)}
-            style={{
-              background: h.done
-                ? 'linear-gradient(135deg, rgba(168,187,160,0.25), rgba(168,187,160,0.12))'
-                : 'var(--glass)',
-              backdropFilter: 'blur(12px)',
-              border: h.done ? '1px solid rgba(168,187,160,0.45)' : 'none',
-              borderRadius: 16, padding: 14,
-              cursor: editing ? 'default' : 'pointer',
-              transition: 'all 0.2s',
-              boxShadow: '0 1px 8px rgba(196,120,128,0.05)',
-              position: 'relative', userSelect: 'none',
-            }}
-          >
-            {/* Edit overlay */}
-            {editing && (
-              <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
-                <button
-                  onClick={(e) => { e.stopPropagation(); onEdit(h) }}
-                  style={{
-                    width: 22, height: 22, borderRadius: 7, border: 'none',
-                    background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)',
-                    fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                  </svg>
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); onDelete(h.id) }}
-                  style={{
-                    width: 22, height: 22, borderRadius: 7, border: 'none',
-                    background: 'rgba(196,120,128,0.15)', color: 'var(--rose)',
-                    fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                  </svg>
-                </button>
-              </div>
-            )}
-
-            {/* Icon */}
-            <div style={{
-              width: 28, height: 28, borderRadius: '50%',
-              background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              marginBottom: 8,
-            }}>
-              <svg
-                viewBox="0 0 24 24" width={13} height={13}
-                fill="none" stroke={ic.stroke} strokeWidth="1.8"
-                strokeLinecap="round" strokeLinejoin="round"
-                dangerouslySetInnerHTML={{ __html: ic.path }}
-              />
-            </div>
-
-            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--plum)', marginBottom: 3 }}>{h.name}</div>
-            <div style={{ fontSize: 10, color: 'var(--soft)' }}>
-              streak <strong style={{ color: 'var(--gold)' }}>{h.streak} days</strong>
-            </div>
-
-            {/* Check */}
-            <div style={{
-              width: 16, height: 16, borderRadius: '50%',
-              border: `1.5px solid ${h.done ? 'var(--sage-d)' : 'var(--line)'}`,
-              background: h.done ? 'var(--sage)' : 'transparent',
-              marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              {h.done && (
-                <svg viewBox="0 0 12 12" width={8} height={8} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
-                  <polyline points="2,6 5,9 10,3" />
-                </svg>
-              )}
-            </div>
-          </div>
-        )
-      })}
+      {habits.map(h => (
+        <HabitCard
+          key={h.id}
+          h={h}
+          editing={editing}
+          onToggle={() => onToggle(h.id)}
+          onEdit={() => onEdit(h)}
+          onDelete={() => onDelete(h.id)}
+        />
+      ))}
     </div>
   )
 }

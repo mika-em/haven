@@ -1,0 +1,698 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import BottomNav from '@/components/layout/BottomNav'
+import IconPicker from '@/components/ui/IconPicker'
+import BottomModal from '@/components/ui/BottomModal'
+import {
+  type Card,
+  formatDur, formatTimeDisplay, toPickerTime, fromPickerTime,
+  insertCardSorted, minutesToTime, timeToMinutes,
+  DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE,
+  readRoutines, saveRoutines, localDateStr,
+} from '@/lib/schedule'
+import { ICONS } from '@/lib/icons'
+import { tryCreateClient } from '@/lib/supabase'
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+const DEFAULT_EVENING_CUTOFF = 21 * 60 + 30
+const STORAGE_KEY = 'haven_v4'
+const TODAY = localDateStr()
+
+const AVATAR_GRADIENTS = [
+  'linear-gradient(135deg, #c47880, #8a5868)',  // rose / mauve  (default)
+  'linear-gradient(135deg, #e8c0a0, #c07840)',  // peach / amber
+  'linear-gradient(135deg, #7ab8a0, #3a8068)',  // sage / teal
+  'linear-gradient(135deg, #a8c8e8, #4870b0)',  // sky / blue
+  'linear-gradient(135deg, #a888d0, #604898)',  // lavender / plum
+  'linear-gradient(135deg, #f0a8a8, #c07070)',  // blush / coral
+  'linear-gradient(135deg, #a8c888, #608048)',  // moss / green
+  'linear-gradient(135deg, #8898b8, #3a5070)',  // storm / slate
+]
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+type RoutineModal =
+  | { type: 'add'; section: 'morning' | 'evening' }
+  | { type: 'edit'; section: 'morning' | 'evening'; card: Card }
+  | null
+
+interface Habit { id: string; iconIdx: number; name: string; streak: number }
+type HabitModal = { habit?: Habit } | null
+
+interface DayEntry {
+  date: string
+  energy: string | null
+  intention: string | null
+  tasksDone: number
+  tasksTotal: number
+  morningDone: boolean
+  eveningDone: boolean
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
+
+function initials(email: string) { return email.split('@')[0].slice(0, 2).toUpperCase() }
+
+function readLS<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return fallback
+    const p = JSON.parse(raw)
+    return p[key] !== undefined ? p[key] : fallback
+  } catch { return fallback }
+}
+
+function patchLS(patch: Record<string, unknown>) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    const ex = raw ? JSON.parse(raw) : {}
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...ex, ...patch }))
+  } catch {}
+}
+
+function fmtDate(dateStr: string): string {
+  const d = new Date(dateStr + 'T12:00:00')
+  const days   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+  return `${days[d.getDay()]} ${months[d.getMonth()]} ${d.getDate()}`
+}
+
+const ENERGY_ICON: Record<string, string> = { high: '☀️', medium: '⭐', low: '🌙' }
+
+// ── Section divider ───────────────────────────────────────────────────────────
+function SectionLabel({ eyebrow, title, accent }: { eyebrow: string; title: React.ReactNode; accent?: string }) {
+  void accent
+  return (
+    <>
+      <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 4 }}>{eyebrow}</div>
+      <div style={{ fontFamily: 'Cormorant Garamond,serif', fontSize: 22, fontWeight: 300, color: 'var(--plum)', marginBottom: 18, lineHeight: 1.2 }}>{title}</div>
+    </>
+  )
+}
+
+// ── Routine card editor modal ─────────────────────────────────────────────────
+function RoutineCardModal({ modal, onClose, onSave }: {
+  modal: RoutineModal
+  onClose: () => void
+  onSave: (section: 'morning' | 'evening', card: Omit<Card, 'done' | 'id'> & { id?: string }) => void
+}) {
+  const ex = modal?.type === 'edit' ? modal.card : null
+  const [iconIdx, setIconIdx] = useState(ex?.iconIdx ?? 0)
+  const [time,    setTime]    = useState(ex ? (toPickerTime(ex.time) ?? '') : '')
+  const [dur,     setDur]     = useState(ex?.dur ?? 0)
+  const [label,   setLabel]   = useState(ex?.label ?? '')
+  const [note,    setNote]    = useState(ex?.note ?? '')
+  const [err,     setErr]     = useState('')
+
+  if (!modal) return null
+  const m = modal
+
+  const fs: React.CSSProperties = {
+    width: '100%', background: 'rgba(255,248,248,0.6)',
+    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+    padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif',
+  }
+
+  return (
+    <BottomModal
+      title={ex ? 'edit step' : 'add step'}
+      onClose={onClose}
+      onSave={() => {
+        if (!label.trim()) { setErr('step name is required'); return }
+        onSave(m.section, {
+          ...(ex ? { id: ex.id } : {}),
+          iconIdx, time: time ? fromPickerTime(time) : 'after',
+          dur, label: label.trim().toLowerCase(), note: note.trim(), tip: '',
+          highlight: ex?.highlight ?? false, routine: true,
+        })
+      }}
+      saveDisabled={!label.trim()}
+    >
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>icon</div>
+        <IconPicker selected={iconIdx} onSelect={setIconIdx} />
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
+        <input type="time" value={time} onChange={e => setTime(e.target.value)} style={fs} />
+        <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>leave blank to flow after previous step</div>
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
+        <input type="number" min={0} max={240} value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" style={fs} />
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step name *</div>
+        <input value={label} onChange={e => { setLabel(e.target.value); setErr('') }} autoFocus={!ex}
+          style={{ ...fs, borderColor: err ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+        {err && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{err}</div>}
+      </div>
+      <div>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>note</div>
+        <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} style={{ ...fs, resize: 'none' } as React.CSSProperties} />
+      </div>
+    </BottomModal>
+  )
+}
+
+// ── Routine section editor ────────────────────────────────────────────────────
+function RoutineSection({ title, cards, onAdd, onEdit, onDelete, onReorder }: {
+  title: string; cards: Card[]
+  onAdd: () => void; onEdit: (c: Card) => void
+  onDelete: (id: string) => void; onReorder: (from: number, to: number) => void
+}) {
+  return (
+    <div style={{ marginBottom: 28 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>{title}</span>
+        <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg,var(--line),transparent)' }} />
+      </div>
+      {cards.length === 0 && <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 8, opacity: 0.7 }}>no steps yet</p>}
+      {cards.map((card, i) => {
+        const ic = ICONS[card.iconIdx] ?? ICONS[0]
+        return (
+          <div key={card.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '11px 14px', marginBottom: 6 }}>
+            <div style={{ minWidth: 44, textAlign: 'right', flexShrink: 0 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--soft)' }}>{formatTimeDisplay(card.time)}</div>
+              {card.dur > 0 && <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.6, marginTop: 1 }}>{formatDur(card.dur)}</div>}
+            </div>
+            <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3 }}>{card.label}</div>
+              {card.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1, lineHeight: 1.4 }}>{card.note}</div>}
+            </div>
+            <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+              {i > 0 && <button onClick={() => onReorder(i, i-1)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>↑</button>}
+              {i < cards.length - 1 && <button onClick={() => onReorder(i, i+1)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>↓</button>}
+              <button onClick={() => onEdit(card)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+              <button onClick={() => onDelete(card.id)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+        )
+      })}
+      <button onClick={onAdd} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginTop: 4 }}>
+        + add step
+      </button>
+    </div>
+  )
+}
+
+// ── Habit editor modal ────────────────────────────────────────────────────────
+function HabitEditModal({ modal, onClose, onSave }: {
+  modal: HabitModal
+  onClose: () => void
+  onSave: (name: string, iconIdx: number, id?: string) => void
+}) {
+  const ex = modal?.habit
+  const [name, setName] = useState(ex?.name ?? '')
+  const [icon, setIcon] = useState(ex?.iconIdx ?? 0)
+
+  if (modal === null) return null
+
+  const fs: React.CSSProperties = {
+    width: '100%', background: 'rgba(255,248,248,0.6)',
+    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+    padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif',
+  }
+
+  return (
+    <BottomModal
+      title={ex ? 'edit habit' : 'add habit'}
+      onClose={onClose}
+      onSave={() => { if (name.trim()) onSave(name.trim().toLowerCase(), icon, ex?.id) }}
+      saveDisabled={!name.trim()}
+    >
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>icon</div>
+        <IconPicker selected={icon} onSelect={setIcon} />
+      </div>
+      <div>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>name *</div>
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. hydrate" autoFocus style={fs} />
+      </div>
+    </BottomModal>
+  )
+}
+
+// ── Day log card ──────────────────────────────────────────────────────────────
+function DayCard({ entry }: { entry: DayEntry }) {
+  const pct = entry.tasksTotal > 0 ? Math.round(entry.tasksDone / entry.tasksTotal * 100) : 0
+  return (
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: entry.intention ? 5 : 0 }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', flex: 1 }}>{fmtDate(entry.date)}</span>
+        {entry.energy && <span style={{ fontSize: 13 }}>{ENERGY_ICON[entry.energy] ?? ''}</span>}
+        {entry.morningDone && (
+          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(168,187,160,0.3)', color: '#487850', padding: '2px 7px', borderRadius: 6 }}>am ✓</span>
+        )}
+        {entry.eveningDone && (
+          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(168,148,208,0.2)', color: '#7858a8', padding: '2px 7px', borderRadius: 6 }}>pm ✓</span>
+        )}
+        {entry.tasksTotal > 0 && (
+          <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, flexShrink: 0 }}>{entry.tasksDone}/{entry.tasksTotal}</span>
+        )}
+      </div>
+      {entry.intention && (
+        <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', fontFamily: 'Cormorant Garamond,serif', opacity: 0.8, lineHeight: 1.4 }}>
+          {entry.intention.length > 80 ? entry.intention.slice(0, 80) + '…' : entry.intention}
+        </div>
+      )}
+      {entry.tasksTotal > 0 && (
+        <div style={{ marginTop: 7, height: 2, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden' }}>
+          <div style={{ height: '100%', borderRadius: 2, background: pct === 100 ? 'var(--sage)' : 'linear-gradient(90deg,var(--blush),var(--rose))', width: `${pct}%`, transition: 'width 0.3s' }} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────────
+export default function ProfilePage() {
+  const [email,         setEmail]         = useState('')
+  const [displayName,   setDisplayName]   = useState('')
+  const [editingName,   setEditingName]   = useState(false)
+  const [avatarIcon,         setAvatarIcon]         = useState<number | null>(null)
+  const [avatarGradient,     setAvatarGradient]     = useState(0)
+  const [avatarIconDraft,    setAvatarIconDraft]    = useState<number | null>(null)
+  const [avatarGradientDraft, setAvatarGradientDraft] = useState(0)
+  const [showAvatarPicker,   setShowAvatarPicker]   = useState(false)
+  const [avatarHovered,      setAvatarHovered]      = useState(false)
+  const [todayWake,     setTodayWake]     = useState('')
+  const [morning,       setMorning]       = useState<Card[]>(DEFAULT_MORNING_ROUTINE)
+  const [evening,       setEvening]       = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
+  const [eveningCutoff, setEveningCutoff] = useState(DEFAULT_EVENING_CUTOFF)
+  const [habits,        setHabits]        = useState<Habit[]>([])
+  const [dayLog,        setDayLog]        = useState<DayEntry[]>([])
+  const [routineModal,  setRoutineModal]  = useState<RoutineModal>(null)
+  const [habitModal,    setHabitModal]    = useState<HabitModal>(null)
+  const [saved,         setSaved]         = useState(false)
+  const [historyReady,  setHistoryReady]  = useState(false)
+
+  const sbRef     = useRef<SupabaseClient | null>(null)
+  const uidRef    = useRef<string | null>(null)
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => { boot() }, [])
+
+  async function boot() {
+    const sb = tryCreateClient()
+    setTodayWake(readLS(`wakeTime_${TODAY}`, ''))
+    if (!sb) {
+      const { morning: m, evening: e } = readRoutines()
+      setMorning(m); setEvening(e)
+      setEveningCutoff(readLS('eveningCutoff', DEFAULT_EVENING_CUTOFF))
+      setHistoryReady(true)
+      return
+    }
+    const { data: { user } } = await sb.auth.getUser()
+    if (!user) {
+      const { morning: m, evening: e } = readRoutines()
+      setMorning(m); setEvening(e)
+      setEveningCutoff(readLS('eveningCutoff', DEFAULT_EVENING_CUTOFF))
+      setHistoryReady(true)
+      return
+    }
+    sbRef.current = sb; uidRef.current = user.id
+    setEmail(user.email ?? '')
+    setDisplayName(user.user_metadata?.full_name ?? user.user_metadata?.name ?? '')
+    const ai = user.user_metadata?.avatar_icon
+    if (typeof ai === 'number') setAvatarIcon(ai)
+    const ag = user.user_metadata?.avatar_gradient
+    if (typeof ag === 'number') setAvatarGradient(ag)
+
+    // Load user settings (Supabase-first)
+    const { data: cfg } = await sb.from('user_settings')
+      .select('morning_routine,evening_routine,evening_cutoff')
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (cfg) {
+      if (Array.isArray(cfg.morning_routine) && cfg.morning_routine.length) setMorning(cfg.morning_routine)
+      if (Array.isArray(cfg.evening_routine) && cfg.evening_routine.length) setEvening(cfg.evening_routine)
+      if (typeof cfg.evening_cutoff === 'number') setEveningCutoff(cfg.evening_cutoff)
+    } else {
+      // First visit: seed from localStorage → Supabase
+      const { morning: m, evening: e } = readRoutines()
+      const ec = readLS('eveningCutoff', DEFAULT_EVENING_CUTOFF)
+      setMorning(m); setEvening(e); setEveningCutoff(ec)
+      await sb.from('user_settings').upsert({
+        user_id: user.id, morning_routine: m, evening_routine: e, evening_cutoff: ec, onboarded: true,
+      }, { onConflict: 'user_id' })
+    }
+
+    // Load habits
+    const { data: habitsData } = await sb.from('habits')
+      .select('id,name,icon,streak')
+      .eq('user_id', user.id)
+      .order('created_at')
+    if (habitsData) {
+      setHabits((habitsData as { id: string; name: string; icon: string; streak: number }[])
+        .map(h => ({ id: h.id, name: h.name, iconIdx: parseInt(h.icon) || 0, streak: h.streak })))
+    }
+
+    // Load day log (past 30 days that have schedule data)
+    const { data: schedules } = await sb.from('schedules')
+      .select('date,energy,intention,sections')
+      .eq('user_id', user.id)
+      .order('date', { ascending: false })
+      .limit(60)
+    if (schedules) {
+      setDayLog((schedules as { date: string; energy: string | null; intention: string | null; sections: { id: string; cards: { done: boolean }[] }[] | null }[])
+        .map(r => {
+          const secs = r.sections ?? []
+          const allCards = secs.flatMap(s => s.cards ?? [])
+          return {
+            date: r.date,
+            energy: r.energy,
+            intention: r.intention,
+            tasksDone: allCards.filter(c => c.done).length,
+            tasksTotal: allCards.length,
+            morningDone: (secs.find(s => s.id === 'morning')?.cards ?? []).every(c => c.done) &&
+                         (secs.find(s => s.id === 'morning')?.cards ?? []).length > 0,
+            eveningDone: (secs.find(s => s.id === 'evening')?.cards ?? []).every(c => c.done) &&
+                         (secs.find(s => s.id === 'evening')?.cards ?? []).length > 0,
+          }
+        }))
+    }
+    setHistoryReady(true)
+  }
+
+  async function saveAvatar() {
+    setAvatarIcon(avatarIconDraft)
+    setAvatarGradient(avatarGradientDraft)
+    setShowAvatarPicker(false)
+    if (!sbRef.current) return
+    await sbRef.current.auth.updateUser({ data: { avatar_icon: avatarIconDraft, avatar_gradient: avatarGradientDraft } })
+    flashSaved()
+  }
+
+  async function saveDisplayName() {
+    setEditingName(false)
+    if (!sbRef.current) return
+    await sbRef.current.auth.updateUser({ data: { full_name: displayName.trim() } })
+    flashSaved()
+  }
+
+  function flashSaved() {
+    setSaved(true)
+    if (savedTimer.current) clearTimeout(savedTimer.current)
+    savedTimer.current = setTimeout(() => setSaved(false), 1800)
+  }
+
+  async function persistSettings(m: Card[], e: Card[], ec?: number) {
+    saveRoutines(m, e)
+    patchLS({ eveningCutoff: ec ?? eveningCutoff })
+    if (sbRef.current && uidRef.current) {
+      await sbRef.current.from('user_settings').upsert({
+        user_id: uidRef.current,
+        morning_routine: m,
+        evening_routine: e,
+        evening_cutoff: ec ?? eveningCutoff,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' })
+    }
+    flashSaved()
+  }
+
+  function handleRoutineSave(section: 'morning' | 'evening', data: Omit<Card, 'done' | 'id'> & { id?: string }) {
+    const list = section === 'morning' ? morning : evening
+    const updated = data.id
+      ? list.map(c => c.id === data.id ? { ...c, ...data, id: c.id, done: false } : c)
+      : insertCardSorted(list, { ...data, id: uid(), done: false, routine: true })
+    const newM = section === 'morning' ? updated : morning
+    const newE = section === 'evening' ? updated : evening
+    section === 'morning' ? setMorning(updated) : setEvening(updated)
+    setRoutineModal(null)
+    persistSettings(newM, newE)
+  }
+
+  function handleRoutineDelete(section: 'morning' | 'evening', id: string) {
+    const updated = (section === 'morning' ? morning : evening).filter(c => c.id !== id)
+    const newM = section === 'morning' ? updated : morning
+    const newE = section === 'evening' ? updated : evening
+    section === 'morning' ? setMorning(updated) : setEvening(updated)
+    persistSettings(newM, newE)
+  }
+
+  function handleRoutineReorder(section: 'morning' | 'evening', from: number, to: number) {
+    const list = [...(section === 'morning' ? morning : evening)]
+    const [item] = list.splice(from, 1)
+    list.splice(to, 0, item)
+    const newM = section === 'morning' ? list : morning
+    const newE = section === 'evening' ? list : evening
+    section === 'morning' ? setMorning(list) : setEvening(list)
+    persistSettings(newM, newE)
+  }
+
+  async function handleHabitSave(name: string, iconIdx: number, id?: string) {
+    if (id) {
+      setHabits(prev => prev.map(h => h.id === id ? { ...h, name, iconIdx } : h))
+      if (sbRef.current) await sbRef.current.from('habits').update({ name, icon: String(iconIdx) }).eq('id', id)
+    } else {
+      if (sbRef.current && uidRef.current) {
+        const { data } = await sbRef.current.from('habits')
+          .insert({ user_id: uidRef.current, name, icon: String(iconIdx), streak: 0 })
+          .select('id').single()
+        if (data) setHabits(prev => [...prev, { id: data.id, name, iconIdx, streak: 0 }])
+      }
+    }
+    setHabitModal(null)
+    flashSaved()
+  }
+
+  async function handleHabitDelete(id: string) {
+    setHabits(prev => prev.filter(h => h.id !== id))
+    if (sbRef.current) await sbRef.current.from('habits').delete().eq('id', id)
+  }
+
+  return (
+    <>
+      <style>{`@keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }`}</style>
+      <div className="min-h-screen pb-28">
+
+        {/* Header */}
+        <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(253,240,240,0.92)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--line)', padding: 'calc(env(safe-area-inset-top,0px) + 14px) 22px 12px' }}>
+          <div style={{ maxWidth: 430, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Link href="/today" style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', color: 'var(--soft)', fontSize: 13 }}>
+              <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              today
+            </Link>
+            <h1 style={{ fontFamily: 'Cormorant Garamond,serif', fontStyle: 'italic', fontSize: 22, color: 'var(--mauve)', fontWeight: 300 }}>profile</h1>
+            <span style={{ fontSize: 11, color: 'var(--sage-d)', fontWeight: 500, opacity: saved ? 1 : 0, transition: 'opacity 0.3s', minWidth: 48 }}>saved ✦</span>
+          </div>
+        </header>
+
+        <main style={{ maxWidth: 430, margin: '0 auto', padding: '24px 22px 48px' }}>
+
+          {/* ── User card ── */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 32 }}>
+            <button
+              onClick={() => { setAvatarIconDraft(avatarIcon); setAvatarGradientDraft(avatarGradient); setShowAvatarPicker(true) }}
+              onMouseEnter={() => setAvatarHovered(true)}
+              onMouseLeave={() => setAvatarHovered(false)}
+              style={{ width: 46, height: 46, borderRadius: '50%', background: AVATAR_GRADIENTS[avatarGradient], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: 'none', cursor: 'pointer', position: 'relative' }}
+            >
+              {avatarIcon !== null ? (
+                <svg viewBox="0 0 24 24" width={22} height={22} fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: (ICONS[avatarIcon] ?? ICONS[0]).path }} />
+              ) : (
+                <span style={{ fontFamily: 'Cormorant Garamond,serif', fontSize: 22, color: 'white', fontWeight: 300 }}>
+                  {displayName ? displayName.charAt(0).toUpperCase() : email ? initials(email) : '—'}
+                </span>
+              )}
+              <div style={{ position: 'absolute', bottom: -1, right: -1, width: 16, height: 16, borderRadius: '50%', background: 'rgba(253,240,240,0.95)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: avatarHovered ? 1 : 0, transition: 'opacity 0.18s' }}>
+                <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+              </div>
+            </button>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {editingName ? (
+                <input
+                  autoFocus
+                  value={displayName}
+                  onChange={e => setDisplayName(e.target.value)}
+                  onBlur={saveDisplayName}
+                  onKeyDown={e => { if (e.key === 'Enter') saveDisplayName() }}
+                  placeholder="your name"
+                  style={{ background: 'none', border: 'none', outline: 'none', fontSize: 14, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', width: '100%', padding: 0 }}
+                />
+              ) : (
+                <button
+                  onClick={() => setEditingName(true)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 14, fontWeight: 600, color: displayName ? 'var(--plum)' : 'rgba(138,88,104,0.4)', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}
+                >
+                  {displayName || 'tap to set name'}
+                </button>
+              )}
+              <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{email}</div>
+            </div>
+          </div>
+
+          {/* ── Daily habits ── */}
+          <SectionLabel eyebrow="daily habits" title={<>what you <em style={{ color: '#b8882a' }}>show up</em> for</>} />
+
+          {habits.length === 0 && <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 10, opacity: 0.7 }}>no habits yet — add one below</p>}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+            {habits.map(h => {
+              const ic = ICONS[h.iconIdx] ?? ICONS[0]
+              return (
+                <div key={h.id} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: 14, position: 'relative' }}>
+                  <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
+                    <button onClick={() => setHabitModal({ habit: h })} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
+                    <button onClick={() => handleHabitDelete(h.id)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                    <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--plum)', paddingRight: 4 }}>{h.name}</div>
+                  {h.streak > 0 && <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 3, opacity: 0.7 }}>{h.streak} day streak</div>}
+                </div>
+              )
+            })}
+          </div>
+          <button onClick={() => setHabitModal({})} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginBottom: 32 }}>
+            + add habit
+          </button>
+
+          {/* ── Routines ── */}
+          <SectionLabel eyebrow="my routines" title="morning & evening" />
+          <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 22, opacity: 0.8 }}>
+            changes take effect immediately. your routine loads fresh each day, ready to check off.
+          </p>
+
+          <RoutineSection
+            title="morning routine" cards={morning}
+            onAdd={() => setRoutineModal({ type: 'add', section: 'morning' })}
+            onEdit={card => setRoutineModal({ type: 'edit', section: 'morning', card })}
+            onDelete={id => handleRoutineDelete('morning', id)}
+            onReorder={(f, t) => handleRoutineReorder('morning', f, t)}
+          />
+          <RoutineSection
+            title="evening routine" cards={evening}
+            onAdd={() => setRoutineModal({ type: 'add', section: 'evening' })}
+            onEdit={card => setRoutineModal({ type: 'edit', section: 'evening', card })}
+            onDelete={id => handleRoutineDelete('evening', id)}
+            onReorder={(f, t) => handleRoutineReorder('evening', f, t)}
+          />
+
+          {/* ── Today's wake time ── */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '12px 16px', marginBottom: 10 }}>
+            <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+            </svg>
+            <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>woke up today</span>
+            <input
+              type="time"
+              value={todayWake ? (toPickerTime(todayWake) ?? '') : ''}
+              onChange={e => {
+                const val = fromPickerTime(e.target.value)
+                setTodayWake(val)
+                patchLS({ [`wakeTime_${TODAY}`]: val })
+              }}
+              style={{ background: 'rgba(255,248,248,0.8)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 14, color: todayWake ? 'var(--plum)' : 'var(--soft)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
+            />
+          </div>
+
+          {/* Evening cutoff */}
+          <div style={{ marginBottom: 32 }}>
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+              <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+              <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1, lineHeight: 1.4 }}>evening starts at</span>
+              <input
+                type="time"
+                defaultValue={toPickerTime(minutesToTime(eveningCutoff))}
+                key={eveningCutoff}
+                onBlur={e => {
+                  const mins = timeToMinutes(fromPickerTime(e.target.value))
+                  if (mins !== null) { setEveningCutoff(mins); persistSettings(morning, evening, mins) }
+                }}
+                style={{ background: 'rgba(255,248,248,0.8)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
+              />
+            </div>
+          </div>
+
+          {/* ── Day log history ── */}
+          <SectionLabel eyebrow="history" title={<>your <em style={{ color: '#4868a8' }}>day log</em></>} />
+
+          {!historyReady ? (
+            <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6 }}>loading…</p>
+          ) : dayLog.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7 }}>
+              no days logged yet — your history will appear here once you start checking off tasks and logging energy.
+            </p>
+          ) : dayLog.map(entry => (
+            <DayCard key={entry.date} entry={entry} />
+          ))}
+
+        </main>
+        <BottomNav />
+      </div>
+
+      {routineModal && (
+        <RoutineCardModal modal={routineModal} onClose={() => setRoutineModal(null)} onSave={handleRoutineSave} />
+      )}
+      {habitModal !== null && (
+        <HabitEditModal modal={habitModal} onClose={() => setHabitModal(null)} onSave={handleHabitSave} />
+      )}
+      {showAvatarPicker && (
+        <BottomModal
+          title="your avatar"
+          onClose={() => setShowAvatarPicker(false)}
+          onSave={saveAvatar}
+        >
+          {/* Gradient swatches */}
+          <div style={{ marginBottom: 18 }}>
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>color</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {AVATAR_GRADIENTS.map((grad, i) => (
+                <button
+                  key={i}
+                  onClick={() => setAvatarGradientDraft(i)}
+                  style={{
+                    width: 34, height: 34, borderRadius: '50%', background: grad, border: 'none',
+                    cursor: 'pointer', flexShrink: 0,
+                    outline: i === avatarGradientDraft ? '2.5px solid var(--plum)' : '2.5px solid transparent',
+                    outlineOffset: 2, transition: 'outline-color 0.15s',
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Icon picker */}
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>icon</div>
+            <IconPicker selected={avatarIconDraft ?? -1} onSelect={idx => setAvatarIconDraft(idx)} />
+            <button
+              onClick={() => setAvatarIconDraft(null)}
+              style={{
+                marginTop: 10, padding: '7px 14px', background: 'none',
+                border: `1px solid ${avatarIconDraft === null ? 'var(--plum)' : 'var(--line)'}`,
+                borderRadius: 10, fontSize: 11, color: avatarIconDraft === null ? 'var(--plum)' : 'var(--soft)',
+                cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: avatarIconDraft === null ? 600 : 400,
+                transition: 'all 0.15s',
+              }}
+            >
+              use initial ({displayName ? displayName.charAt(0).toUpperCase() : '?'})
+            </button>
+          </div>
+        </BottomModal>
+      )}
+    </>
+  )
+}

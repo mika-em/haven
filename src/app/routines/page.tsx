@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import IconBubble from '@/components/ui/IconBubble'
 import IconPicker from '@/components/ui/IconPicker'
@@ -13,6 +13,8 @@ import {
   readRoutines, saveRoutines,
 } from '@/lib/schedule'
 import { ICONS } from '@/lib/icons'
+import { tryCreateClient } from '@/lib/supabase'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -225,11 +227,35 @@ export default function RoutinesPage() {
   const [evening, setEvening] = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
   const [modal, setModal]     = useState<CardModal>(null)
   const [saved, setSaved]     = useState(false)
+  const sbRef  = useRef<SupabaseClient | null>(null)
+  const uidRef = useRef<string | null>(null)
 
   useEffect(() => {
     const { morning: m, evening: e } = readRoutines()
     setMorning(m)
     setEvening(e)
+
+    async function loadFromSupabase() {
+      const sb = tryCreateClient()
+      if (!sb) return
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) return
+      sbRef.current = sb
+      uidRef.current = user.id
+      const { data } = await sb.from('user_settings')
+        .select('morning_routine, evening_routine')
+        .eq('user_id', user.id)
+        .maybeSingle()
+      if (!data) return
+      if (Array.isArray(data.morning_routine) && data.morning_routine.length) {
+        setMorning(data.morning_routine as Card[])
+        saveRoutines(data.morning_routine as Card[], (data.evening_routine ?? []) as Card[])
+      }
+      if (Array.isArray(data.evening_routine) && data.evening_routine.length) {
+        setEvening(data.evening_routine as Card[])
+      }
+    }
+    loadFromSupabase()
   }, [])
 
   function getList(section: 'morning' | 'evening') {
@@ -270,6 +296,14 @@ export default function RoutinesPage() {
 
   function persist(m: Card[], e: Card[]) {
     saveRoutines(m, e)
+    if (sbRef.current && uidRef.current) {
+      sbRef.current.from('user_settings').upsert({
+        user_id: uidRef.current,
+        morning_routine: m,
+        evening_routine: e,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' })
+    }
     setSaved(true)
     setTimeout(() => setSaved(false), 1800)
   }
