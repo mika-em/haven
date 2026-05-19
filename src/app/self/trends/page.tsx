@@ -7,6 +7,7 @@ import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import WheelChart from '@/components/ui/WheelChart'
 import { type CheckIn, type WheelEntry, type WheelArea, MOOD_STYLE, WHEEL_AREAS, wheelAverage } from '@/lib/self'
+import { localDateStr } from '@/lib/schedule'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -365,7 +366,7 @@ export default function TrendsPage() {
   return (
     <div className="min-h-screen pb-28">
       <TopNav />
-      <main style={{ maxWidth: 430, margin: '0 auto', padding: '80px 22px 0' }}>
+      <main className="page-main">
 
         {/* Header */}
         <div style={{ marginBottom: 22 }}>

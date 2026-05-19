@@ -43,11 +43,13 @@ export async function POST(request: NextRequest) {
 
   let description: string
   let energy: string
+  let startAfter: string
 
   try {
     const body = await request.json()
     description = body.description?.trim()
-    energy = body.energy ?? 'medium'
+    energy      = body.energy      ?? 'medium'
+    startAfter  = body.startAfter  ?? '9:00'
     if (!description) throw new Error('missing description')
   } catch {
     return NextResponse.json({ error: 'invalid request body' }, { status: 400 })
@@ -61,7 +63,7 @@ export async function POST(request: NextRequest) {
       messages: [
         {
           role: 'user',
-          content: `Energy level today: ${energy}\n\nMy day: ${description}`,
+          content: `Energy level today: ${energy}\nMorning routine ends at: ${startAfter} — schedule all tasks AFTER this time\n\nMy day: ${description}`,
         },
       ],
     })

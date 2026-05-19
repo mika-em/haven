@@ -41,7 +41,7 @@ export default function TopNav() {
       <div style={{
         maxWidth: 430, margin: '0 auto',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '16px 22px 12px',
+        padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 22px 12px',
       }}>
         <h1 style={{
           fontFamily: 'Cormorant Garamond, serif',

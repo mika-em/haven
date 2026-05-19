@@ -12,7 +12,7 @@ import {
   formatDur, parseDur, toPickerTime, fromPickerTime,
   timeToMinutes, minutesToTime, formatTimeDisplay, insertCardSorted,
   DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE, buildFreshDay,
-  readRoutines, isOnboarded,
+  readRoutines, isOnboarded, localDateStr,
 } from '@/lib/schedule'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -48,7 +48,7 @@ type ModalState =
 
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
 
-const TODAY = new Date().toISOString().split('T')[0]
+const TODAY = localDateStr()
 
 const FIXED_SECTIONS: SectionId[] = ['morning', 'main', 'evening']
 
@@ -645,7 +645,7 @@ export default function TodayPage() {
     try {
       const res = await fetch('/api/generate-schedule', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: genDesc, energy: energy ?? 'medium' }),
+        body: JSON.stringify({ description: genDesc, energy: energy ?? 'medium', startAfter: minutesToTime(morningEndMins) }),
       })
       const data = await res.json()
       if (data.error) throw new Error(data.error)
@@ -698,7 +698,7 @@ export default function TodayPage() {
 
       <div className="min-h-screen pb-28">
         <TopNav />
-        <main style={{ maxWidth: 430, margin: '0 auto', padding: '0 22px' }}>
+        <main className="page-main" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 80px)' }}>
           <div style={{ paddingTop: 80 }}>
 
             {/* Greeting */}

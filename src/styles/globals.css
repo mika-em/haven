@@ -50,3 +50,37 @@ body {
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 0px; }
+
+/* ── iOS / Mobile fixes ──────────────────────────────────────────────────── */
+
+/* Prevent zoom on input focus (iOS) — requires font-size >= 16px */
+input, textarea, select {
+  font-size: 16px;
+}
+
+/* Remove tap highlight flash on iOS */
+* {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Smooth momentum scroll in modals and scrollable areas */
+.scroll-smooth {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Faster tap response on interactive elements */
+button, a, [role="button"] {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+/* Safe-area aware page content — used on every <main> */
+.page-main {
+  max-width: 430px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 80px) 22px 0;
+}
+
+/* Bottom nav already handles safe-area-inset-bottom via inline style */

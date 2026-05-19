@@ -8,7 +8,7 @@ import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
 import BottomModal from '@/components/ui/BottomModal'
 import WheelChart from '@/components/ui/WheelChart'
-import { getMondayOfWeek } from '@/lib/schedule'
+import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
 import {
   type MoodId, type SleepQ, type WheelArea,
   type CheckIn, type WheelEntry, type Thought,
@@ -47,7 +47,7 @@ function writeKeys(patch: Record<string, unknown>) {
 }
 
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
-function todayStr() { return new Date().toISOString().split('T')[0] }
+function todayStr() { return localDateStr() }
 
 function getGreeting(): string {
   const h = new Date().getHours()
@@ -59,7 +59,7 @@ function getGreeting(): string {
 function getLast7Days(): string[] {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i))
-    return d.toISOString().split('T')[0]
+    return localDateStr(d)
   })
 }
 
@@ -389,7 +389,7 @@ function BreathingCard() {
     <div style={{ background: 'var(--glass)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: 20, marginBottom: 10, textAlign: 'center' }}>
       <div
         style={{
-          width: 76, height: 76, borderRadius: '50%', margin: '0 auto 44px',
+          width: 76, height: 76, borderRadius: '50%', margin: '28px auto 44px',
           border: `1.5px solid ${expand ? 'rgba(196,120,128,0.35)' : 'rgba(196,120,128,0.22)'}`,
           background: expand ? 'rgba(238,200,200,0.22)' : 'transparent',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
@@ -597,7 +597,7 @@ export default function SelfPage() {
       <style>{`@keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }`}</style>
       <div className="min-h-screen pb-28">
         <TopNav />
-        <main style={{ maxWidth: 430, margin: '0 auto', padding: '80px 22px 0' }}>
+        <main className="page-main">
 
           {/* Header */}
           <div style={{ marginBottom: 22 }}>

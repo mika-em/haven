@@ -8,7 +8,7 @@ import IconBubble from '@/components/ui/IconBubble'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import { tryCreateClient } from '@/lib/supabase'
-import { getMondayOfWeek } from '@/lib/schedule'
+import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -750,7 +750,7 @@ export default function GrowPage() {
   // ── CRUD: wins ────────────────────────────────────────────────────────────
   async function saveWin() {
     if (!winText.trim()) return
-    const date = new Date().toISOString().split('T')[0]
+    const date = localDateStr()
     if (sbRef.current && userIdRef.current) {
       const { data } = await sbRef.current.from('wins').insert({ user_id: userIdRef.current, text: winText.trim() }).select('id').single()
       if (data) setWins(p => [...p, { id: data.id, text: winText.trim(), date }])
@@ -788,7 +788,7 @@ export default function GrowPage() {
 
       <div className="min-h-screen pb-28">
         <TopNav />
-        <main style={{ maxWidth: 430, margin: '0 auto', padding: '80px 22px 0' }}>
+        <main className="page-main">
 
           {/* Greeting */}
           <div style={{ marginBottom: 22 }}>
@@ -975,7 +975,7 @@ export default function GrowPage() {
           )}
           {!isLearnModal && (
             <ModalField label="target date (optional)">
-              <input type="date" style={fieldStyle} value={itemDue} onChange={e => setItemDue(e.target.value)} min={new Date().toISOString().split('T')[0]} />
+              <input type="date" style={fieldStyle} value={itemDue} onChange={e => setItemDue(e.target.value)} min={localDateStr()} />
             </ModalField>
           )}
         </BottomModal>

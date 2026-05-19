@@ -116,13 +116,18 @@ export function saveRoutines(morning: Card[], evening: Card[]) {
   } catch {}
 }
 
+// Returns YYYY-MM-DD in local time — avoids UTC offset shifting the date for users in UTC-X zones
+export function localDateStr(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function getMondayOfWeek(): string {
   const d = new Date()
   const day = d.getDay()
   const diff = day === 0 ? -6 : 1 - day
   const mon = new Date(d)
   mon.setDate(d.getDate() + diff)
-  return mon.toISOString().split('T')[0]
+  return localDateStr(mon)
 }
 
 export function isOnboarded(): boolean {

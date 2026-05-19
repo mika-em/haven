@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
@@ -330,7 +331,206 @@ function HabitsSection({
   )
 }
 
-// ── Workout section ───────────────────────────────────────────────────────────
+// ── Workout section — redesigned ─────────────────────────────────────────────
+
+const WORKOUT_COLOR: Record<WorkoutCategory | 'rest', { bg: string; accent: string; label: string }> = {
+  strength: { bg: 'rgba(168,184,208,0.3)',  accent: '#4868a8', label: 'strength' },
+  cardio:   { bg: 'rgba(238,200,200,0.45)', accent: '#b85868', label: 'cardio'   },
+  yoga:     { bg: 'rgba(200,168,112,0.3)',  accent: '#987020', label: 'yoga'     },
+  rest:     { bg: 'rgba(196,120,128,0.06)', accent: 'var(--soft)', label: 'rest' },
+}
+const INTENSITY_BARS: Record<string, number> = { rest: 0, easy: 1, moderate: 2, hard: 3 }
+
+function getDayType(exs: Exercise[]): WorkoutCategory | 'rest' {
+  if (!exs.length) return 'rest'
+  const c: Partial<Record<WorkoutCategory, number>> = {}
+  exs.forEach(e => { c[e.category] = (c[e.category] ?? 0) + 1 })
+  return (Object.entries(c).sort((a, b) => (b[1] as number) - (a[1] as number))[0]?.[0] as WorkoutCategory) ?? 'strength'
+}
+function getDayFocus(exs: Exercise[]): string {
+  const t = getDayType(exs)
+  if (t === 'rest')    return 'rest day'
+  if (t === 'yoga')    return 'movement & flow'
+  if (t === 'cardio')  return 'cardio session'
+  return 'strength work'
+}
+function getDayIntensity(exs: Exercise[]): string {
+  if (!exs.length) return 'rest'
+  const main = exs.filter(e => !e.phase || e.phase === 'workout').length
+  return main >= 5 ? 'hard' : main >= 3 ? 'moderate' : 'easy'
+}
+function getDayProg(exs: Exercise[], done: Record<string, boolean>) {
+  if (!exs.length) return { n: 0, total: 0, pct: 0 }
+  const n = exs.filter(e => done[e.id]).length
+  return { n, total: exs.length, pct: n / exs.length }
+}
+
+function WorkoutWeekStrip({ workouts, workoutDone, activeDay, onSelectDay }: {
+  workouts: Record<Day, Exercise[]>
+  workoutDone: Record<string, boolean>
+  activeDay: Day
+  onSelectDay: (d: Day) => void
+}) {
+  return (
+    <div style={{ position: 'relative' }}>
+      <div style={{ position: 'absolute', left: 18, right: 18, top: 46, height: 1, background: 'var(--line)' }} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
+        {DAYS.map((d, i) => {
+          const exs    = workouts[d] ?? []
+          const type   = getDayType(exs)
+          const col    = WORKOUT_COLOR[type]
+          const prog   = getDayProg(exs, workoutDone)
+          const active = d === activeDay
+          const bars   = INTENSITY_BARS[getDayIntensity(exs)]
+          const dur    = Math.max(0, exs.length * 4)
+
+          return (
+            <button key={d} onClick={() => onSelectDay(d)}
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flex: 1, background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px', minWidth: 0 }}>
+              <span style={{ fontSize: 9, fontWeight: active ? 700 : 500, color: active ? 'var(--plum)' : 'var(--soft)', letterSpacing: '0.3px', fontFamily: 'DM Sans, sans-serif' }}>{d}</span>
+              <div style={{ position: 'relative', width: 36, height: 36 }}>
+                {active && (
+                  <motion.div layoutId="active-day-ring"
+                    style={{ position: 'absolute', inset: -3, borderRadius: '50%', background: 'var(--plum)' }}
+                    transition={{ type: 'spring', stiffness: 350, damping: 30 }} />
+                )}
+                <div style={{ position: 'relative', width: 36, height: 36, borderRadius: '50%', overflow: 'hidden', background: col.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {prog.total > 0 && !active && (
+                    <motion.div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: col.accent, opacity: 0.35 }}
+                      animate={{ height: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
+                  )}
+                  <span style={{ position: 'relative', fontFamily: 'Cormorant Garamond, serif', fontSize: 14, fontWeight: 500, color: active ? col.accent : 'var(--plum)' }}>
+                    {prog.total > 0 && prog.n === prog.total ? '✓' : i + 1}
+                  </span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 2 }}>
+                {[0,1,2].map(j => <div key={j} style={{ width: 4, height: 4, borderRadius: '50%', background: j < bars ? (active ? 'var(--plum)' : col.accent) : 'var(--line)', opacity: j < bars ? 0.7 : 1 }} />)}
+              </div>
+              <span style={{ fontSize: 9, color: active ? 'var(--plum)' : 'var(--soft)', fontWeight: active ? 600 : 400, fontFamily: 'DM Sans, sans-serif' }}>
+                {dur > 0 ? `${dur}m` : '—'}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function WorkoutHeroBlock({ day, workouts, workoutDone, dayIdx }: {
+  day: Day; workouts: Record<Day, Exercise[]>; workoutDone: Record<string, boolean>; dayIdx: number
+}) {
+  const exs   = workouts[day] ?? []
+  const type  = getDayType(exs)
+  const col   = WORKOUT_COLOR[type]
+  const prog  = getDayProg(exs, workoutDone)
+  const bars  = INTENSITY_BARS[getDayIntensity(exs)]
+  const inten = getDayIntensity(exs)
+  const dur   = Math.max(10, exs.length * 4)
+
+  return (
+    <div style={{ position: 'relative', paddingTop: 6 }}>
+      <div style={{ position: 'absolute', top: -4, right: 0, fontSize: 110, lineHeight: 1, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', color: 'transparent', WebkitTextStroke: `1px ${col.accent}`, opacity: 0.25, userSelect: 'none', pointerEvents: 'none' }}>
+        {dayIdx + 1}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', background: col.bg, color: col.accent, padding: '4px 10px', borderRadius: 20, fontFamily: 'DM Sans, sans-serif' }}>
+          {col.label}
+        </span>
+      </div>
+      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 38, color: 'var(--plum)', lineHeight: 0.95, marginBottom: 14 }}>
+        {getDayFocus(exs)}
+      </div>
+      {exs.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
+            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--plum)' }}>{dur}</span>
+            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.3px', textTransform: 'uppercase', color: 'var(--soft)' }}>min</span>
+          </div>
+          <div style={{ width: 1, height: 14, background: 'var(--line)' }} />
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
+            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--plum)' }}>{exs.length}</span>
+            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.3px', textTransform: 'uppercase', color: 'var(--soft)' }}>exercises</span>
+          </div>
+          <div style={{ width: 1, height: 14, background: 'var(--line)' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <div style={{ display: 'flex', gap: 2 }}>
+              {[0,1,2].map(j => <div key={j} style={{ width: 4, height: 10, borderRadius: 2, background: j < bars ? col.accent : 'var(--line)' }} />)}
+            </div>
+            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.3px', textTransform: 'uppercase', color: 'var(--soft)' }}>{inten}</span>
+          </div>
+        </div>
+      )}
+      {prog.total > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)' }}>progress</span>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
+              <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--plum)' }}>{prog.n}</span>
+              <span style={{ fontSize: 12, color: 'var(--soft)' }}>/ {prog.total}</span>
+            </div>
+          </div>
+          <div style={{ height: 4, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden' }}>
+            <motion.div style={{ height: '100%', borderRadius: 2, background: col.accent }}
+              animate={{ width: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function WorkoutExerciseRow({ exercise, index, done, accent, onToggle, onEdit, onDelete, editing }: {
+  exercise: Exercise; index: number; done: boolean; accent: string
+  onToggle: () => void; onEdit: () => void; onDelete: () => void; editing: boolean
+}) {
+  return (
+    <motion.div animate={{ opacity: done ? 0.45 : 1 }}
+      style={{ display: 'flex', alignItems: 'flex-start', gap: 12, paddingTop: 14, paddingBottom: 14, borderBottom: '1px solid rgba(196,120,128,0.07)' }}>
+      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: accent, opacity: 0.65, lineHeight: 1, paddingTop: 2, flexShrink: 0, minWidth: 22 }}>
+        {String(index + 1).padStart(2, '0')}
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--plum)', lineHeight: 1.2, textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', textDecorationThickness: '1px' }}>
+          {exercise.name}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+          {exercise.detail && (
+            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 14, color: 'var(--mauve)' }}>{exercise.detail}</span>
+          )}
+          {exercise.phase && (
+            <>
+              <div style={{ width: 1, height: 10, background: 'var(--line)' }} />
+              <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: accent, opacity: 0.8 }}>
+                {PHASE_LABEL[exercise.phase]}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+      {editing && (
+        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      )}
+      <motion.button onClick={onToggle} whileTap={{ scale: 0.88 }}
+        animate={{ background: done ? accent : 'transparent', borderColor: done ? accent : 'rgba(196,120,128,0.3)' } as Record<string,string>}
+        style={{ width: 26, height: 26, borderRadius: '50%', border: '1.5px solid', flexShrink: 0, marginTop: 2, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: 11 }}>
+        <AnimatePresence>
+          {done && (
+            <motion.span key="ck" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }}>✓</motion.span>
+          )}
+        </AnimatePresence>
+      </motion.button>
+    </motion.div>
+  )
+}
 
 function WorkoutSection({
   workouts, workoutDone, activeDay, editing,
@@ -346,135 +546,50 @@ function WorkoutSection({
   onDelete: (id: string) => void
 }) {
   const exercises = workouts[activeDay] ?? []
+  const dayIdx    = DAYS.indexOf(activeDay)
+  const type      = getDayType(exercises)
+  const col       = WORKOUT_COLOR[type]
+  const prog      = getDayProg(exercises, workoutDone)
 
   return (
     <>
-      {/* Day selector */}
-      <div style={{ display: 'flex', gap: 5, marginBottom: 12 }}>
-        {DAYS.map(d => {
-          const has = (workouts[d] ?? []).length > 0
-          const active = d === activeDay
-          return (
-            <button
-              key={d}
-              onClick={() => onSelectDay(d)}
-              style={{
-                flex: 1, padding: '8px 2px', borderRadius: 11,
-                border: `1.5px solid ${active ? 'var(--rose)' : has ? 'rgba(168,187,160,0.5)' : 'var(--line)'}`,
-                background: active ? 'rgba(238,200,200,0.5)' : 'rgba(255,248,248,0.5)',
-                fontFamily: 'DM Sans, sans-serif', fontSize: 10, fontWeight: 600,
-                color: active ? 'var(--mauve)' : 'var(--soft)',
-                cursor: 'pointer', transition: 'all 0.2s', textAlign: 'center', letterSpacing: '0.3px',
-              }}
-            >
-              {d}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Exercise list */}
-      <div style={{
-        background: 'var(--glass)', backdropFilter: 'blur(12px)',
-        border: '1px solid rgba(255,255,255,0.85)', borderRadius: 16,
-        padding: 16, marginBottom: 8,
-      }}>
-        <div style={{
-          fontFamily: 'Cormorant Garamond, serif', fontSize: 18,
-          color: 'var(--mauve)', fontStyle: 'italic', marginBottom: 10,
-        }}>
-          {activeDay}
-        </div>
-
-        {exercises.length === 0 ? (
-          <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', textAlign: 'center', padding: '16px 0' }}>
-            rest day — or add exercises below
-          </p>
-        ) : (
-          (() => {
-            // Group by phase when phase data is present, otherwise render flat
-            const hasPhases = exercises.some(e => e.phase)
-            const phaseOrder: WorkoutPhase[] = ['warm_up', 'workout', 'cool_down']
-            const groups: { phase: WorkoutPhase | null; items: Exercise[] }[] = hasPhases
-              ? phaseOrder.map(p => ({ phase: p, items: exercises.filter(e => (e.phase ?? 'workout') === p) })).filter(g => g.items.length > 0)
-              : [{ phase: null, items: exercises }]
-
-            return groups.map(({ phase, items }) => (
-              <div key={phase ?? 'all'}>
-                {phase && (
-                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.6, padding: '8px 0 4px' }}>
-                    {PHASE_LABEL[phase]}
-                  </div>
-                )}
-                {items.map((ex, i) => {
-            const done = !!workoutDone[ex.id]
-            return (
-              <div
-                key={ex.id}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 10,
-                  padding: '8px 0',
-                  borderBottom: i < items.length - 1 ? '1px solid var(--line)' : 'none',
-                  opacity: done ? 0.45 : 1, transition: 'opacity 0.2s',
-                }}
-              >
-                <div style={{
-                  width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-                  background: CATEGORY_STYLE[ex.category]?.color ?? CATEGORY_STYLE.strength.color,
-                  opacity: 0.7,
-                }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{
-                    fontSize: 13, fontWeight: 500, color: 'var(--plum)',
-                    textDecoration: done ? 'line-through' : 'none',
-                    textDecorationColor: 'var(--soft)',
-                  }}>
-                    {ex.name}
-                  </div>
-                  {ex.detail && (
-                    <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>{ex.detail}</div>
-                  )}
-                </div>
-
-                {editing && (
-                  <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-                    <button
-                      onClick={() => onEdit(ex)}
-                      style={{
-                        width: 24, height: 24, borderRadius: 8, border: 'none',
-                        background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)',
-                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                      </svg>
-                    </button>
-                    <button
-                      onClick={() => onDelete(ex.id)}
-                      style={{
-                        width: 24, height: 24, borderRadius: 8, border: 'none',
-                        background: 'rgba(196,120,128,0.12)', color: 'var(--rose)',
-                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                      </svg>
-                    </button>
-                  </div>
-                )}
-
-                <CheckCircle done={done} onToggle={() => onToggleDone(ex.id)} />
+      <WorkoutWeekStrip workouts={workouts} workoutDone={workoutDone} activeDay={activeDay} onSelectDay={onSelectDay} />
+      <div style={{ height: 1, background: 'var(--line)', margin: '20px 0' }} />
+      <AnimatePresence mode="wait">
+        <motion.div key={activeDay} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
+          <WorkoutHeroBlock day={activeDay} workouts={workouts} workoutDone={workoutDone} dayIdx={dayIdx} />
+          {exercises.length > 0 && (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 0 0' }}>
+                <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)' }}>the work</span>
+                <div style={{ flex: 1, height: 1, background: 'var(--line)' }} />
               </div>
-            )
-          })}
+              <div>
+                {exercises.map((ex, i) => (
+                  <WorkoutExerciseRow key={ex.id} exercise={ex} index={i} done={!!workoutDone[ex.id]} accent={col.accent}
+                    onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} editing={editing} />
+                ))}
               </div>
-            ))
-          })()
-        )}
-      </div>
+            </>
+          )}
+          {exercises.length === 0 && (
+            <div style={{ textAlign: 'center', padding: '36px 0' }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', lineHeight: 1.7 }}>
+                rest is part of the practice.<br />return tomorrow.
+              </p>
+            </div>
+          )}
+          {exercises.length > 0 && prog.pct === 1 && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+              style={{ textAlign: 'center', marginTop: 24 }}>
+              <div style={{ display: 'inline-block', padding: '16px 28px', borderRadius: 18, background: col.bg }}>
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--plum)', margin: '0 0 4px' }}>session complete.</p>
+                <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: col.accent, margin: 0 }}>well done</p>
+              </div>
+            </motion.div>
+          )}
+        </motion.div>
+      </AnimatePresence>
     </>
   )
 }
@@ -779,11 +894,13 @@ export default function MovePage() {
     if (sbRef.current && userIdRef.current) {
       const uid = userIdRef.current
       const sb  = sbRef.current
-      const timer = setTimeout(() => {
-        sb.from('user_workouts').upsert(
+      const timer = setTimeout(async () => {
+        const { error } = await sb.from('user_workouts').upsert(
           { user_id: uid, workouts, workout_done: workoutDone, updated_at: new Date().toISOString() },
           { onConflict: 'user_id' }
         )
+        // Fallback to localStorage if Supabase fails (e.g. table missing)
+        if (error) writeKeys({ workouts, workoutDone })
       }, 800)
       return () => clearTimeout(timer)
     } else {
@@ -981,7 +1098,7 @@ export default function MovePage() {
 
       <div className="min-h-screen pb-28">
         <TopNav />
-        <main style={{ maxWidth: 430, margin: '0 auto', padding: '80px 22px 0' }}>
+        <main className="page-main">
 
           {/* Greeting */}
           <div style={{ marginBottom: 22 }}>
