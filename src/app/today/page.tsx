@@ -617,19 +617,21 @@ export default function TodayPage() {
   }
 
   function saveCard(data: Omit<Card, 'id' | 'done'> & { id?: string }) {
+    // enforce lowercase on all user-entered card text
+    const d = { ...data, label: data.label.toLowerCase(), note: (data.note ?? '').toLowerCase(), tip: (data.tip ?? '').toLowerCase() }
     setSections(prev => {
-      if (data.id) {
-        const currentSec = prev.find(s => s.cards.some(c => c.id === data.id))
+      if (d.id) {
+        const currentSec = prev.find(s => s.cards.some(c => c.id === d.id))
         if (!currentSec) return prev
-        const original = currentSec.cards.find(c => c.id === data.id)!
-        const updated: Card = { ...original, ...data, id: original.id, done: original.done }
+        const original = currentSec.cards.find(c => c.id === d.id)!
+        const updated: Card = { ...original, ...d, id: original.id, done: original.done }
         const targetId = getTargetSection(updated.time, morningEndMins, eveningCutoff) as string
-        const withoutCard = prev.map(s => ({ ...s, cards: s.cards.filter(c => c.id !== data.id) }))
+        const withoutCard = prev.map(s => ({ ...s, cards: s.cards.filter(c => c.id !== d.id) }))
         return withoutCard.map(s =>
           s.id !== targetId ? s : { ...s, cards: insertCardSorted(s.cards, updated) }
         )
       }
-      const newCard: Card = { ...data, id: uid(), done: false }
+      const newCard: Card = { ...d, id: uid(), done: false }
       const targetId = getTargetSection(newCard.time, morningEndMins, eveningCutoff) as string
       return prev.map(s =>
         s.id !== targetId ? s : { ...s, cards: insertCardSorted(s.cards, newCard) }
@@ -653,17 +655,25 @@ export default function TodayPage() {
       const rawCards: (Card & { dur: string | number })[] = data.cards
         ?? (data.sections ?? []).flatMap((s: { cards: Card[] }) => s.cards)
       if (rawCards.length) {
-        const mainCards: Card[] = []
-        for (const raw of rawCards) {
-          const card: Card = { ...raw, id: uid(), done: false, dur: parseDur(raw.dur) }
-          mainCards.push(card)
-        }
-        mainCards.sort((a, b) => {
-          const ta = timeToMinutes(a.time) ?? 0
-          const tb = timeToMinutes(b.time) ?? 0
-          return ta - tb
-        })
-        // Only replace the main section — morning and evening routines are preserved
+        const mainCards: Card[] = rawCards
+          .map(raw => ({
+            ...raw,
+            id:    uid(),
+            done:  false,
+            dur:   parseDur(raw.dur),
+            // enforce lowercase
+            label: (raw.label ?? '').toLowerCase(),
+            note:  (raw.note  ?? '').toLowerCase(),
+            tip:   (raw.tip   ?? '').toLowerCase(),
+          }))
+          // enforce start-after-morning: drop any card whose time falls inside the morning window
+          .filter(card => {
+            const t = timeToMinutes(card.time)
+            return t === null || t >= morningEndMins
+          })
+          .sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
+
+        // Only replace the main section — morning and evening routines are NEVER touched
         setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: mainCards } : s))
         setGenDesc('')
         showToast('schedule generated')
@@ -755,19 +765,7 @@ export default function TodayPage() {
               </div>
             </div>
 
-            {/* Generate my day */}
-            <div style={{ marginBottom: 22 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 10px' }}>
-                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>generate my day</span>
-                <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
-              </div>
-              <textarea value={genDesc} onChange={e => setGenDesc(e.target.value)} placeholder="describe your day... e.g. I need to study 9–12, pick up Matt at 7, low energy afternoon, therapy at 3pm" rows={3} style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', fontSize: 13, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.6, fontFamily: 'DM Sans, sans-serif', marginBottom: 8 }} />
-              <button onClick={generateSchedule} disabled={generating || !genDesc.trim()} style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: generating || !genDesc.trim() ? 'not-allowed' : 'pointer', opacity: generating || !genDesc.trim() ? 0.55 : 1, transition: 'opacity 0.2s' }}>
-                {generating ? 'generating...' : 'generate my schedule'}
-              </button>
-            </div>
-
-            {/* 3 fixed sections */}
+            {/* Schedule sections first — the primary content */}
             {sections.map(section => {
               const meta = getSectionMeta(section.id as SectionId)
               return (
@@ -787,6 +785,18 @@ export default function TodayPage() {
                 />
               )
             })}
+
+            {/* Generate my day — tool at the bottom, use when you want AI help */}
+            <div style={{ marginTop: 8, marginBottom: 22 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 10px' }}>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>generate my day</span>
+                <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+              </div>
+              <textarea value={genDesc} onChange={e => setGenDesc(e.target.value)} placeholder="describe your day... e.g. I need to study 9–12, pick up Matt at 7, low energy afternoon, therapy at 3pm" rows={3} style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', fontSize: 13, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.6, fontFamily: 'DM Sans, sans-serif', marginBottom: 8 }} />
+              <button onClick={generateSchedule} disabled={generating || !genDesc.trim()} style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: generating || !genDesc.trim() ? 'not-allowed' : 'pointer', opacity: generating || !genDesc.trim() ? 0.55 : 1, transition: 'opacity 0.2s' }}>
+                {generating ? 'generating...' : 'generate my schedule'}
+              </button>
+            </div>
 
           </div>
         </main>

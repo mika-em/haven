@@ -798,51 +798,24 @@ export default function GrowPage() {
             </div>
           </div>
 
-          {/* ── Weekly prompt — editable Sun/Mon only ── */}
-          {(() => {
-            const dow = new Date().getDay() // 0=Sun, 1=Mon
-            const isPromptDay = dow === 0 || dow === 1
-            if (!isPromptDay && !promptResponse) return null
-            return (
-              <div style={{ background: 'linear-gradient(135deg, rgba(196,120,128,0.06), rgba(138,88,104,0.04))', border: '1px solid rgba(255,255,255,0.7)', borderRadius: 20, padding: '18px 18px', marginBottom: 22 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>this week&rsquo;s prompt</div>
-                  {isPromptDay && promptResponse && !promptEditing && (
-                    <button onClick={() => setPromptEditing(true)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    </button>
-                  )}
-                </div>
-                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 400, color: 'var(--mauve)', lineHeight: 1.5, margin: '0 0 12px', fontStyle: 'italic' }}>
-                  {promptMeta.prompt}
-                </p>
-                {promptEditing ? (
-                  <>
-                    <textarea
-                      autoFocus
-                      value={promptResponse}
-                      onChange={e => setPromptResponse(e.target.value)}
-                      placeholder="write your thoughts..."
-                      rows={3}
-                      style={{ width: '100%', background: 'rgba(255,248,248,0.5)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 13, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
-                    />
-                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-                      <button onClick={() => { setPromptEditing(false); setPromptResponse(readKey(promptMeta.weekKey, '')) }} style={{ background: 'rgba(196,120,128,0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
-                      <button onClick={() => { savePromptResponse(); setPromptEditing(false) }} disabled={!promptResponse.trim()} style={{ background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', border: 'none', borderRadius: 10, padding: '6px 14px', fontSize: 11, fontWeight: 600, color: 'var(--mauve)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: !promptResponse.trim() ? 0.4 : 1 }}>save</button>
-                    </div>
-                  </>
-                ) : promptResponse ? (
-                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 15, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.6, margin: 0, opacity: 0.85 }}>
-                    {promptResponse}
-                  </p>
-                ) : isPromptDay ? (
-                  <button onClick={() => setPromptEditing(true)} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px' }}>
-                    + write your thoughts
-                  </button>
-                ) : null}
-              </div>
-            )
-          })()}
+          {/* ── Intentions first — goals anchor everything else ── */}
+          <SectionHeader
+            title="intentions this month"
+            action={<EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />}
+          />
+          {intents.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>no intentions yet — what do you want to grow toward?</p>
+          ) : intents.map(item => (
+            <IntentionRow
+              key={item.id} item={item} editing={intentsEditing}
+              onEdit={() => openModal({ type: 'edit-intent', item })}
+              onDelete={() => deleteGrowItem(item.id, false)}
+              onToggleMilestone={mId => toggleMilestone(item.id, mId)}
+              onAddMilestone={label => addMilestone(item.id, label)}
+              onDeleteMilestone={mId => deleteMilestone(item.id, mId)}
+            />
+          ))}
+          {intentsEditing && <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />}
 
           {/* ── What I'm working on ── */}
           <SectionHeader
@@ -921,26 +894,53 @@ export default function GrowPage() {
           ))}
           <DashedAddBtn label="+ add a win" onClick={() => openModal({ type: 'add-win' })} />
 
-          {/* ── Intentions this month ── */}
-          <SectionHeader
-            title="intentions this month"
-            action={<EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />}
-          />
-          {intents.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>no intentions yet — what do you want to grow toward?</p>
-          ) : intents.map(item => (
-            <IntentionRow
-              key={item.id} item={item} editing={intentsEditing}
-              onEdit={() => openModal({ type: 'edit-intent', item })}
-              onDelete={() => deleteGrowItem(item.id, false)}
-              onToggleMilestone={mId => toggleMilestone(item.id, mId)}
-              onAddMilestone={label => addMilestone(item.id, label)}
-              onDeleteMilestone={mId => deleteMilestone(item.id, mId)}
-            />
-          ))}
-          {intentsEditing && <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />}
+          {/* ── Weekly prompt — reflection comes after the work sections ── */}
+          {(() => {
+            const dow = new Date().getDay() // 0=Sun, 1=Mon
+            const isPromptDay = dow === 0 || dow === 1
+            if (!isPromptDay && !promptResponse) return null
+            return (
+              <div style={{ background: 'linear-gradient(135deg, rgba(196,120,128,0.06), rgba(138,88,104,0.04))', border: '1px solid rgba(255,255,255,0.7)', borderRadius: 20, padding: '18px 18px', marginBottom: 22 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>this week&rsquo;s prompt</div>
+                  {isPromptDay && promptResponse && !promptEditing && (
+                    <button onClick={() => setPromptEditing(true)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
+                  )}
+                </div>
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 400, color: 'var(--mauve)', lineHeight: 1.5, margin: '0 0 12px', fontStyle: 'italic' }}>
+                  {promptMeta.prompt}
+                </p>
+                {promptEditing ? (
+                  <>
+                    <textarea
+                      autoFocus
+                      value={promptResponse}
+                      onChange={e => setPromptResponse(e.target.value)}
+                      placeholder="write your thoughts..."
+                      rows={3}
+                      style={{ width: '100%', background: 'rgba(255,248,248,0.5)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 13, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
+                    />
+                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
+                      <button onClick={() => { setPromptEditing(false); setPromptResponse(readKey(promptMeta.weekKey, '')) }} style={{ background: 'rgba(196,120,128,0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
+                      <button onClick={() => { savePromptResponse(); setPromptEditing(false) }} disabled={!promptResponse.trim()} style={{ background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', border: 'none', borderRadius: 10, padding: '6px 14px', fontSize: 11, fontWeight: 600, color: 'var(--mauve)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: !promptResponse.trim() ? 0.4 : 1 }}>save</button>
+                    </div>
+                  </>
+                ) : promptResponse ? (
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 15, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.6, margin: 0, opacity: 0.85 }}>
+                    {promptResponse}
+                  </p>
+                ) : isPromptDay ? (
+                  <button onClick={() => setPromptEditing(true)} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px' }}>
+                    + write your thoughts
+                  </button>
+                ) : null}
+              </div>
+            )
+          })()}
 
-          {/* ── Focus session ── */}
+          {/* ── Focus session — tool at the bottom ── */}
           <SectionHeader title="focus session" />
           <PomodoroCard />
 

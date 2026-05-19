@@ -607,54 +607,7 @@ export default function SelfPage() {
             </div>
           </div>
 
-          {/* ── 7-day mood strip ── */}
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '14px 18px', marginBottom: 10 }}>
-            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 14 }}>this week</div>
-            {/* Connecting line + dots rendered together in SVG for precise alignment */}
-            <svg viewBox="0 0 280 54" width="100%" style={{ display: 'block', overflow: 'visible' }}>
-              {(() => {
-                const STEP = 280 / 6  // spacing between 7 points (0..6)
-                const CY   = 18       // dot center y
-                const dots = last7.map((date, i) => {
-                  const ci = ciByDate[date]
-                  const ms = ci ? MOOD_STYLE[ci.mood] : null
-                  return { x: i * STEP, ms, isToday: date === t, letter: getDayLetter(date) }
-                })
-                // Connecting line segments between filled dots
-                const segments: { x1:number; y1:number; x2:number; y2:number; color:string }[] = []
-                for (let i = 0; i < dots.length - 1; i++) {
-                  if (dots[i].ms && dots[i+1].ms) {
-                    segments.push({ x1: dots[i].x, y1: CY, x2: dots[i+1].x, y2: CY, color: dots[i].ms!.color })
-                  }
-                }
-                return (
-                  <>
-                    {segments.map((s, i) => (
-                      <line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2}
-                        stroke={s.color} strokeWidth="1.5" opacity="0.3" />
-                    ))}
-                    {dots.map(({ x, ms, isToday, letter }, i) => (
-                      <g key={i}>
-                        <circle cx={x} cy={CY} r="14"
-                          fill={ms ? ms.bg : 'rgba(196,120,128,0.07)'}
-                          stroke={isToday ? (ms?.color ?? 'rgba(196,120,128,0.3)') : 'transparent'}
-                          strokeWidth="2" />
-                        {ms && <circle cx={x} cy={CY} r="5" fill={ms.color} opacity="0.85" />}
-                        <text x={x} y="46" textAnchor="middle" dominantBaseline="middle"
-                          fontSize="9" fontFamily="DM Sans, sans-serif"
-                          fontWeight={isToday ? '700' : '500'}
-                          fill={isToday ? 'var(--rose)' : 'var(--soft)'}>
-                          {letter}
-                        </text>
-                      </g>
-                    ))}
-                  </>
-                )
-              })()}
-            </svg>
-          </div>
-
-          {/* ── Daily check-in ── */}
+          {/* ── Daily check-in — first because it's the primary action ── */}
           <SectionHeader title="today's check-in" />
           {todayCI ? (
             <div style={{ background: MOOD_CARD_BG[todayCI.mood], backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
@@ -704,6 +657,53 @@ export default function SelfPage() {
             </div>
           )}
 
+          {/* ── 7-day mood strip — context for the check-in ── */}
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '14px 18px', marginBottom: 10 }}>
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 14 }}>this week</div>
+            {/* Connecting line + dots rendered together in SVG for precise alignment */}
+            <svg viewBox="0 0 280 54" width="100%" style={{ display: 'block', overflow: 'visible' }}>
+              {(() => {
+                const STEP = 280 / 6  // spacing between 7 points (0..6)
+                const CY   = 18       // dot center y
+                const dots = last7.map((date, i) => {
+                  const ci = ciByDate[date]
+                  const ms = ci ? MOOD_STYLE[ci.mood] : null
+                  return { x: i * STEP, ms, isToday: date === t, letter: getDayLetter(date) }
+                })
+                // Connecting line segments between filled dots
+                const segments: { x1:number; y1:number; x2:number; y2:number; color:string }[] = []
+                for (let i = 0; i < dots.length - 1; i++) {
+                  if (dots[i].ms && dots[i+1].ms) {
+                    segments.push({ x1: dots[i].x, y1: CY, x2: dots[i+1].x, y2: CY, color: dots[i].ms!.color })
+                  }
+                }
+                return (
+                  <>
+                    {segments.map((s, i) => (
+                      <line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2}
+                        stroke={s.color} strokeWidth="1.5" opacity="0.3" />
+                    ))}
+                    {dots.map(({ x, ms, isToday, letter }, i) => (
+                      <g key={i}>
+                        <circle cx={x} cy={CY} r="14"
+                          fill={ms ? ms.bg : 'rgba(196,120,128,0.07)'}
+                          stroke={isToday ? (ms?.color ?? 'rgba(196,120,128,0.3)') : 'transparent'}
+                          strokeWidth="2" />
+                        {ms && <circle cx={x} cy={CY} r="5" fill={ms.color} opacity="0.85" />}
+                        <text x={x} y="46" textAnchor="middle" dominantBaseline="middle"
+                          fontSize="9" fontFamily="DM Sans, sans-serif"
+                          fontWeight={isToday ? '700' : '500'}
+                          fill={isToday ? 'var(--rose)' : 'var(--soft)'}>
+                          {letter}
+                        </text>
+                      </g>
+                    ))}
+                  </>
+                )
+              })()}
+            </svg>
+          </div>
+
           {/* ── Today at a glance ── */}
           {snapshot && (
             <>
@@ -739,7 +739,39 @@ export default function SelfPage() {
             </>
           )}
 
-          {/* ── Brain dump ── */}
+          {/* ── Wheel of life — big picture before daily mental clutter ── */}
+          <SectionHeader
+            title="wheel of life"
+            action={
+              <Link href="/self/trends" style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '0.4px', textDecoration: 'none', borderBottom: '1px solid var(--line)', paddingBottom: 1, fontFamily: 'DM Sans, sans-serif' }}>
+                trends →
+              </Link>
+            }
+          />
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+            {latestWheel ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <WheelChart scores={latestWheel.scores} size={220} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
+                  <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.7 }}>
+                    avg <strong style={{ color: 'var(--mauve)', opacity: 1 }}>{wheelAverage(latestWheel.scores)}</strong> · {latestWheel.date}
+                  </span>
+                  <button onClick={() => setWheelCheckinOpen(true)} style={{ padding: '5px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+                    update ✦
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0 4px' }}>
+                <WheelChart scores={DEFAULT_WHEEL_SCORES} size={200} />
+                <button onClick={() => setWheelCheckinOpen(true)} style={{ marginTop: 16, padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                  begin check-in
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* ── Brain dump — daily mental clearing before thought parking ── */}
           <SectionHeader title="brain dump" />
           <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '14px 16px', marginBottom: 10 }}>
             {brainDumpEditing ? (
@@ -773,38 +805,6 @@ export default function SelfPage() {
               <button onClick={() => { setBrainDumpDraft(''); setBrainDumpEditing(true) }} style={{ width: '100%', padding: 9, borderRadius: 10, border: '1.5px dashed rgba(196,120,128,0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px' }}>
                 + write your thoughts for today
               </button>
-            )}
-          </div>
-
-          {/* ── Wheel of life ── */}
-          <SectionHeader
-            title="wheel of life"
-            action={
-              <Link href="/self/trends" style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '0.4px', textDecoration: 'none', borderBottom: '1px solid var(--line)', paddingBottom: 1, fontFamily: 'DM Sans, sans-serif' }}>
-                trends →
-              </Link>
-            }
-          />
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.85)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
-            {latestWheel ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <WheelChart scores={latestWheel.scores} size={220} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
-                  <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.7 }}>
-                    avg <strong style={{ color: 'var(--mauve)', opacity: 1 }}>{wheelAverage(latestWheel.scores)}</strong> · {latestWheel.date}
-                  </span>
-                  <button onClick={() => setWheelCheckinOpen(true)} style={{ padding: '5px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                    update ✦
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0 4px' }}>
-                <WheelChart scores={DEFAULT_WHEEL_SCORES} size={200} />
-                <button onClick={() => setWheelCheckinOpen(true)} style={{ marginTop: 16, padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-                  begin check-in
-                </button>
-              </div>
             )}
           </div>
 

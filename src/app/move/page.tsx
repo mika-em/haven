@@ -372,106 +372,71 @@ function WorkoutWeekStrip({ workouts, workoutDone, activeDay, onSelectDay }: {
   onSelectDay: (d: Day) => void
 }) {
   return (
-    <div style={{ position: 'relative' }}>
-      <div style={{ position: 'absolute', left: 18, right: 18, top: 46, height: 1, background: 'var(--line)' }} />
-      <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
-        {DAYS.map((d, i) => {
-          const exs    = workouts[d] ?? []
-          const type   = getDayType(exs)
-          const col    = WORKOUT_COLOR[type]
-          const prog   = getDayProg(exs, workoutDone)
-          const active = d === activeDay
-          const bars   = INTENSITY_BARS[getDayIntensity(exs)]
-          const dur    = Math.max(0, exs.length * 4)
+    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+      {DAYS.map(d => {
+        const exs    = workouts[d] ?? []
+        const col    = WORKOUT_COLOR[getDayType(exs)]
+        const prog   = getDayProg(exs, workoutDone)
+        const active = d === activeDay
 
-          return (
-            <button key={d} onClick={() => onSelectDay(d)}
-              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flex: 1, background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px', minWidth: 0 }}>
-              <span style={{ fontSize: 9, fontWeight: active ? 700 : 500, color: active ? 'var(--plum)' : 'var(--soft)', letterSpacing: '0.3px', fontFamily: 'DM Sans, sans-serif' }}>{d}</span>
-              <div style={{ position: 'relative', width: 36, height: 36 }}>
-                {active && (
-                  <motion.div layoutId="active-day-ring"
-                    style={{ position: 'absolute', inset: -3, borderRadius: '50%', background: 'var(--plum)' }}
-                    transition={{ type: 'spring', stiffness: 350, damping: 30 }} />
+        return (
+          <button key={d} onClick={() => onSelectDay(d)}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, flex: 1, background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px', minWidth: 0 }}>
+            <div style={{ position: 'relative', width: 32, height: 32 }}>
+              {active && (
+                <motion.div layoutId="active-day-ring"
+                  style={{ position: 'absolute', inset: -3, borderRadius: '50%', background: 'var(--plum)' }}
+                  transition={{ type: 'spring', stiffness: 350, damping: 30 }} />
+              )}
+              <div style={{ position: 'relative', width: 32, height: 32, borderRadius: '50%', overflow: 'hidden', background: active ? col.bg : (exs.length > 0 ? col.bg : 'rgba(196,120,128,0.06)'), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {prog.total > 0 && !active && (
+                  <motion.div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: col.accent, opacity: 0.3 }}
+                    animate={{ height: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
                 )}
-                <div style={{ position: 'relative', width: 36, height: 36, borderRadius: '50%', overflow: 'hidden', background: col.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {prog.total > 0 && !active && (
-                    <motion.div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: col.accent, opacity: 0.35 }}
-                      animate={{ height: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
-                  )}
-                  <span style={{ position: 'relative', fontFamily: 'Cormorant Garamond, serif', fontSize: 14, fontWeight: 500, color: active ? col.accent : 'var(--plum)' }}>
-                    {prog.total > 0 && prog.n === prog.total ? '✓' : i + 1}
-                  </span>
-                </div>
+                {prog.total > 0 && prog.n === prog.total && (
+                  <span style={{ position: 'relative', fontSize: 11, color: col.accent }}>✓</span>
+                )}
               </div>
-              <div style={{ display: 'flex', gap: 2 }}>
-                {[0,1,2].map(j => <div key={j} style={{ width: 4, height: 4, borderRadius: '50%', background: j < bars ? (active ? 'var(--plum)' : col.accent) : 'var(--line)', opacity: j < bars ? 0.7 : 1 }} />)}
-              </div>
-              <span style={{ fontSize: 9, color: active ? 'var(--plum)' : 'var(--soft)', fontWeight: active ? 600 : 400, fontFamily: 'DM Sans, sans-serif' }}>
-                {dur > 0 ? `${dur}m` : '—'}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+            </div>
+            <span style={{ fontSize: 9, fontWeight: active ? 700 : 400, color: active ? 'var(--plum)' : 'var(--soft)', letterSpacing: '0.3px' }}>
+              {d}
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }
 
-function WorkoutHeroBlock({ day, workouts, workoutDone, dayIdx }: {
-  day: Day; workouts: Record<Day, Exercise[]>; workoutDone: Record<string, boolean>; dayIdx: number
+function WorkoutHeroBlock({ day, workouts, workoutDone }: {
+  day: Day; workouts: Record<Day, Exercise[]>; workoutDone: Record<string, boolean>
 }) {
-  const exs   = workouts[day] ?? []
-  const type  = getDayType(exs)
-  const col   = WORKOUT_COLOR[type]
-  const prog  = getDayProg(exs, workoutDone)
-  const bars  = INTENSITY_BARS[getDayIntensity(exs)]
-  const inten = getDayIntensity(exs)
-  const dur   = Math.max(10, exs.length * 4)
+  const exs  = workouts[day] ?? []
+  const col  = WORKOUT_COLOR[getDayType(exs)]
+  const prog = getDayProg(exs, workoutDone)
 
   return (
-    <div style={{ position: 'relative', paddingTop: 6 }}>
-      <div style={{ position: 'absolute', top: -4, right: 0, fontSize: 110, lineHeight: 1, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', color: 'transparent', WebkitTextStroke: `1px ${col.accent}`, opacity: 0.25, userSelect: 'none', pointerEvents: 'none' }}>
-        {dayIdx + 1}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-        <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', background: col.bg, color: col.accent, padding: '4px 10px', borderRadius: 20, fontFamily: 'DM Sans, sans-serif' }}>
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', background: col.bg, color: col.accent, padding: '3px 9px', borderRadius: 20 }}>
           {col.label}
         </span>
+        {exs.length > 0 && (
+          <span style={{ fontSize: 10, color: 'var(--soft)' }}>
+            {exs.length} exercises · ~{Math.max(10, exs.length * 4)} min
+          </span>
+        )}
       </div>
-      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 38, color: 'var(--plum)', lineHeight: 0.95, marginBottom: 14 }}>
+      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.1, marginBottom: prog.total > 0 ? 12 : 0 }}>
         {getDayFocus(exs)}
       </div>
-      {exs.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
-            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--plum)' }}>{dur}</span>
-            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.3px', textTransform: 'uppercase', color: 'var(--soft)' }}>min</span>
-          </div>
-          <div style={{ width: 1, height: 14, background: 'var(--line)' }} />
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
-            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--plum)' }}>{exs.length}</span>
-            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.3px', textTransform: 'uppercase', color: 'var(--soft)' }}>exercises</span>
-          </div>
-          <div style={{ width: 1, height: 14, background: 'var(--line)' }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <div style={{ display: 'flex', gap: 2 }}>
-              {[0,1,2].map(j => <div key={j} style={{ width: 4, height: 10, borderRadius: 2, background: j < bars ? col.accent : 'var(--line)' }} />)}
-            </div>
-            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.3px', textTransform: 'uppercase', color: 'var(--soft)' }}>{inten}</span>
-          </div>
-        </div>
-      )}
       {prog.total > 0 && (
-        <div style={{ marginTop: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
             <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)' }}>progress</span>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
-              <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--plum)' }}>{prog.n}</span>
-              <span style={{ fontSize: 12, color: 'var(--soft)' }}>/ {prog.total}</span>
-            </div>
+            <span style={{ fontSize: 11, color: 'var(--soft)' }}>{prog.n} / {prog.total}</span>
           </div>
-          <div style={{ height: 4, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden' }}>
+          <div style={{ height: 3, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden' }}>
             <motion.div style={{ height: '100%', borderRadius: 2, background: col.accent }}
               animate={{ width: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
           </div>
@@ -481,33 +446,20 @@ function WorkoutHeroBlock({ day, workouts, workoutDone, dayIdx }: {
   )
 }
 
-function WorkoutExerciseRow({ exercise, index, done, accent, onToggle, onEdit, onDelete, editing }: {
-  exercise: Exercise; index: number; done: boolean; accent: string
+function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete, editing }: {
+  exercise: Exercise; done: boolean; accent: string
   onToggle: () => void; onEdit: () => void; onDelete: () => void; editing: boolean
 }) {
   return (
-    <motion.div animate={{ opacity: done ? 0.45 : 1 }}
-      style={{ display: 'flex', alignItems: 'flex-start', gap: 12, paddingTop: 14, paddingBottom: 14, borderBottom: '1px solid rgba(196,120,128,0.07)' }}>
-      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: accent, opacity: 0.65, lineHeight: 1, paddingTop: 2, flexShrink: 0, minWidth: 22 }}>
-        {String(index + 1).padStart(2, '0')}
-      </span>
+    <motion.div animate={{ opacity: done ? 0.4 : 1 }}
+      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderBottom: '1px solid rgba(196,120,128,0.07)' }}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--plum)', lineHeight: 1.2, textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', textDecorationThickness: '1px' }}>
+        <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--plum)', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
           {exercise.name}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-          {exercise.detail && (
-            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 14, color: 'var(--mauve)' }}>{exercise.detail}</span>
-          )}
-          {exercise.phase && (
-            <>
-              <div style={{ width: 1, height: 10, background: 'var(--line)' }} />
-              <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: accent, opacity: 0.8 }}>
-                {PHASE_LABEL[exercise.phase]}
-              </span>
-            </>
-          )}
-        </div>
+        {exercise.detail && (
+          <div style={{ fontSize: 12, color: 'var(--soft)', marginTop: 2 }}>{exercise.detail}</div>
+        )}
       </div>
       {editing && (
         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
@@ -521,11 +473,9 @@ function WorkoutExerciseRow({ exercise, index, done, accent, onToggle, onEdit, o
       )}
       <motion.button onClick={onToggle} whileTap={{ scale: 0.88 }}
         animate={{ background: done ? accent : 'transparent', borderColor: done ? accent : 'rgba(196,120,128,0.3)' } as Record<string,string>}
-        style={{ width: 26, height: 26, borderRadius: '50%', border: '1.5px solid', flexShrink: 0, marginTop: 2, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: 11 }}>
+        style={{ width: 24, height: 24, borderRadius: '50%', border: '1.5px solid', flexShrink: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: 10 }}>
         <AnimatePresence>
-          {done && (
-            <motion.span key="ck" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }}>✓</motion.span>
-          )}
+          {done && <motion.span key="ck" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }}>✓</motion.span>}
         </AnimatePresence>
       </motion.button>
     </motion.div>
@@ -538,55 +488,62 @@ function WorkoutSection({
 }: {
   workouts: Record<Day, Exercise[]>
   workoutDone: Record<string, boolean>
-  activeDay: Day
-  editing: boolean
-  onSelectDay: (d: Day) => void
-  onToggleDone: (id: string) => void
-  onEdit: (ex: Exercise) => void
-  onDelete: (id: string) => void
+  activeDay: Day; editing: boolean
+  onSelectDay: (d: Day) => void; onToggleDone: (id: string) => void
+  onEdit: (ex: Exercise) => void; onDelete: (id: string) => void
 }) {
+  const [open, setOpen] = useState(true)
   const exercises = workouts[activeDay] ?? []
-  const dayIdx    = DAYS.indexOf(activeDay)
-  const type      = getDayType(exercises)
-  const col       = WORKOUT_COLOR[type]
+  const col       = WORKOUT_COLOR[getDayType(exercises)]
   const prog      = getDayProg(exercises, workoutDone)
 
   return (
     <>
       <WorkoutWeekStrip workouts={workouts} workoutDone={workoutDone} activeDay={activeDay} onSelectDay={onSelectDay} />
-      <div style={{ height: 1, background: 'var(--line)', margin: '20px 0' }} />
+      <div style={{ height: 1, background: 'var(--line)', margin: '16px 0' }} />
       <AnimatePresence mode="wait">
-        <motion.div key={activeDay} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
-          <WorkoutHeroBlock day={activeDay} workouts={workouts} workoutDone={workoutDone} dayIdx={dayIdx} />
-          {exercises.length > 0 && (
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 0 0' }}>
-                <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)' }}>the work</span>
-                <div style={{ flex: 1, height: 1, background: 'var(--line)' }} />
-              </div>
-              <div>
-                {exercises.map((ex, i) => (
-                  <WorkoutExerciseRow key={ex.id} exercise={ex} index={i} done={!!workoutDone[ex.id]} accent={col.accent}
-                    onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} editing={editing} />
-                ))}
-              </div>
-            </>
-          )}
+        <motion.div key={activeDay} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
+          {/* Hero + collapse toggle */}
+          <button onClick={() => setOpen(o => !o)} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+              <WorkoutHeroBlock day={activeDay} workouts={workouts} workoutDone={workoutDone} />
+              {exercises.length > 0 && (
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, marginTop: 6, transition: 'transform 0.25s', transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              )}
+            </div>
+          </button>
+
+          {/* Collapsible exercises */}
+          <AnimatePresence>
+            {open && exercises.length > 0 && (
+              <motion.div key="exercises" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25 }} style={{ overflow: 'hidden' }}>
+                <div style={{ paddingTop: 14 }}>
+                  {exercises.map(ex => (
+                    <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent}
+                      onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} editing={editing} />
+                  ))}
+                  {prog.pct === 1 && (
+                    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
+                      style={{ textAlign: 'center', paddingTop: 20, paddingBottom: 4 }}>
+                      <div style={{ display: 'inline-block', padding: '12px 24px', borderRadius: 16, background: col.bg }}>
+                        <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--plum)', margin: '0 0 2px' }}>session complete.</p>
+                        <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: col.accent, margin: 0 }}>well done</p>
+                      </div>
+                    </motion.div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {exercises.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '36px 0' }}>
-              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', lineHeight: 1.7 }}>
+            <div style={{ textAlign: 'center', padding: '28px 0 4px' }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--soft)', lineHeight: 1.7 }}>
                 rest is part of the practice.<br />return tomorrow.
               </p>
             </div>
-          )}
-          {exercises.length > 0 && prog.pct === 1 && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-              style={{ textAlign: 'center', marginTop: 24 }}>
-              <div style={{ display: 'inline-block', padding: '16px 28px', borderRadius: 18, background: col.bg }}>
-                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--plum)', margin: '0 0 4px' }}>session complete.</p>
-                <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: col.accent, margin: 0 }}>well done</p>
-              </div>
-            </motion.div>
           )}
         </motion.div>
       </AnimatePresence>
