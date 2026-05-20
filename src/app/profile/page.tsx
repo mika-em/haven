@@ -489,7 +489,7 @@ function ProfilePageContent() {
     <>
       <TopNav />
       <div className="min-h-screen pb-28">
-        <main style={{ maxWidth: 430, margin: '0 auto', padding: 'calc(env(safe-area-inset-top,0px) + 80px) 22px 48px' }}>
+        <main className="page-main" style={{ maxWidth: 430, margin: '0 auto', padding: 'calc(env(safe-area-inset-top,0px) + 80px) 22px 48px' }}>
 
           {/* Back link + saved indicator */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>

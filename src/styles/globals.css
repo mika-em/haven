@@ -182,3 +182,37 @@ button, a, [role="button"] {
 .check-pop {
   animation: checkPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
+
+/* ── Desktop layout ──────────────────────────────────────────────────── */
+:root { --sidebar-w: 200px; }
+
+/* Sidebar hidden by default (mobile-first) */
+.desktop-nav { display: none; }
+
+@media (min-width: 768px) {
+  /* Show sidebar, hide bottom bar */
+  .desktop-nav { display: flex !important; }
+  .mobile-nav  { display: none  !important; }
+
+  /* Top nav inner content: starts after sidebar */
+  .top-nav-inner {
+    max-width: none !important;
+    margin-left: var(--sidebar-w) !important;
+    margin-right: 0 !important;
+    padding-left: 32px !important;
+  }
+
+  /* Page content: wider, offset right of sidebar */
+  .page-main {
+    max-width: 760px !important;
+    margin-left: calc(var(--sidebar-w) + 32px) !important;
+    margin-right: auto !important;
+    padding-top: 80px !important;
+    padding-bottom: 60px !important;
+    padding-left: 0 !important;
+    padding-right: 32px !important;
+  }
+
+  /* Remove bottom-nav spacing from page wrapper */
+  .pb-28 { padding-bottom: 0 !important; }
+}

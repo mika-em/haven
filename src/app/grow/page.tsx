@@ -759,31 +759,29 @@ export default function GrowPage() {
       // Delay so the sparkle animation plays before the item disappears into "completed"
       setTimeout(() => {
         setLearn(prev => prev.map(x => x.id === id ? { ...x, stage: 'done' as GrowStage } : x))
-        if (sbRef.current) sbRef.current.from('grow_items').update({ stage: 'done' }).eq('id', id)
+        sbRef.current?.from('grow_items').update({ stage: 'done' }).eq('id', id).then(() => {})
       }, 750)
     } else {
       setLearn(prev => prev.map(x => x.id === id ? { ...x, stage: 'exploring' as GrowStage } : x))
-      if (sbRef.current) sbRef.current.from('grow_items').update({ stage: 'exploring' }).eq('id', id)
+      sbRef.current?.from('grow_items').update({ stage: 'exploring' }).eq('id', id).then(() => {})
     }
   }
 
   function advanceReadStatus(id: string) {
-    setReading(prev => prev.map(x => {
-      if (x.id !== id) return x
-      const next = { ...x, status: READ_STATUS_STYLE[x.status].next }
-      if (sbRef.current) sbRef.current.from('reading_items').update({ status: next.status }).eq('id', id)
-      return next
-    }))
+    const item = reading.find(x => x.id === id)
+    if (!item) return
+    const nextStatus = READ_STATUS_STYLE[item.status].next
+    setReading(prev => prev.map(x => x.id === id ? { ...x, status: nextStatus } : x))
+    sbRef.current?.from('reading_items').update({ status: nextStatus }).eq('id', id).then(() => {})
   }
 
   // ── Milestones — update Supabase milestones column ────────────────────────
   function syncMilestones(intentId: string, updater: (prev: Milestone[]) => Milestone[]) {
-    setIntents(p => p.map(x => {
-      if (x.id !== intentId) return x
-      const updated = updater(x.milestones ?? [])
-      if (sbRef.current) sbRef.current.from('grow_items').update({ milestones: updated }).eq('id', intentId)
-      return { ...x, milestones: updated }
-    }))
+    const intent = intents.find(x => x.id === intentId)
+    if (!intent) return
+    const updated = updater(intent.milestones ?? [])
+    setIntents(p => p.map(x => x.id === intentId ? { ...x, milestones: updated } : x))
+    sbRef.current?.from('grow_items').update({ milestones: updated }).eq('id', intentId).then(() => {})
   }
   function toggleMilestone(intentId: string, mId: string) {
     syncMilestones(intentId, ms => ms.map(m => m.id === mId ? { ...m, done: !m.done } : m))

@@ -92,7 +92,7 @@ export default function TopNav() {
       background: 'var(--nav-bg)', backdropFilter: 'blur(20px)',
       borderBottom: '1px solid var(--line)',
     }}>
-      <div style={{
+      <div className="top-nav-inner" style={{
         maxWidth: 430, margin: '0 auto',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 22px 12px',
