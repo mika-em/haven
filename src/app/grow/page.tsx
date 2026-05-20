@@ -758,18 +758,12 @@ export default function GrowPage() {
     if (goingDone) {
       // Delay so the sparkle animation plays before the item disappears into "completed"
       setTimeout(() => {
-        setLearn(prev => prev.map(x => {
-          if (x.id !== id) return x
-          if (sbRef.current) sbRef.current.from('grow_items').update({ stage: 'done' }).eq('id', id)
-          return { ...x, stage: 'done' as GrowStage }
-        }))
+        setLearn(prev => prev.map(x => x.id === id ? { ...x, stage: 'done' as GrowStage } : x))
+        if (sbRef.current) sbRef.current.from('grow_items').update({ stage: 'done' }).eq('id', id)
       }, 750)
     } else {
-      setLearn(prev => prev.map(x => {
-        if (x.id !== id) return x
-        if (sbRef.current) sbRef.current.from('grow_items').update({ stage: 'exploring' }).eq('id', id)
-        return { ...x, stage: 'exploring' as GrowStage }
-      }))
+      setLearn(prev => prev.map(x => x.id === id ? { ...x, stage: 'exploring' as GrowStage } : x))
+      if (sbRef.current) sbRef.current.from('grow_items').update({ stage: 'exploring' }).eq('id', id)
     }
   }
 

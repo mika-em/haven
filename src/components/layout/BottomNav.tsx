@@ -41,8 +41,7 @@ export default function BottomNav() {
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
                 padding: '4px 18px', borderRadius: 12, textDecoration: 'none',
-                background: lit ? tab.bg : 'transparent',
-                transition: 'background 0.2s',
+                background: 'transparent',
               }}
             >
               <tab.Icon size={20} color={fg} strokeWidth={1.7} style={{ transition: 'color 0.2s' }} />
