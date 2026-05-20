@@ -310,16 +310,26 @@ export default function OnboardingPage() {
       localStorage.setItem('haven_v4', JSON.stringify({ ...existing, habits }))
     } catch {}
 
-    // Save habits to Supabase if authenticated — delete old habits first, then insert fresh
+    // Save to Supabase if authenticated
     const sb = tryCreateClient()
     if (sb) {
       const { data: { user } } = await sb.auth.getUser()
       if (user) {
+        // Persist routines so today/page doesn't overwrite them from stale Supabase data
+        await sb.from('user_settings').upsert({
+          user_id: user.id,
+          morning_routine: morning,
+          evening_routine: evening,
+          onboarded: true,
+        }, { onConflict: 'user_id' })
+
         await sb.from('habit_completions').delete().eq('user_id', user.id)
         await sb.from('habits').delete().eq('user_id', user.id)
-        await sb.from('habits').insert(
-          habits.map(h => ({ user_id: user.id, name: h.name, icon: String(h.iconIdx), streak: 0 }))
-        )
+        if (habits.length) {
+          await sb.from('habits').insert(
+            habits.map(h => ({ user_id: user.id, name: h.name, icon: String(h.iconIdx), streak: 0 }))
+          )
+        }
       }
     }
 
