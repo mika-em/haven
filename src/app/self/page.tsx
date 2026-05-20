@@ -678,7 +678,7 @@ export default function SelfPage() {
           <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '14px 18px', marginBottom: 10 }}>
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 14 }}>this week</div>
             {/* Connecting line + dots rendered together in SVG for precise alignment */}
-            <svg viewBox="0 0 280 54" width="100%" style={{ display: 'block', overflow: 'visible' }}>
+            <svg viewBox="0 0 280 54" width="100%" style={{ display: 'block', overflow: 'visible', maxWidth: 400 }}>
               {(() => {
                 const R    = 14
                 const STEP = (280 - R * 2) / 6  // inset so first/last circles stay within viewBox
