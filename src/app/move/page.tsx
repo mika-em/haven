@@ -1146,7 +1146,7 @@ export default function MovePage() {
             onEdit={openHabitModal}
             onDelete={deleteHabit}
           />
-          {habitsEditing && <DashedAddBtn label="+ add habit" onClick={() => openHabitModal()} />}
+          <DashedAddBtn label="+ add habit" onClick={() => openHabitModal()} />
 
           {/* ── Weekly workouts ── */}
           <SectionHeader
@@ -1192,7 +1192,7 @@ export default function MovePage() {
                 onEdit={openExModal}
                 onDelete={deleteExercise}
               />
-              {workoutEditing && <DashedAddBtn label="+ add exercise" onClick={() => openExModal()} />}
+              <DashedAddBtn label="+ add exercise" onClick={() => openExModal()} />
             </>
           )}
 

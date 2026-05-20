@@ -952,7 +952,7 @@ export default function GrowPage() {
               onDeleteMilestone={mId => deleteMilestone(item.id, mId)}
             />
           ))}
-          {intentsEditing && <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />}
+          <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />
 
           {/* ── What I'm working on ── */}
           <SectionHeader
@@ -982,7 +982,7 @@ export default function GrowPage() {
               onToggleDone={() => toggleLearnDone(item.id)}
             />
           ))}
-          {learnEditing && <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-learn' })} />}
+          <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-learn' })} />
 
           {/* Completed items history */}
           {completedLearn.length > 0 && (
