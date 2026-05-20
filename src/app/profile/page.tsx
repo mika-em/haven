@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import BottomNav from '@/components/layout/BottomNav'
 import TopNav from '@/components/layout/TopNav'
@@ -281,6 +281,10 @@ function DayCard({ entry }: { entry: DayEntry }) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function ProfilePage() {
+  return <Suspense><ProfilePageContent /></Suspense>
+}
+
+function ProfilePageContent() {
   const searchParams = useSearchParams()
   const backHref = searchParams.get('from') ?? '/today'
 
