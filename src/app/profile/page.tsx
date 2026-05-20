@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import BottomNav from '@/components/layout/BottomNav'
+import TopNav from '@/components/layout/TopNav'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import {
@@ -111,9 +112,9 @@ function RoutineCardModal({ modal, onClose, onSave }: {
   const m = modal
 
   const fs: React.CSSProperties = {
-    width: '100%', background: 'rgba(255,248,248,0.6)',
+    width: '100%', background: 'var(--field)',
     border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
-    padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif',
   }
 
@@ -138,22 +139,23 @@ function RoutineCardModal({ modal, onClose, onSave }: {
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
-        <input type="time" value={time} onChange={e => setTime(e.target.value)} style={fs} />
+        <input type="time" value={time} onChange={e => setTime(e.target.value)} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={fs} />
         <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>leave blank to flow after previous step</div>
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
-        <input type="number" min={0} max={240} value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" style={fs} />
+        <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={fs} />
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step name *</div>
         <input value={label} onChange={e => { setLabel(e.target.value); setErr('') }} autoFocus={!ex}
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next"
           style={{ ...fs, borderColor: err ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
         {err && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{err}</div>}
       </div>
       <div>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>note</div>
-        <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} style={{ ...fs, resize: 'none' } as React.CSSProperties} />
+        <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} autoCapitalize="none" enterKeyHint="done" style={{ ...fs, resize: 'none' } as React.CSSProperties} />
       </div>
     </BottomModal>
   )
@@ -220,9 +222,9 @@ function HabitEditModal({ modal, onClose, onSave }: {
   if (modal === null) return null
 
   const fs: React.CSSProperties = {
-    width: '100%', background: 'rgba(255,248,248,0.6)',
+    width: '100%', background: 'var(--field)',
     border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
-    padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif',
   }
 
@@ -239,7 +241,7 @@ function HabitEditModal({ modal, onClose, onSave }: {
       </div>
       <div>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>name *</div>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. hydrate" autoFocus style={fs} />
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. hydrate" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" style={fs} />
       </div>
     </BottomModal>
   )
@@ -279,6 +281,9 @@ function DayCard({ entry }: { entry: DayEntry }) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function ProfilePage() {
+  const searchParams = useSearchParams()
+  const backHref = searchParams.get('from') ?? '/today'
+
   const [email,         setEmail]         = useState('')
   const [displayName,   setDisplayName]   = useState('')
   const [editingName,   setEditingName]   = useState(false)
@@ -478,22 +483,18 @@ export default function ProfilePage() {
 
   return (
     <>
-      <style>{`@keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }`}</style>
+      <TopNav />
       <div className="min-h-screen pb-28">
+        <main style={{ maxWidth: 430, margin: '0 auto', padding: 'calc(env(safe-area-inset-top,0px) + 80px) 22px 48px' }}>
 
-        {/* Header */}
-        <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(253,240,240,0.92)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--line)', padding: 'calc(env(safe-area-inset-top,0px) + 14px) 22px 12px' }}>
-          <div style={{ maxWidth: 430, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Link href="/today" style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', color: 'var(--soft)', fontSize: 13 }}>
+          {/* Back link + saved indicator */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+            <a href={backHref} style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', color: 'var(--soft)', fontSize: 13 }}>
               <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              today
-            </Link>
-            <h1 style={{ fontFamily: 'Cormorant Garamond,serif', fontStyle: 'italic', fontSize: 22, color: 'var(--mauve)', fontWeight: 300 }}>profile</h1>
-            <span style={{ fontSize: 11, color: 'var(--sage-d)', fontWeight: 500, opacity: saved ? 1 : 0, transition: 'opacity 0.3s', minWidth: 48 }}>saved ✦</span>
+              back
+            </a>
+            <span style={{ fontSize: 11, color: 'var(--sage-d)', fontWeight: 500, opacity: saved ? 1 : 0, transition: 'opacity 0.3s' }}>saved ✦</span>
           </div>
-        </header>
-
-        <main style={{ maxWidth: 430, margin: '0 auto', padding: '24px 22px 48px' }}>
 
           {/* ── User card ── */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 32 }}>
@@ -510,7 +511,7 @@ export default function ProfilePage() {
                   {displayName ? displayName.charAt(0).toUpperCase() : email ? initials(email) : '—'}
                 </span>
               )}
-              <div style={{ position: 'absolute', bottom: -1, right: -1, width: 16, height: 16, borderRadius: '50%', background: 'rgba(253,240,240,0.95)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: avatarHovered ? 1 : 0, transition: 'opacity 0.18s' }}>
+              <div style={{ position: 'absolute', bottom: -1, right: -1, width: 16, height: 16, borderRadius: '50%', background: 'var(--surface-hi)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: avatarHovered ? 1 : 0, transition: 'opacity 0.18s' }}>
                 <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>
               </div>
             </button>
@@ -523,7 +524,8 @@ export default function ProfilePage() {
                   onBlur={saveDisplayName}
                   onKeyDown={e => { if (e.key === 'Enter') saveDisplayName() }}
                   placeholder="your name"
-                  style={{ background: 'none', border: 'none', outline: 'none', fontSize: 14, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', width: '100%', padding: 0 }}
+                  autoCapitalize="sentences" enterKeyHint="done"
+                  style={{ background: 'none', border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', width: '100%', padding: 0 }}
                 />
               ) : (
                 <button
@@ -602,7 +604,7 @@ export default function ProfilePage() {
                 setTodayWake(val)
                 patchLS({ [`wakeTime_${TODAY}`]: val })
               }}
-              style={{ background: 'rgba(255,248,248,0.8)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 14, color: todayWake ? 'var(--plum)' : 'var(--soft)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
+              style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: todayWake ? 'var(--plum)' : 'var(--soft)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
             />
           </div>
 
@@ -621,7 +623,7 @@ export default function ProfilePage() {
                   const mins = timeToMinutes(fromPickerTime(e.target.value))
                   if (mins !== null) { setEveningCutoff(mins); persistSettings(morning, evening, mins) }
                 }}
-                style={{ background: 'rgba(255,248,248,0.8)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
+                style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
               />
             </div>
           </div>

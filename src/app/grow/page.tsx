@@ -11,6 +11,8 @@ import { tryCreateClient } from '@/lib/supabase'
 import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
+import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
+import { Toast, useToast } from '@/components/ui/Toast'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -236,8 +238,8 @@ function ModalField({ label, children }: { label: string; children: React.ReactN
 }
 
 const fieldStyle: React.CSSProperties = {
-  width: '100%', background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.15)',
-  borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+  width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)',
+  borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
   fontFamily: 'DM Sans, sans-serif',
 }
 
@@ -250,7 +252,7 @@ function PillSelect<T extends string>({ options, value, onChange, getLabel }: {
         <button key={o} type="button" onClick={() => onChange(o)} style={{
           padding: '6px 12px', borderRadius: 10, cursor: 'pointer',
           border: `1.5px solid ${o === value ? 'var(--rose)' : 'var(--line)'}`,
-          background: o === value ? 'rgba(238,200,200,0.4)' : 'rgba(255,248,248,0.5)',
+          background: o === value ? 'rgba(238,200,200,0.4)' : 'var(--field)',
           fontSize: 11, fontWeight: 500, color: o === value ? 'var(--plum)' : 'var(--soft)',
           fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
         }}>
@@ -427,7 +429,8 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
                 onChange={e => setNewLabel(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') submitMilestone(); if (e.key === 'Escape') { setAdding(false); setNewLabel('') } }}
                 placeholder="step..."
-                style={{ flex: 1, background: 'rgba(255,248,248,0.7)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 8, padding: '5px 10px', fontSize: 12, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
+                autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 8, padding: '5px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
               />
               <button onClick={submitMilestone} style={{ padding: '5px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>add</button>
               <button onClick={() => { setAdding(false); setNewLabel('') }} style={{ padding: '5px 8px', borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>✕</button>
@@ -546,7 +549,7 @@ function PomodoroCard() {
       </div>
       <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
         {POM_MODES.map((m, i) => (
-          <button key={m.mins} onClick={() => selectMode(i)} style={{ padding: '4px 10px', borderRadius: 8, border: `1px solid ${i === modeIdx ? 'var(--rose)' : 'var(--line)'}`, background: i === modeIdx ? 'rgba(238,200,200,0.4)' : 'rgba(255,248,248,0.5)', fontSize: 10, fontWeight: 600, color: i === modeIdx ? 'var(--mauve)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+          <button key={m.mins} onClick={() => selectMode(i)} style={{ padding: '4px 10px', borderRadius: 8, border: `1px solid ${i === modeIdx ? 'var(--rose)' : 'var(--line)'}`, background: i === modeIdx ? 'rgba(238,200,200,0.4)' : 'var(--field)', fontSize: 10, fontWeight: 600, color: i === modeIdx ? 'var(--mauve)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
             {m.mins} min
           </button>
         ))}
@@ -634,6 +637,11 @@ export default function GrowPage() {
   const [readStatus,  setReadStatus]  = useState<ReadStatus>('want')
   const [readNote,    setReadNote]    = useState('')
 
+  const [reflection,        setReflection]        = useState('')
+  const [reflectionLoading, setReflectionLoading] = useState(false)
+  const [loaded,            setLoaded]            = useState(false)
+  const { toast, showToast } = useToast()
+
   const sbRef          = useRef<SupabaseClient | null>(null)
   const userIdRef      = useRef<string | null>(null)
   const lsOnly         = useRef(false)
@@ -679,6 +687,7 @@ export default function GrowPage() {
           readingBooted.current = true
           if (readData) setReading((readData as DbReadRow[]).map(rowToReading))
           else setReading(readKey('readingItems', []))
+          setLoaded(true)
           return
         }
       }
@@ -688,6 +697,7 @@ export default function GrowPage() {
       setWins(readKey('wins', DEFAULT_WINS))
       setIntents(readKey('intents', DEFAULT_INTENTS))
       setReading(readKey('readingItems', []))
+      setLoaded(true)
     }
     boot()
   }, [promptMeta.weekKey])
@@ -701,6 +711,27 @@ export default function GrowPage() {
   function savePromptResponse() {
     writeKeys({ [promptMeta.weekKey]: promptResponse })
     setPromptSaved(true)
+  }
+
+  async function fetchReflection() {
+    setReflectionLoading(true)
+    setReflection('')
+    try {
+      const res = await fetch('/api/grow-reflection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wins:       wins.slice(-8).map(w => w.text),
+          learning:   learn.map(l => ({ label: l.label, stage: l.stage ?? 'exploring', note: l.note })),
+          intentions: intents.map(i => ({ label: i.label, dueDate: i.dueDate, note: i.note })),
+        }),
+      })
+      const data = await res.json()
+      setReflection(data.reflection ?? '')
+    } catch {
+      setReflection('something went wrong — try again in a moment.')
+    }
+    setReflectionLoading(false)
   }
 
   // ── Modal open ────────────────────────────────────────────────────────────
@@ -783,24 +814,28 @@ export default function GrowPage() {
       ...(!isLearn && itemDue ? { due_date: itemDue } : { due_date: null }),
     }
 
-    if (sbRef.current && userIdRef.current) {
-      if (isEdit) {
-        const item = (m as { item: GrowItem }).item
-        await sbRef.current.from('grow_items').update(patch).eq('id', item.id)
-        setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
+    try {
+      if (sbRef.current && userIdRef.current) {
+        if (isEdit) {
+          const item = (m as { item: GrowItem }).item
+          const { error } = await sbRef.current.from('grow_items').update(patch).eq('id', item.id)
+          if (error) throw error
+          setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
+        } else {
+          const { data, error } = await sbRef.current.from('grow_items').insert({ user_id: userIdRef.current, type: isLearn ? 'learn' : 'intent', ...patch, ...(isLearn ? { stage: 'exploring' } : {}) }).select('id').single()
+          if (error) throw error
+          if (data) setter(p => [...p, { id: data.id, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? 'exploring' : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
+        }
       } else {
-        const { data } = await sbRef.current.from('grow_items').insert({ user_id: userIdRef.current, type: isLearn ? 'learn' : 'intent', ...patch, ...(isLearn ? { stage: 'exploring' } : {}) }).select('id').single()
-        if (data) setter(p => [...p, { id: data.id, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? 'exploring' : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
+        if (isEdit) {
+          const item = (m as { item: GrowItem }).item
+          setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
+        } else {
+          setter(p => [...p, { id: uid(), iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? 'exploring' : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
+        }
       }
-    } else {
-      if (isEdit) {
-        const item = (m as { item: GrowItem }).item
-        setter(p => p.map(x => x.id !== item.id ? x : { ...x, iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), category: isLearn ? itemCat : x.category, dueDate: !isLearn ? (itemDue || undefined) : x.dueDate }))
-      } else {
-        setter(p => [...p, { id: uid(), iconIdx: itemIcon, label: itemLabel.trim(), note: itemNote.trim(), stage: isLearn ? 'exploring' : undefined, category: isLearn ? itemCat : undefined, dueDate: !isLearn ? (itemDue || undefined) : undefined, milestones: [] }])
-      }
-    }
-    setModal(null)
+      setModal(null)
+    } catch { showToast('couldn\'t save — try again') }
   }
 
   // ── CRUD: reading ─────────────────────────────────────────────────────────
@@ -826,22 +861,31 @@ export default function GrowPage() {
   async function saveWin() {
     if (!winText.trim()) return
     const date = localDateStr()
-    if (sbRef.current && userIdRef.current) {
-      const { data } = await sbRef.current.from('wins').insert({ user_id: userIdRef.current, text: winText.trim() }).select('id').single()
-      if (data) setWins(p => [...p, { id: data.id, text: winText.trim(), date }])
-    } else {
-      setWins(p => [...p, { id: uid(), text: winText.trim(), date }])
-    }
-    setModal(null)
+    try {
+      if (sbRef.current && userIdRef.current) {
+        const { data, error } = await sbRef.current.from('wins').insert({ user_id: userIdRef.current, text: winText.trim() }).select('id').single()
+        if (error) throw error
+        if (data) setWins(p => [...p, { id: data.id, text: winText.trim(), date }])
+      } else {
+        setWins(p => [...p, { id: uid(), text: winText.trim(), date }])
+      }
+      setModal(null)
+    } catch { showToast('couldn\'t save — try again') }
   }
 
   async function deleteGrowItem(id: string, isLearn: boolean) {
     (isLearn ? setLearn : setIntents)(p => p.filter(x => x.id !== id))
-    if (sbRef.current) await sbRef.current.from('grow_items').delete().eq('id', id)
+    if (sbRef.current) {
+      const { error } = await sbRef.current.from('grow_items').delete().eq('id', id)
+      if (error) showToast('couldn\'t delete — try again')
+    }
   }
   async function deleteWin(id: string) {
     setWins(p => p.filter(x => x.id !== id))
-    if (sbRef.current) await sbRef.current.from('wins').delete().eq('id', id)
+    if (sbRef.current) {
+      const { error } = await sbRef.current.from('wins').delete().eq('id', id)
+      if (error) showToast('couldn\'t delete — try again')
+    }
   }
   async function deleteReading(id: string) {
     setReading(p => p.filter(x => x.id !== id))
@@ -877,6 +921,20 @@ export default function GrowPage() {
             </div>
           </div>
 
+          {/* ── Loading skeleton ── */}
+          {!loaded && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {[80, 120, 80, 120].map((h, i) => (
+                <SkeletonCard key={i}>
+                  <Skeleton height={12} width="40%" style={{ marginBottom: 10 }} />
+                  <Skeleton height={h} />
+                </SkeletonCard>
+              ))}
+            </div>
+          )}
+
+          {loaded && <>
+
           {/* ── Intentions first — goals anchor everything else ── */}
           <SectionHeader
             title="intentions this month"
@@ -906,7 +964,7 @@ export default function GrowPage() {
               const active = learnFilter === cat
               const style  = cat !== 'all' ? CATEGORY_STYLE[cat] : null
               return (
-                <button key={cat} onClick={() => setLearnFilter(cat)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (style?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (style?.bg ?? 'rgba(238,200,200,0.35)') : 'rgba(255,248,248,0.5)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (style?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                <button key={cat} onClick={() => setLearnFilter(cat)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (style?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (style?.bg ?? 'rgba(238,200,200,0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (style?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
                   {cat}
                 </button>
               )
@@ -956,7 +1014,7 @@ export default function GrowPage() {
               const active = readFilter === s
               const sStyle = s !== 'all' ? READ_STATUS_STYLE[s] : null
               return (
-                <button key={s} onClick={() => setReadFilter(s)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (sStyle?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (sStyle?.bg ?? 'rgba(238,200,200,0.35)') : 'rgba(255,248,248,0.5)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (sStyle?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                <button key={s} onClick={() => setReadFilter(s)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (sStyle?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (sStyle?.bg ?? 'rgba(238,200,200,0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (sStyle?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
                   {s === 'all' ? 'all' : sStyle!.label}
                 </button>
               )
@@ -1013,6 +1071,32 @@ export default function GrowPage() {
             </div>
           )}
 
+          {/* ── AI reflection ── */}
+          <div style={{ background: 'linear-gradient(135deg, rgba(138,88,104,0.07), rgba(168,184,208,0.06))', borderRadius: 20, padding: '18px 18px', marginBottom: 22 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: reflection ? 12 : 0 }}>
+              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>ai reflection</div>
+              <button
+                onClick={fetchReflection}
+                disabled={reflectionLoading}
+                style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'linear-gradient(135deg, var(--rose), var(--mauve))', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'white', cursor: reflectionLoading ? 'wait' : 'pointer', opacity: reflectionLoading ? 0.7 : 1, fontFamily: 'DM Sans, sans-serif', transition: 'opacity 0.2s' }}
+              >
+                {reflectionLoading ? (
+                  <>
+                    <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'spin 1s linear infinite' }}>
+                      <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                    </svg>
+                    reflecting...
+                  </>
+                ) : 'reflect on my week ✦'}
+              </button>
+            </div>
+            {reflection && (
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 16, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>
+                {reflection}
+              </p>
+            )}
+          </div>
+
           {/* ── Weekly prompt — reflection comes after the work sections ── */}
           {(() => {
             const dow = new Date().getDay() // 0=Sun, 1=Mon
@@ -1038,8 +1122,9 @@ export default function GrowPage() {
                       value={promptResponse}
                       onChange={e => setPromptResponse(e.target.value)}
                       placeholder="write your thoughts..."
+                      autoCapitalize="none" enterKeyHint="done"
                       rows={3}
-                      style={{ width: '100%', background: 'rgba(255,248,248,0.5)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 13, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
+                      style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
                     />
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
                       <button onClick={() => { setPromptEditing(false); setPromptResponse(readKey(promptMeta.weekKey, '')) }} style={{ background: 'rgba(196,120,128,0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
@@ -1063,6 +1148,8 @@ export default function GrowPage() {
           <SectionHeader title="focus session" />
           <PomodoroCard />
 
+          </>}
+
         </main>
         <BottomNav />
       </div>
@@ -1077,10 +1164,10 @@ export default function GrowPage() {
         >
           <ModalField label="icon"><IconPicker selected={itemIcon} onSelect={setItemIcon} /></ModalField>
           <ModalField label="label">
-            <input style={fieldStyle} value={itemLabel} onChange={e => setItemLabel(e.target.value)} placeholder={isLearnModal ? 'e.g. Next.js' : 'e.g. launch side project'} autoFocus />
+            <input style={fieldStyle} value={itemLabel} onChange={e => setItemLabel(e.target.value)} placeholder={isLearnModal ? 'e.g. Next.js' : 'e.g. launch side project'} autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
           </ModalField>
           <ModalField label="note">
-            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={itemNote} onChange={e => setItemNote(e.target.value)} placeholder="a little context..." rows={2} />
+            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={itemNote} onChange={e => setItemNote(e.target.value)} placeholder="a little context..." autoCapitalize="none" enterKeyHint="done" rows={2} />
           </ModalField>
           {isLearnModal && (
             <ModalField label="category">
@@ -1104,7 +1191,7 @@ export default function GrowPage() {
           saveDisabled={!readTitle.trim()}
         >
           <ModalField label="title">
-            <input style={fieldStyle} value={readTitle} onChange={e => setReadTitle(e.target.value)} placeholder="e.g. Atomic Habits" autoFocus />
+            <input style={fieldStyle} value={readTitle} onChange={e => setReadTitle(e.target.value)} placeholder="e.g. Atomic Habits" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
           </ModalField>
           <ModalField label="type">
             <PillSelect options={['book', 'article', 'course', 'podcast'] as ReadType[]} value={readType} onChange={setReadType} getLabel={t => READ_TYPE_STYLE[t].label} />
@@ -1113,7 +1200,7 @@ export default function GrowPage() {
             <PillSelect options={['want', 'reading', 'done'] as ReadStatus[]} value={readStatus} onChange={setReadStatus} getLabel={s => READ_STATUS_STYLE[s].label} />
           </ModalField>
           <ModalField label="note (optional)">
-            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={readNote} onChange={e => setReadNote(e.target.value)} placeholder="why you want to read it, or a key takeaway..." rows={2} />
+            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={readNote} onChange={e => setReadNote(e.target.value)} placeholder="why you want to read it, or a key takeaway..." autoCapitalize="none" enterKeyHint="done" rows={2} />
           </ModalField>
         </BottomModal>
       )}
@@ -1122,10 +1209,11 @@ export default function GrowPage() {
       {isWin && (
         <BottomModal title="add a win" onClose={() => setModal(null)} onSave={saveWin} saveLabel="add" saveDisabled={!winText.trim()}>
           <ModalField label="what did you do well?">
-            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={winText} onChange={e => setWinText(e.target.value)} placeholder="even the small ones count..." rows={3} autoFocus />
+            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={winText} onChange={e => setWinText(e.target.value)} placeholder="even the small ones count..." autoCapitalize="none" enterKeyHint="done" rows={3} autoFocus />
           </ModalField>
         </BottomModal>
       )}
+      <Toast message={toast} />
     </>
   )
 }

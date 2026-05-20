@@ -26,7 +26,7 @@ export default function BottomModal({
     >
       <div
         style={{
-          background: 'rgba(253,240,240,0.97)',
+          background: 'var(--surface)',
           borderRadius: '24px 24px 0 0',
           padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`,
           width: '100%', maxWidth: 430,

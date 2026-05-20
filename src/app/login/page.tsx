@@ -84,10 +84,14 @@ export default function LoginPage() {
                 onChange={e => setEmail(e.target.value)}
                 required
                 autoComplete="email"
+                inputMode="email"
+                autoCorrect="off"
+                autoCapitalize="none"
+                enterKeyHint="next"
                 style={{
-                  width: '100%', background: 'rgba(255,248,248,0.6)',
+                  width: '100%', background: 'var(--field)',
                   border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
-                  padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+                  padding: '11px 14px', fontSize: 16, color: 'var(--plum)', outline: 'none',
                   fontFamily: 'DM Sans, sans-serif',
                 }}
               />
@@ -103,10 +107,13 @@ export default function LoginPage() {
                 onChange={e => setPassword(e.target.value)}
                 required
                 autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+                autoCorrect="off"
+                autoCapitalize="none"
+                enterKeyHint="done"
                 style={{
-                  width: '100%', background: 'rgba(255,248,248,0.6)',
+                  width: '100%', background: 'var(--field)',
                   border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
-                  padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+                  padding: '11px 14px', fontSize: 16, color: 'var(--plum)', outline: 'none',
                   fontFamily: 'DM Sans, sans-serif',
                 }}
               />

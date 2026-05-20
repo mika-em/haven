@@ -1,9 +1,15 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import LoadingScreen from '@/components/ui/LoadingScreen'
+import { getTheme, applyTheme } from '@/lib/theme'
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    applyTheme(getTheme())
+  }, [])
+
   return (
     <>
       {!ready && <LoadingScreen onDone={() => setReady(true)} />}

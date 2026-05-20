@@ -21,7 +21,7 @@ export default function BottomNav() {
     <nav
       style={{
         position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 50,
-        background: 'rgba(253,240,240,0.92)',
+        background: 'var(--nav-bg)',
         backdropFilter: 'blur(20px)',
         borderTop: '1px solid var(--line)',
         paddingBottom: 'env(safe-area-inset-bottom)',

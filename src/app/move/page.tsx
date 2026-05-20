@@ -10,6 +10,7 @@ import SectionHeader from '@/components/ui/SectionHeader'
 import IconBubble from '@/components/ui/IconBubble'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
+import { Toast, useToast } from '@/components/ui/Toast'
 import { ICONS } from '@/lib/icons'
 import { tryCreateClient } from '@/lib/supabase'
 import { localDateStr } from '@/lib/schedule'
@@ -132,15 +133,28 @@ function EditToggle({ editing, onToggle }: { editing: boolean; onToggle: () => v
 }
 
 function CheckCircle({ done, onToggle, size = 20 }: { done: boolean; onToggle: () => void; size?: number }) {
+  const [popping, setPopping] = useState(false)
+  const prevDone = useRef(done)
+
+  useEffect(() => {
+    if (!prevDone.current && done) {
+      setPopping(true)
+      const t = setTimeout(() => setPopping(false), 400)
+      return () => clearTimeout(t)
+    }
+    prevDone.current = done
+  }, [done])
+
   return (
     <button
       onClick={onToggle}
+      className={popping ? 'check-pop' : ''}
       style={{
         width: size, height: size, borderRadius: '50%', flexShrink: 0,
         border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(196,120,128,0.2)'}`,
         background: done ? 'var(--sage)' : 'transparent',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        cursor: 'pointer', transition: 'all 0.2s',
+        cursor: 'pointer', transition: 'background 0.2s, border-color 0.2s',
       }}
     >
       {done && (
@@ -164,10 +178,11 @@ function ModalField({ label, children }: { label: string; children: React.ReactN
 }
 
 const fieldStyle: React.CSSProperties = {
-  width: '100%', background: 'rgba(255,248,248,0.6)',
+  width: '100%', background: 'var(--field)',
   border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
   padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
-  fontFamily: 'DM Sans, sans-serif',
+  fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+  WebkitAppearance: 'none', appearance: 'none',
 }
 
 // ── Affirmation card ──────────────────────────────────────────────────────────
@@ -217,6 +232,17 @@ function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
 }) {
   const ic = ICONS[h.iconIdx] ?? ICONS[0]
   const { sparkleKey, trigger } = useSparkle()
+  const [popping, setPopping] = useState(false)
+  const prevDone = useRef(h.done)
+
+  useEffect(() => {
+    if (!prevDone.current && h.done) {
+      setPopping(true)
+      const t = setTimeout(() => setPopping(false), 400)
+      return () => clearTimeout(t)
+    }
+    prevDone.current = h.done
+  }, [h.done])
 
   function handleToggle() {
     if (!h.done) trigger()
@@ -291,7 +317,7 @@ function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
 
       {/* Check with sparkle */}
       <div style={{ position: 'relative', width: 16, height: 16, marginTop: 8 }}>
-        <div style={{
+        <div className={popping ? 'check-pop' : ''} style={{
           width: 16, height: 16, borderRadius: '50%',
           border: `1.5px solid ${h.done ? 'var(--sage-d)' : 'var(--line)'}`,
           background: h.done ? 'var(--sage)' : 'transparent',
@@ -634,7 +660,7 @@ function PillSelect<T extends string>({ options, value, onChange }: {
         <button key={o} type="button" onClick={() => onChange(o)} style={{
           padding: '6px 12px', borderRadius: 10,
           border: `1.5px solid ${o === value ? 'var(--rose)' : 'var(--line)'}`,
-          background: o === value ? 'rgba(238,200,200,0.4)' : 'rgba(255,248,248,0.5)',
+          background: o === value ? 'rgba(238,200,200,0.4)' : 'var(--field)',
           fontSize: 11, fontWeight: 500, color: o === value ? 'var(--plum)' : 'var(--soft)',
           cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
         }}>
@@ -701,7 +727,7 @@ function CycleSection({ lastPeriodDate, cycleLength, onSetup }: {
               <div key={i} style={{
                 flex: 1, padding: '9px 4px', borderRadius: 12,
                 border: `1.5px solid ${i === info.phase ? 'var(--rose)' : 'var(--line)'}`,
-                background: i === info.phase ? 'rgba(238,200,200,0.35)' : 'rgba(255,248,248,0.5)',
+                background: i === info.phase ? 'rgba(238,200,200,0.35)' : 'var(--field)',
                 opacity: i === info.phase ? 1 : 0.38,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
@@ -750,6 +776,7 @@ export default function MovePage() {
   const [habits, setHabits]               = useState<Habit[]>(DEFAULT_HABITS)
   const [habitsEditing, setHabitsEditing] = useState(false)
   const [habitsLoading, setHabitsLoading] = useState(true)
+  const { toast, showToast } = useToast()
   const [habitModal, setHabitModal]       = useState<{ habit?: Habit } | null>(null)
   const [habitName, setHabitName]         = useState('')
   const [habitIcon, setHabitIcon]         = useState(0)
@@ -930,43 +957,45 @@ export default function MovePage() {
 
   async function saveHabit() {
     if (!habitName.trim()) return
-
-    if (sbRef.current && userIdRef.current) {
-      const sb = sbRef.current
-      if (habitModal?.habit) {
-        await sb.from('habits')
-          .update({ name: habitName.trim(), icon: String(habitIcon) })
-          .eq('id', habitModal.habit.id)
-        setHabits(prev => prev.map(h =>
-          h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h
-        ))
+    try {
+      if (sbRef.current && userIdRef.current) {
+        const sb = sbRef.current
+        if (habitModal?.habit) {
+          const { error } = await sb.from('habits')
+            .update({ name: habitName.trim(), icon: String(habitIcon) })
+            .eq('id', habitModal.habit.id)
+          if (error) throw error
+          setHabits(prev => prev.map(h =>
+            h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h
+          ))
+        } else {
+          const { data, error } = await sb.from('habits').insert({
+            user_id: userIdRef.current,
+            name:    habitName.trim(),
+            icon:    String(habitIcon),
+            streak:  0,
+          }).select('id').single()
+          if (error) throw error
+          if (data) setHabits(prev => [...prev, { id: data.id, iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false }])
+        }
       } else {
-        const { data } = await sb.from('habits').insert({
-          user_id: userIdRef.current,
-          name:    habitName.trim(),
-          icon:    String(habitIcon),
-          streak:  0,
-        }).select('id').single()
-        if (data) {
-          setHabits(prev => [...prev, { id: data.id, iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false }])
+        if (habitModal?.habit) {
+          setHabits(prev => prev.map(h =>
+            h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h
+          ))
+        } else {
+          setHabits(prev => [...prev, { id: uid(), iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false }])
         }
       }
-    } else {
-      if (habitModal?.habit) {
-        setHabits(prev => prev.map(h =>
-          h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h
-        ))
-      } else {
-        setHabits(prev => [...prev, { id: uid(), iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false }])
-      }
-    }
-    setHabitModal(null)
+      setHabitModal(null)
+    } catch { showToast('couldn\'t save habit — try again') }
   }
 
   async function deleteHabit(id: string) {
     setHabits(prev => prev.filter(h => h.id !== id))
     if (sbRef.current) {
-      await sbRef.current.from('habits').delete().eq('id', id)
+      const { error } = await sbRef.current.from('habits').delete().eq('id', id)
+      if (error) showToast('couldn\'t delete — try again')
     }
   }
 
@@ -1196,7 +1225,7 @@ export default function MovePage() {
               value={habitName}
               onChange={e => setHabitName(e.target.value)}
               placeholder="e.g. drink water"
-              autoFocus
+              autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
               onKeyDown={e => { if (e.key === 'Enter') saveHabit() }}
             />
           </ModalField>
@@ -1221,7 +1250,7 @@ export default function MovePage() {
                   style={{
                     flex: 1, padding: '9px 4px', borderRadius: 12, cursor: 'pointer',
                     border: `1.5px solid ${exCategory === cat ? CATEGORY_STYLE[cat].color : 'var(--line)'}`,
-                    background: exCategory === cat ? CATEGORY_STYLE[cat].bg : 'rgba(255,248,248,0.5)',
+                    background: exCategory === cat ? CATEGORY_STYLE[cat].bg : 'var(--field)',
                     fontSize: 10, fontWeight: 600,
                     color: exCategory === cat ? CATEGORY_STYLE[cat].color : 'var(--soft)',
                     fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
@@ -1233,13 +1262,14 @@ export default function MovePage() {
             </div>
           </ModalField>
           <ModalField label="exercise">
-            <input style={fieldStyle} value={exName} onChange={e => setExName(e.target.value)} placeholder="e.g. squats" autoFocus />
+            <input style={fieldStyle} value={exName} onChange={e => setExName(e.target.value)} placeholder="e.g. squats" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
           </ModalField>
           {exCategory === 'strength' ? (
             <div style={{ display: 'flex', gap: 10 }}>
               <ModalField label="sets">
                 <input
-                  type="number" min={1} max={20}
+                  type="text" inputMode="numeric" pattern="[0-9]*"
+                  autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
                   style={{ ...fieldStyle, textAlign: 'center' }}
                   value={exSets}
                   onChange={e => setExSets(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1247,7 +1277,8 @@ export default function MovePage() {
               </ModalField>
               <ModalField label="reps">
                 <input
-                  type="number" min={1} max={200}
+                  type="text" inputMode="numeric" pattern="[0-9]*"
+                  autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
                   style={{ ...fieldStyle, textAlign: 'center' }}
                   value={exReps}
                   onChange={e => setExReps(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1258,7 +1289,8 @@ export default function MovePage() {
           ) : (
             <ModalField label="duration (min)">
               <input
-                type="number" min={1} max={300}
+                type="text" inputMode="numeric" pattern="[0-9]*"
+                autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
                 style={{ ...fieldStyle, textAlign: 'center' }}
                 value={exDuration}
                 onChange={e => setExDuration(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1284,6 +1316,7 @@ export default function MovePage() {
               value={cycleDateDraft}
               onChange={e => setCycleDateDraft(e.target.value)}
               max={new Date().toISOString().split('T')[0]}
+              autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
               style={fieldStyle}
             />
           </ModalField>
@@ -1342,16 +1375,17 @@ export default function MovePage() {
             />
           </ModalField>
           <ModalField label="height (optional)">
-            <input style={fieldStyle} value={statsDraft.height} onChange={e => setStatsDraft(s => ({ ...s, height: e.target.value }))} placeholder="e.g. 5ft 8in or 172 cm" />
+            <input style={fieldStyle} value={statsDraft.height} onChange={e => setStatsDraft(s => ({ ...s, height: e.target.value }))} placeholder="e.g. 5ft 8in or 172 cm" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
           </ModalField>
           <ModalField label="weight (optional)">
-            <input style={fieldStyle} value={statsDraft.weight} onChange={e => setStatsDraft(s => ({ ...s, weight: e.target.value }))} placeholder="e.g. 145 lbs or 66 kg" />
+            <input style={fieldStyle} value={statsDraft.weight} onChange={e => setStatsDraft(s => ({ ...s, weight: e.target.value }))} placeholder="e.g. 145 lbs or 66 kg" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
           </ModalField>
           <ModalField label="notes or limitations">
-            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={statsDraft.notes} onChange={e => setStatsDraft(s => ({ ...s, notes: e.target.value }))} placeholder="injuries, preferences, anything to avoid..." rows={2} />
+            <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={statsDraft.notes} onChange={e => setStatsDraft(s => ({ ...s, notes: e.target.value }))} placeholder="injuries, preferences, anything to avoid..." autoCapitalize="none" enterKeyHint="done" rows={2} />
           </ModalField>
         </BottomModal>
       )}
+      <Toast message={toast} />
     </>
   )
 }

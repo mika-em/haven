@@ -35,9 +35,12 @@ create table if not exists schedules (
   id uuid default gen_random_uuid() primary key,
   user_id uuid references auth.users(id) on delete cascade not null,
   date date not null default current_date,
-  sections jsonb not null default '[]',
-  energy text,
+  sections  jsonb not null default '[]',
+  energy    text,
   intention text,
+  wake_time text,
+  tasks     jsonb default '[]',
+  priorities jsonb default '[]',
   created_at timestamptz default now(),
   unique(user_id, date)
 );
@@ -191,18 +194,32 @@ create table if not exists reading_items (
 alter table reading_items enable row level security;
 create policy "Users see own reading items" on reading_items for all using (auth.uid() = user_id);
 
--- USER SETTINGS (cycle data, body stats)
+-- USER SETTINGS
 create table if not exists user_settings (
-  user_id uuid references auth.users(id) on delete cascade not null primary key,
+  user_id          uuid references auth.users(id) on delete cascade not null primary key,
+  -- routines & schedule
+  morning_routine  jsonb    default '[]',
+  evening_routine  jsonb    default '[]',
+  evening_cutoff   integer  default 1290,   -- minutes from midnight (21:30)
+  onboarded        boolean  default false,
+  -- cycle & body (move tab)
   last_period_date text,
-  cycle_length integer default 28,
-  body_stats jsonb,
-  updated_at timestamptz default now()
+  cycle_length     integer  default 28,
+  body_stats       jsonb,
+  updated_at       timestamptz default now()
 );
 
 alter table user_settings enable row level security;
 create policy "Users see own settings" on user_settings for all using (auth.uid() = user_id);
 
 -- Migrations for existing tables
-alter table wheel_entries add column if not exists notes text not null default '';
-alter table grow_items    add column if not exists milestones jsonb not null default '[]';
+alter table wheel_entries add column if not exists notes      text    not null default '';
+alter table grow_items    add column if not exists milestones jsonb   not null default '[]';
+alter table schedules     add column if not exists wake_time  text;
+alter table schedules     add column if not exists tasks      jsonb   default '[]';
+alter table schedules     add column if not exists priorities jsonb   default '[]';
+-- Migrate user_settings if it exists with the old schema (missing routine columns)
+alter table user_settings add column if not exists morning_routine jsonb   default '[]';
+alter table user_settings add column if not exists evening_routine jsonb   default '[]';
+alter table user_settings add column if not exists evening_cutoff  integer default 1290;
+alter table user_settings add column if not exists onboarded       boolean default false;

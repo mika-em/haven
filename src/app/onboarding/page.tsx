@@ -101,9 +101,9 @@ function CardEditorModal({ modal, onClose, onSave }: {
   const m = modal  // captured as non-null for closures
 
   const fs: React.CSSProperties = {
-    width: '100%', background: 'rgba(255,248,248,0.6)',
+    width: '100%', background: 'var(--field)',
     border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
-    padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
     WebkitAppearance: 'none', appearance: 'none',
   }
@@ -131,20 +131,20 @@ function CardEditorModal({ modal, onClose, onSave }: {
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
-        <input type="time" value={time} onChange={e => setTime(e.target.value)} style={fs} />
+        <input type="time" value={time} onChange={e => setTime(e.target.value)} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={fs} />
         <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>leave blank to flow after previous step</div>
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
-        <input type="number" inputMode="numeric" min={0} max={240} value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" style={fs} />
+        <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={fs} />
       </div>
       <div style={{ marginBottom: 4 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step name *</div>
-        <input value={label} onChange={e => setLabel(e.target.value)} placeholder="what are you doing?" autoFocus={!existing} style={fs} />
+        <input value={label} onChange={e => setLabel(e.target.value)} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" style={fs} />
       </div>
       <div style={{ marginBottom: 4 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>note</div>
-        <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="optional reminder" rows={2} style={{ ...fs, resize: 'none' } as React.CSSProperties} />
+        <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="optional reminder" autoCapitalize="none" enterKeyHint="done" rows={2} style={{ ...fs, resize: 'none' } as React.CSSProperties} />
       </div>
     </BottomModal>
   )
@@ -385,7 +385,7 @@ export default function OnboardingPage() {
           {/* ── Step 1: Morning routine ── */}
           {step === 1 && (
             <div>
-              <StepDots step={1} total={4} />
+              <StepDots step={0} total={3} />
               <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 1 of 3</p>
               <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
                 morning routine
@@ -408,7 +408,7 @@ export default function OnboardingPage() {
           {/* ── Step 2: Evening routine ── */}
           {step === 2 && (
             <div>
-              <StepDots step={2} total={4} />
+              <StepDots step={1} total={3} />
               <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 2 of 3</p>
               <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
                 evening routine
@@ -434,7 +434,7 @@ export default function OnboardingPage() {
           {/* ── Step 3: Daily habits ── */}
           {step === 3 && (
             <div>
-              <StepDots step={3} total={4} />
+              <StepDots step={2} total={3} />
               <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step 3 of 3</p>
               <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, color: 'var(--plum)', fontWeight: 300, marginBottom: 8 }}>
                 daily habits
@@ -482,8 +482,9 @@ export default function OnboardingPage() {
               onChange={e => setHabitName(e.target.value)}
               placeholder="e.g. drink water"
               autoFocus
+              autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
               onKeyDown={e => { if (e.key === 'Enter') saveHabit() }}
-              style={{ width: '100%', background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
+              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
             />
           </div>
         </BottomModal>

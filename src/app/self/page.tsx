@@ -6,6 +6,8 @@ import Link from 'next/link'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
+import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
+import { Toast, useToast } from '@/components/ui/Toast'
 import BottomModal from '@/components/ui/BottomModal'
 import WheelChart from '@/components/ui/WheelChart'
 import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
@@ -112,9 +114,10 @@ function ModalField({ label, children }: { label: string; children: React.ReactN
 }
 
 const fieldStyle: React.CSSProperties = {
-  width: '100%', background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.15)',
-  borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+  width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)',
+  borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
   fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+  WebkitAppearance: 'none', appearance: 'none',
 }
 
 // ── Guided wheel check-in flow ────────────────────────────────────────────────
@@ -162,7 +165,7 @@ function WheelCheckinFlow({
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(253,240,240,0.98)', overflowY: 'auto', padding: '0 22px 40px' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--surface-hi)', overflowY: 'auto', padding: '0 22px 40px' }}>
       <div style={{ maxWidth: 430, margin: '0 auto', paddingTop: 60, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
 
         {/* Top bar */}
@@ -227,7 +230,7 @@ function WheelCheckinFlow({
                 <button
                   onClick={() => adjustScore(-1)}
                   disabled={(scores[area.id] ?? 5) <= 1}
-                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1.5px solid var(--line)', background: 'rgba(255,248,248,0.8)', color: 'var(--plum)', fontSize: 20, fontWeight: 300, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: (scores[area.id] ?? 5) <= 1 ? 0.3 : 1 }}
+                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1.5px solid var(--line)', background: 'var(--field)', color: 'var(--plum)', fontSize: 20, fontWeight: 300, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: (scores[area.id] ?? 5) <= 1 ? 0.3 : 1 }}
                 >
                   −
                 </button>
@@ -247,7 +250,7 @@ function WheelCheckinFlow({
                 <button
                   onClick={() => adjustScore(1)}
                   disabled={(scores[area.id] ?? 5) >= 10}
-                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1.5px solid var(--line)', background: 'rgba(255,248,248,0.8)', color: 'var(--plum)', fontSize: 20, fontWeight: 300, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: (scores[area.id] ?? 5) >= 10 ? 0.3 : 1 }}
+                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1.5px solid var(--line)', background: 'var(--field)', color: 'var(--plum)', fontSize: 20, fontWeight: 300, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: (scores[area.id] ?? 5) >= 10 ? 0.3 : 1 }}
                 >
                   +
                 </button>
@@ -270,8 +273,9 @@ function WheelCheckinFlow({
                       value={notes[area.id] ?? ''}
                       onChange={e => setNotes(n => ({ ...n, [area.id]: e.target.value }))}
                       placeholder="what's coming up for you here?"
+                      autoCapitalize="none" enterKeyHint="done"
                       rows={3}
-                      style={{ width: '100%', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--plum)', background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.18)', borderRadius: 14, padding: '12px 14px', resize: 'none', outline: 'none', boxSizing: 'border-box' } as React.CSSProperties}
+                      style={{ width: '100%', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--plum)', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.18)', borderRadius: 14, padding: '12px 14px', resize: 'none', outline: 'none', boxSizing: 'border-box' } as React.CSSProperties}
                     />
                   </motion.div>
                 )}
@@ -423,6 +427,7 @@ export default function SelfPage() {
   const [wheelEntries, setWheelEntries] = useState<WheelEntry[]>([])
   const [thoughts,     setThoughts]     = useState<Thought[]>([])
   const [loaded,       setLoaded]       = useState(false)
+  const { toast, showToast } = useToast()
 
   // Modal
   const [modal,         setModal]         = useState<SelfModal | null>(null)
@@ -534,11 +539,12 @@ export default function SelfPage() {
     setCheckIns(prev => [...prev.filter(c => c.date !== t), entry])
     setModal(null)
     if (sbRef.current && userIdRef.current) {
-      await sbRef.current.from('check_ins').upsert({
+      const { error } = await sbRef.current.from('check_ins').upsert({
         id: entry.id, user_id: userIdRef.current, date: entry.date,
         mood: entry.mood, energy: entry.energy, sleep: entry.sleep,
         note: entry.note, gratitudes: entry.gratitudes,
       }, { onConflict: 'user_id,date' })
+      if (error) showToast('couldn\'t save check-in — try again')
     }
   }
 
@@ -548,10 +554,11 @@ export default function SelfPage() {
     setWheelEntries(prev => [...prev.filter(e => e.date !== t), entry])
     setWheelCheckinOpen(false)
     if (sbRef.current && userIdRef.current) {
-      await sbRef.current.from('wheel_entries').upsert({
+      const { error } = await sbRef.current.from('wheel_entries').upsert({
         id: entry.id, user_id: userIdRef.current, date: entry.date,
         scores: entry.scores, notes: entry.notes ?? {},
       }, { onConflict: 'user_id,date' })
+      if (error) showToast('couldn\'t save — try again')
     }
   }
 
@@ -607,6 +614,16 @@ export default function SelfPage() {
             </div>
           </div>
 
+          {/* Loading skeleton */}
+          {!loaded && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <SkeletonCard><Skeleton height={80} /></SkeletonCard>
+              <SkeletonCard><Skeleton height={48} /></SkeletonCard>
+              <SkeletonCard><Skeleton height={120} /></SkeletonCard>
+            </div>
+          )}
+
+          {loaded && <>
           {/* ── Daily check-in — first because it's the primary action ── */}
           <SectionHeader title="today's check-in" />
           {todayCI ? (
@@ -782,8 +799,9 @@ export default function SelfPage() {
                   value={brainDumpDraft}
                   onChange={e => setBrainDumpDraft(e.target.value)}
                   placeholder="everything in your head right now — worries, to-dos, feelings, random thoughts. get it all out."
+                  autoCapitalize="none" enterKeyHint="done"
                   rows={5}
-                  style={{ width: '100%', background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', lineHeight: 1.6, boxSizing: 'border-box' } as React.CSSProperties}
+                  style={{ width: '100%', background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', lineHeight: 1.6, boxSizing: 'border-box' } as React.CSSProperties}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
                   <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.5 }}>private. just for you.</span>
@@ -864,7 +882,8 @@ export default function SelfPage() {
                   onChange={e => setNewThought(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') addThought(); if (e.key === 'Escape') { setAddingThought(false); setNewThought('') } }}
                   placeholder="what's on your mind..."
-                  style={{ flex: 1, background: 'rgba(255,248,248,0.7)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 10, padding: '7px 11px', fontSize: 13, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                  style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 10, padding: '7px 11px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
                 />
                 <button onClick={addThought} style={{ padding: '7px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>park</button>
                 <button onClick={() => { setAddingThought(false); setNewThought('') }} style={{ padding: '7px 9px', borderRadius: 10, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>✕</button>
@@ -880,6 +899,8 @@ export default function SelfPage() {
           <SectionHeader title="when you need to calm down" />
           <BreathingCard />
 
+          </>}
+
         </main>
         <BottomNav />
       </div>
@@ -890,7 +911,7 @@ export default function SelfPage() {
           <ModalField label="mood">
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {(Object.entries(MOOD_STYLE) as [MoodId, typeof MOOD_STYLE[MoodId]][]).map(([id, ms]) => (
-                <button key={id} type="button" onClick={() => setCiMood(id)} style={{ padding: '7px 14px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${id === ciMood ? ms.color : 'var(--line)'}`, background: id === ciMood ? ms.bg : 'rgba(255,248,248,0.5)', fontSize: 12, fontWeight: 500, color: id === ciMood ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                <button key={id} type="button" onClick={() => setCiMood(id)} style={{ padding: '7px 14px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${id === ciMood ? ms.color : 'var(--line)'}`, background: id === ciMood ? ms.bg : 'var(--field)', fontSize: 12, fontWeight: 500, color: id === ciMood ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
                   {ms.label}
                 </button>
               ))}
@@ -900,7 +921,7 @@ export default function SelfPage() {
           <ModalField label="energy level">
             <div style={{ display: 'flex', gap: 7 }}>
               {[1,2,3,4,5].map(n => (
-                <button key={n} type="button" onClick={() => setCiEnergy(n)} style={{ width: 36, height: 36, borderRadius: '50%', cursor: 'pointer', border: `1.5px solid ${n <= ciEnergy ? 'var(--rose)' : 'var(--line)'}`, background: n <= ciEnergy ? 'rgba(196,120,128,0.18)' : 'rgba(255,248,248,0.5)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 700, color: n <= ciEnergy ? 'var(--rose)' : 'var(--soft)', transition: 'all 0.15s' }}>
+                <button key={n} type="button" onClick={() => setCiEnergy(n)} style={{ width: 36, height: 36, borderRadius: '50%', cursor: 'pointer', border: `1.5px solid ${n <= ciEnergy ? 'var(--rose)' : 'var(--line)'}`, background: n <= ciEnergy ? 'rgba(196,120,128,0.18)' : 'var(--field)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 700, color: n <= ciEnergy ? 'var(--rose)' : 'var(--soft)', transition: 'all 0.15s' }}>
                   {n}
                 </button>
               ))}
@@ -910,7 +931,7 @@ export default function SelfPage() {
           <ModalField label="sleep last night">
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {(['great', 'good', 'okay', 'poor'] as SleepQ[]).map(s => (
-                <button key={s} type="button" onClick={() => setCiSleep(s)} style={{ padding: '7px 13px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${s === ciSleep ? 'var(--rose)' : 'var(--line)'}`, background: s === ciSleep ? 'rgba(238,200,200,0.4)' : 'rgba(255,248,248,0.5)', fontSize: 11, fontWeight: 500, color: s === ciSleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                <button key={s} type="button" onClick={() => setCiSleep(s)} style={{ padding: '7px 13px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${s === ciSleep ? 'var(--rose)' : 'var(--line)'}`, background: s === ciSleep ? 'rgba(238,200,200,0.4)' : 'var(--field)', fontSize: 11, fontWeight: 500, color: s === ciSleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
                   {SLEEP_LABELS[s]}
                 </button>
               ))}
@@ -921,6 +942,8 @@ export default function SelfPage() {
             {[0, 1, 2].map(i => (
               <input
                 key={i}
+                autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                enterKeyHint={i < 2 ? 'next' : 'done'}
                 style={{ ...fieldStyle, marginBottom: i < 2 ? 8 : 0 }}
                 value={ciGratitudes[i]}
                 onChange={e => { const g = [...ciGratitudes]; g[i] = e.target.value; setCiGratitudes(g) }}
@@ -935,6 +958,7 @@ export default function SelfPage() {
               value={ciNote}
               onChange={e => setCiNote(e.target.value)}
               placeholder="how are you really feeling..."
+              autoCapitalize="none" enterKeyHint="done"
               rows={3}
             />
           </ModalField>
@@ -950,6 +974,7 @@ export default function SelfPage() {
           onCancel={() => setWheelCheckinOpen(false)}
         />
       )}
+      <Toast message={toast} />
     </>
   )
 }

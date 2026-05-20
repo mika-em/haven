@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor,
   useSensor, useSensors, DragOverlay,
-  type DragEndEvent, type DragStartEvent,
+  type DragEndEvent, type DragStartEvent, type DragOverEvent,
 } from '@dnd-kit/core'
 import {
   SortableContext, useSortable, verticalListSortingStrategy, arrayMove,
@@ -28,6 +28,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { Toast, useToast } from '@/components/ui/Toast'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -103,6 +104,18 @@ function mergeRoutines(stored: Section[]): Section[] {
 
 function CheckButton({ done, onToggle }: { done: boolean; onToggle: () => void }) {
   const { sparkleKey, trigger } = useSparkle()
+  const [popping, setPopping] = useState(false)
+  const prevDone = useRef(done)
+
+  useEffect(() => {
+    if (!prevDone.current && done) {
+      setPopping(true)
+      const t = setTimeout(() => setPopping(false), 400)
+      return () => clearTimeout(t)
+    }
+    prevDone.current = done
+  }, [done])
+
   function handleToggle() {
     if (!done) trigger()
     onToggle()
@@ -111,12 +124,13 @@ function CheckButton({ done, onToggle }: { done: boolean; onToggle: () => void }
     <div style={{ position: 'relative', width: 20, height: 20, flexShrink: 0 }}>
       <button
         onClick={handleToggle}
+        className={popping ? 'check-pop' : ''}
         style={{
           width: 20, height: 20, borderRadius: '50%',
           border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(196,120,128,0.2)'}`,
           background: done ? 'var(--sage)' : 'transparent',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          cursor: 'pointer', transition: 'all 0.2s',
+          cursor: 'pointer', transition: 'background 0.2s, border-color 0.2s',
         }}
       >
         {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
@@ -385,10 +399,11 @@ function Modal({ modal, onClose, onSaveCard }: {
   if (!modal) return null
 
   const mf: React.CSSProperties = {
-    width: '100%', background: 'rgba(255,248,248,0.6)',
+    width: '100%', background: 'var(--field)',
     border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
-    padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
-    fontFamily: 'DM Sans, sans-serif',
+    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+    WebkitAppearance: 'none', appearance: 'none',
   }
 
   function validate(): FieldErrors {
@@ -407,7 +422,7 @@ function Modal({ modal, onClose, onSaveCard }: {
 
   return (
     <div onClick={e => { if (e.target === e.currentTarget) onClose() }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', animation: 'slideUp 0.25s ease both' }}>
+      <div style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', animation: 'slideUp 0.25s ease both' }}>
         <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 18, fontStyle: 'italic' }}>
           {existing ? 'edit task' : 'add task'}
         </h3>
@@ -415,26 +430,26 @@ function Modal({ modal, onClose, onSaveCard }: {
         <ModalRow label="icon"><IconPicker selected={iconIdx} onSelect={setIconIdx} /></ModalRow>
 
         <ModalRow label="time *">
-          <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} style={{ ...mf, borderColor: errors.time ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={{ ...mf, borderColor: errors.time ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
           <FieldError msg={errors.time} />
         </ModalRow>
 
         <ModalRow label="duration (minutes)">
-          <input type="number" min={0} max={480} value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 30" style={{ ...mf, borderColor: errors.dur ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 30" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" style={{ ...mf, borderColor: errors.dur ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
           <FieldError msg={errors.dur} />
         </ModalRow>
 
         <ModalRow label="task *">
-          <input value={label} onChange={e => { setLabel(e.target.value); setErrors(p => ({ ...p, label: undefined })) }} placeholder="what are you doing?" autoFocus={!existing} style={{ ...mf, borderColor: errors.label ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input value={label} onChange={e => { setLabel(e.target.value); setErrors(p => ({ ...p, label: undefined })) }} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" style={{ ...mf, borderColor: errors.label ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
           <FieldError msg={errors.label} />
         </ModalRow>
 
         <ModalRow label="note">
-          <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="optional context..." rows={2} style={{ ...mf, resize: 'none' }} />
+          <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="optional context..." rows={2} autoCapitalize="none" enterKeyHint="done" style={{ ...mf, resize: 'none' }} />
         </ModalRow>
 
         <ModalRow label="tip (optional)">
-          <input value={tip} onChange={e => setTip(e.target.value)} placeholder="energy tip or reminder" style={mf} />
+          <input value={tip} onChange={e => setTip(e.target.value)} placeholder="energy tip or reminder" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" style={mf} />
         </ModalRow>
 
         <ModalRow label="">
@@ -449,16 +464,6 @@ function Modal({ modal, onClose, onSaveCard }: {
           <button onClick={handleSave} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>save</button>
         </div>
       </div>
-    </div>
-  )
-}
-
-// ── Toast ─────────────────────────────────────────────────────────────────────
-
-function Toast({ message }: { message: string }) {
-  return (
-    <div style={{ position: 'fixed', bottom: 90, left: '50%', transform: `translateX(-50%) translateY(${message ? 0 : 20}px)`, background: 'var(--plum)', color: 'rgba(255,248,248,0.95)', padding: '9px 18px', borderRadius: 12, fontSize: 12, fontWeight: 500, opacity: message ? 1 : 0, transition: 'all 0.3s', whiteSpace: 'nowrap', zIndex: 999, pointerEvents: 'none' }}>
-      {message}
     </div>
   )
 }
@@ -483,8 +488,9 @@ function MorningFlow({ initialWake, onDone }: {
   const inputSt: React.CSSProperties = {
     width: '100%', background: 'var(--glass)', backdropFilter: 'blur(16px)',
     border: '1px solid rgba(196,120,128,0.15)', borderRadius: 14,
-    padding: '13px 16px', fontSize: 15, color: 'var(--plum)', outline: 'none',
+    padding: '13px 16px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+    WebkitAppearance: 'none', appearance: 'none',
   }
 
   const primaryBtn: React.CSSProperties = {
@@ -500,7 +506,7 @@ function MorningFlow({ initialWake, onDone }: {
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px', animation: 'fadeIn 0.45s ease both' }}>
       {/* Step dots */}
       <div style={{ display: 'flex', gap: 6, marginBottom: 44 }}>
         {[1, 2, 3].map(s => (
@@ -520,6 +526,7 @@ function MorningFlow({ initialWake, onDone }: {
             </p>
             <input
               type="time" value={wake} onChange={e => setWake(e.target.value)}
+              autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
               style={{ ...inputSt, textAlign: 'center', fontSize: 28, padding: '16px', marginBottom: 20 }}
             />
             <button onClick={() => setStep(2)} disabled={!wake}
@@ -541,8 +548,9 @@ function MorningFlow({ initialWake, onDone }: {
             <textarea
               value={intent} onChange={e => setIntent(e.target.value)}
               placeholder="I intend to..." rows={3} autoFocus
+              autoCapitalize="none" enterKeyHint="next"
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setStep(3) } }}
-              style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, lineHeight: 1.5, marginBottom: 20 }}
+              style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 }}
             />
             <button onClick={() => setStep(3)} style={primaryBtn}>
               {intent.trim() ? 'set intention' : 'skip'}
@@ -562,6 +570,8 @@ function MorningFlow({ initialWake, onDone }: {
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                 <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(196,120,128,0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
                 <input value={val} onChange={e => set(e.target.value)} placeholder={ph} autoFocus={i === 0}
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  enterKeyHint={i < 2 ? 'next' : 'done'}
                   onKeyDown={e => { if (e.key === 'Enter') finish() }}
                   style={{ ...inputSt, flex: 1 }} />
               </div>
@@ -585,7 +595,6 @@ export default function TodayPage() {
   const [wakeTime, setWakeTime]             = useState('')
   const [showMorningFlow, setShowMorningFlow] = useState(false)
   const [morningInitialWake, setMorningInitialWake] = useState('07:30')
-  const [showRestartConfirm, setShowRestartConfirm] = useState(false)
   const [eveningCutoff, setEveningCutoff]   = useState(DEFAULT_EVENING_CUTOFF_MINS)
   const [eveningModalOpen, setEveningModalOpen] = useState(false)
   const [eveningDraft, setEveningDraft] = useState('')
@@ -596,7 +605,7 @@ export default function TodayPage() {
   const [sections, setSections]       = useState<Section[]>(buildFreshDay(DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE))
   const [editingId, setEditingId]     = useState<string | null>(null)
   const [modal, setModal]             = useState<ModalState>(null)
-  const [toast, setToast]             = useState('')
+  const { toast, showToast }          = useToast()
   const [genDesc, setGenDesc]         = useState('')
   const [generating, setGenerating]   = useState(false)
   const [loaded, setLoaded]           = useState(false)
@@ -613,8 +622,8 @@ export default function TodayPage() {
   const quickTasksBooted = useRef(false)
 
   const [activeCardId, setActiveCardId] = useState<string | null>(null)
+  const [overCardId,   setOverCardId]   = useState<string | null>(null)
 
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sbRef      = useRef<SupabaseClient | null>(null)
   const userIdRef  = useRef<string | null>(null)
   const router     = useRouter()
@@ -656,15 +665,18 @@ export default function TodayPage() {
           if (s.todayIntention) { setIntention(s.todayIntention); setDraft(s.todayIntention); setIntentionSet(true) }
           sectionsSet = true
         }
-        // Wake time — show morning flow if not yet set today
+        // Wake time — show morning flow if not yet set today and it's still morning
         const todayWake = s[`wakeTime_${TODAY}`]
         if (todayWake) {
           setWakeTime(todayWake)
         } else {
           const now = new Date()
           const ph = now.getHours(), pm = now.getMinutes()
-          setMorningInitialWake(ph < 10 ? `${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}` : '07:30')
-          setShowMorningFlow(true)
+          const timeStr = `${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}`
+          setMorningInitialWake(ph < 12 ? timeStr : '07:30')
+          if (ph < 12) setShowMorningFlow(true)
+          // After noon: silently default wake time so the schedule builds correctly
+          else setWakeTime(ph < 12 ? timeStr : '07:30')
         }
       } catch { /* localStorage unavailable */ }
 
@@ -723,13 +735,14 @@ export default function TodayPage() {
         }
       }
 
-      const { data } = await sb.from('schedules').select('sections, energy, intention, tasks, priorities').eq('user_id', user.id).eq('date', TODAY).maybeSingle()
+      const { data } = await sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time').eq('user_id', user.id).eq('date', TODAY).maybeSingle()
       if (!data) return
       if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur))))
       if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
       if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
       if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
       if (Array.isArray(data.priorities)) setPriorities(data.priorities)
+      if (data.wake_time) { setWakeTime(data.wake_time); setShowMorningFlow(false) }
     }
 
     syncSupabase()
@@ -781,11 +794,6 @@ export default function TodayPage() {
     setQuickTasks(p => p.filter(t => t.id !== id))
   }
 
-  function showToast(msg: string) {
-    setToast(msg)
-    if (toastTimer.current) clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(''), 2200)
-  }
 
   function handleMorningFlowDone(data: { wakeTime: string; intention: string; priorities: string[] }) {
     const time = fromPickerTime(data.wakeTime) || '7:30'
@@ -795,29 +803,38 @@ export default function TodayPage() {
       const iv = data.intention.trim()
       setIntention(iv); setDraft(iv); setIntentionSet(true)
     }
-    if (data.priorities.some(p => p.trim())) {
-      setPriorities(prev => prev.map((pr, i) => ({ ...pr, text: (data.priorities[i] ?? '').trim().toLowerCase() })))
-    }
+    const newPriorities = data.priorities.some(p => p.trim())
+      ? data.priorities.map(p => ({ text: p.trim().toLowerCase(), done: false }))
+      : null
+    if (newPriorities) setPriorities(newPriorities)
+
+    // Persist locally
     try {
       const raw = localStorage.getItem('haven_v4')
       const existing = raw ? JSON.parse(raw) : {}
       localStorage.setItem('haven_v4', JSON.stringify({ ...existing, [`wakeTime_${TODAY}`]: time }))
     } catch {}
+
+    // Persist to Supabase immediately so other devices skip the flow today
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('schedules').upsert({
+        user_id: userIdRef.current,
+        date: TODAY,
+        wake_time: time,
+        ...(data.intention.trim() ? { intention: data.intention.trim() } : {}),
+        ...(newPriorities ? { priorities: newPriorities } : {}),
+      }, { onConflict: 'user_id,date' })
+    }
   }
 
-  function restartDay() {
-    setIntention(''); setIntentionSet(false); setDraft('')
-    setPriorities([{ text: '', done: false }, { text: '', done: false }, { text: '', done: false }])
-    setQuickTasks([])
-    setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: [] } : s))
-    setShowRestartConfirm(false)
+  function openMorningCheckIn() {
     const now = new Date()
     const ph = now.getHours(), pm = now.getMinutes()
-    setMorningInitialWake(`${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}`)
+    setMorningInitialWake(wakeTime || `${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}`)
     setShowMorningFlow(true)
   }
 
-  // Progress
+// Progress
   const allCards  = sections.flatMap(s => s.cards)
   const doneCount = allCards.filter(c => c.done).length
   const total     = allCards.length
@@ -861,6 +878,7 @@ export default function TodayPage() {
 
   function handleDragEnd(event: DragEndEvent) {
     setActiveCardId(null)
+    setOverCardId(null)
     const { active, over } = event
     if (!over || active.id === over.id) return
     setSections(prev => {
@@ -973,7 +991,7 @@ export default function TodayPage() {
     <>
       <style>{`
         @keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }
-        .modal-field { width:100%; background:rgba(255,248,248,0.6); border:1px solid rgba(196,120,128,0.15); border-radius:12px; padding:10px 13px; font-size:14px; color:var(--plum); outline:none; font-family:DM Sans,sans-serif; }
+        .modal-field { width:100%; background:var(--field); border:1px solid rgba(196,120,128,0.15); border-radius:12px; padding:10px 13px; font-size:14px; color:var(--plum); outline:none; font-family:DM Sans,sans-serif; }
         .modal-field:focus { border-color:rgba(196,120,128,0.4); }
         .modal-field::placeholder { color:rgba(138,88,104,0.32); }
       `}</style>
@@ -996,10 +1014,14 @@ export default function TodayPage() {
                 </div>
               </div>
               <button
-                onClick={() => setShowRestartConfirm(true)}
-                style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 10, padding: '5px 11px', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginTop: 4, flexShrink: 0 }}
+                onClick={openMorningCheckIn}
+                title="morning check-in"
+                style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid var(--line)', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', marginTop: 4, flexShrink: 0 }}
               >
-                ↺ restart
+                <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                  <path d="M3 3v5h5"/>
+                </svg>
               </button>
             </div>
 
@@ -1013,7 +1035,7 @@ export default function TodayPage() {
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: 'var(--plum)', lineHeight: 1.5, minHeight: 28 }}>{intention}</div>
               ) : (
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="I intend to..." rows={2} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setIntentionValue() } }} style={{ flex: 1, height: 56, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', color: 'var(--plum)', outline: 'none', lineHeight: 1.5 }} />
+                  <textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="I intend to..." rows={2} autoCapitalize="none" enterKeyHint="done" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setIntentionValue() } }} style={{ flex: 1, height: 56, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', color: 'var(--plum)', outline: 'none', lineHeight: 1.5 }} />
                   <button onClick={setIntentionValue} style={{ padding: '0 14px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>set</button>
                 </div>
               )}
@@ -1034,9 +1056,10 @@ export default function TodayPage() {
                   )}
                   {editingPriority === idx ? (
                     <input autoFocus value={priorityDraft} onChange={e => setPriorityDraft(e.target.value)}
+                      autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
                       onKeyDown={e => { if (e.key === 'Enter') savePriority(idx); if (e.key === 'Escape') { setEditingPriority(null); setPriorityDraft('') } }}
                       onBlur={() => savePriority(idx)} placeholder={`priority ${idx + 1}...`}
-                      style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
+                      style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
                   ) : (
                     <button onClick={() => { setEditingPriority(idx); setPriorityDraft(pr.text) }}
                       style={{ flex: 1, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}>
@@ -1170,7 +1193,8 @@ export default function TodayPage() {
                       <DndContext
                         sensors={sensors}
                         collisionDetection={closestCenter}
-                        onDragStart={(e: DragStartEvent) => setActiveCardId(e.active.id as string)}
+                        onDragStart={(e: DragStartEvent) => { setActiveCardId(e.active.id as string); setOverCardId(null) }}
+                        onDragOver={(e: DragOverEvent) => setOverCardId(e.over?.id as string ?? null)}
                         onDragEnd={handleDragEnd}
                       >
                         <SortableContext items={section.cards.map(c => c.id)} strategy={verticalListSortingStrategy}>
@@ -1191,12 +1215,24 @@ export default function TodayPage() {
                         </SortableContext>
                         <DragOverlay dropAnimation={{ duration: 150, easing: 'ease' }}>
                           {activeCardId ? (() => {
-                            const card = section.cards.find(c => c.id === activeCardId)
-                            return card ? (
+                            const cards = section.cards
+                            const card  = cards.find(c => c.id === activeCardId)
+                            if (!card) return null
+                            let prospectiveTime = card.time
+                            const overId = overCardId && overCardId !== activeCardId ? overCardId : null
+                            if (overId) {
+                              const oldIdx = cards.findIndex(c => c.id === activeCardId)
+                              const newIdx = cards.findIndex(c => c.id === overId)
+                              if (oldIdx !== -1 && newIdx !== -1) {
+                                const reordered = arrayMove(cards, oldIdx, newIdx)
+                                prospectiveTime = snapToPosition(reordered, newIdx)
+                              }
+                            }
+                            return (
                               <div style={{ boxShadow: '0 8px 28px rgba(61,40,48,0.18)', borderRadius: 14, opacity: 0.96 }}>
-                                <ScheduleCard card={card} editing={false} onToggle={() => {}} onEdit={() => {}} onDelete={() => {}} />
+                                <ScheduleCard card={{ ...card, time: prospectiveTime }} editing={false} onToggle={() => {}} onEdit={() => {}} onDelete={() => {}} />
                               </div>
-                            ) : null
+                            )
                           })() : null}
                         </DragOverlay>
                       </DndContext>
@@ -1242,10 +1278,11 @@ export default function TodayPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderTop: '1px solid rgba(196,120,128,0.07)' }}>
                   <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.25)', flexShrink: 0 }} />
                   <input autoFocus value={taskDraft} onChange={e => setTaskDraft(e.target.value)}
+                    autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
                     onKeyDown={e => { if (e.key === 'Enter') { addQuickTask(); setTaskAdding(true) } if (e.key === 'Escape') { setTaskAdding(false); setTaskDraft('') } }}
                     onBlur={() => { if (!taskDraft.trim()) setTaskAdding(false) }}
                     placeholder="add a task..."
-                    style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
+                    style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
                   <button onClick={() => { addQuickTask(); setTaskAdding(false) }} style={{ background: 'none', border: 'none', color: 'var(--soft)', cursor: 'pointer', fontSize: 11, fontFamily: 'DM Sans, sans-serif', padding: '0 2px', flexShrink: 0, opacity: taskDraft.trim() ? 1 : 0.4 }}>add</button>
                 </div>
               ) : (
@@ -1274,7 +1311,7 @@ export default function TodayPage() {
                 </div>
               ) : (
                 <>
-                  <textarea value={genDesc} onChange={e => setGenDesc(e.target.value)} placeholder="describe your day... e.g. I need to study 9–12, pick up Matt at 7, low energy afternoon, therapy at 3pm" rows={3} style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', fontSize: 13, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.6, fontFamily: 'DM Sans, sans-serif', marginBottom: 8 }} />
+                  <textarea value={genDesc} onChange={e => setGenDesc(e.target.value)} placeholder="describe your day... e.g. I need to study 9–12, pick up Matt at 7, low energy afternoon, therapy at 3pm" rows={3} autoCapitalize="none" enterKeyHint="send" style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', fontSize: 16, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.6, fontFamily: 'DM Sans, sans-serif', marginBottom: 8 }} />
                   <button onClick={generateSchedule} disabled={!genDesc.trim()} style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: !genDesc.trim() ? 'not-allowed' : 'pointer', opacity: !genDesc.trim() ? 0.55 : 1, transition: 'opacity 0.2s' }}>
                     generate my schedule
                   </button>
@@ -1293,7 +1330,7 @@ export default function TodayPage() {
 
       {eveningModalOpen && (
         <div onClick={e => { if (e.target === e.currentTarget) setEveningModalOpen(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-          <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
+          <div style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
             <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 6, fontStyle: 'italic' }}>evening routine</h3>
             <p style={{ fontSize: 12, color: 'var(--soft)', marginBottom: 18, lineHeight: 1.5 }}>
               when does your evening wind-down start? tasks from this time onward go into the evening section.
@@ -1301,7 +1338,8 @@ export default function TodayPage() {
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>starts at</div>
             <input
               type="time" value={eveningDraft} onChange={e => setEveningDraft(e.target.value)}
-              style={{ width: '100%', background: 'rgba(255,248,248,0.6)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
+              autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
+              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
             />
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setEveningModalOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
@@ -1311,20 +1349,6 @@ export default function TodayPage() {
         </div>
       )}
 
-      {showRestartConfirm && (
-        <div onClick={e => { if (e.target === e.currentTarget) setShowRestartConfirm(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-          <div style={{ background: 'rgba(253,240,240,0.97)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
-            <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--mauve)', fontStyle: 'italic', marginBottom: 8 }}>restart today?</h3>
-            <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 22 }}>
-              this clears your intention, priorities, tasks, and today&apos;s schedule. your morning and evening routines stay untouched.
-            </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setShowRestartConfirm(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
-              <button onClick={restartDay} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>restart</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <Toast message={toast} />
     </>

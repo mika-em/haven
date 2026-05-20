@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation'
 import { tryCreateClient } from '@/lib/supabase'
+import { getTheme, toggleTheme, type Theme } from '@/lib/theme'
 
 const STORAGE_KEY = 'haven_v4'
 
@@ -16,36 +17,44 @@ function removeFromStorage(key: string) {
   } catch {}
 }
 
+function isDarkActive(theme: Theme): boolean {
+  if (theme === 'dark') return true
+  if (theme === 'light') return false
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
 export default function TopNav() {
   const [dateStr, setDateStr] = useState('')
   const [authed,  setAuthed]  = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [dark, setDark] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  const router  = useRouter()
+  const router   = useRouter()
+  const pathname = usePathname()
 
   useEffect(() => {
     const now = new Date()
     const days   = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
     const months = ['january','february','march','april','may','june','july','august','september','october','november','december']
     setDateStr(`${days[now.getDay()]} · ${months[now.getMonth()]} ${now.getDate()}`)
-
+    setDark(isDarkActive(getTheme()))
     const sb = tryCreateClient()
     if (!sb) return
-    sb.auth.getUser().then(({ data }) => {
-      if (data.user) setAuthed(true)
-    })
+    sb.auth.getUser().then(({ data }) => { if (data.user) setAuthed(true) })
   }, [])
 
-  // Close menu on outside click
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false)
-      }
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
     }
     if (menuOpen) document.addEventListener('mousedown', handleClick)
     return () => document.removeEventListener('mousedown', handleClick)
   }, [menuOpen])
+
+  function handleThemeToggle() {
+    const next = toggleTheme()
+    setDark(next === 'dark')
+  }
 
   async function signOut() {
     setMenuOpen(false)
@@ -57,10 +66,7 @@ export default function TopNav() {
 
   async function restartSetup() {
     setMenuOpen(false)
-    // Clear onboarding flag from localStorage
     removeFromStorage('haven_onboarded')
-
-    // Delete habits + completions from Supabase so onboarding re-seeds them
     const sb = tryCreateClient()
     if (sb) {
       const { data: { user } } = await sb.auth.getUser()
@@ -69,19 +75,23 @@ export default function TopNav() {
         await sb.from('habits').delete().eq('user_id', user.id)
       }
     }
-
     router.push('/onboarding')
   }
 
+  const menuBtnStyle: React.CSSProperties = {
+    width: '100%', background: 'none', border: 'none', cursor: 'pointer',
+    padding: '10px 16px', textAlign: 'left',
+    display: 'flex', alignItems: 'center', gap: 10,
+    fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)',
+  }
+  const divider = <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
+
   return (
-    <header
-      style={{
-        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
-        background: 'rgba(253,240,240,0.92)',
-        backdropFilter: 'blur(20px)',
-        borderBottom: '1px solid var(--line)',
-      }}
-    >
+    <header style={{
+      position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
+      background: 'var(--nav-bg)', backdropFilter: 'blur(20px)',
+      borderBottom: '1px solid var(--line)',
+    }}>
       <div style={{
         maxWidth: 430, margin: '0 auto',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -99,108 +109,109 @@ export default function TopNav() {
           {dateStr}
         </span>
 
-        <div ref={menuRef} style={{ position: 'relative' }}>
-          {/* Trigger — three dots */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {/* Dark mode toggle — always visible */}
           <button
-            onClick={() => setMenuOpen(o => !o)}
+            onClick={handleThemeToggle}
+            title={dark ? 'switch to light mode' : 'switch to dark mode'}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
               padding: '6px 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              opacity: menuOpen ? 1 : 0.6, transition: 'opacity 0.2s',
+              opacity: 0.6, transition: 'opacity 0.2s',
             }}
           >
-            <svg viewBox="0 0 24 24" width={18} height={18} fill="var(--soft)">
-              <circle cx="5"  cy="12" r="1.5" />
-              <circle cx="12" cy="12" r="1.5" />
-              <circle cx="19" cy="12" r="1.5" />
-            </svg>
+            {dark ? (
+              <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="4"/>
+                <line x1="12" y1="2"  x2="12" y2="4"/>
+                <line x1="12" y1="20" x2="12" y2="22"/>
+                <line x1="4.22" y1="4.22"   x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="2"  y1="12" x2="4"  y2="12"/>
+                <line x1="20" y1="12" x2="22" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64"  y2="18.36"/>
+                <line x1="18.36" y1="5.64"  x2="19.78" y2="4.22"/>
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+            )}
           </button>
 
-          {/* Dropdown */}
-          {menuOpen && (
-            <div style={{
-              position: 'absolute', top: 'calc(100% + 6px)', right: 0,
-              background: 'rgba(253,240,240,0.98)', backdropFilter: 'blur(20px)',
-              border: '1px solid var(--line)', borderRadius: 14,
-              padding: '6px 0', minWidth: 160,
-              boxShadow: '0 4px 20px rgba(61,40,48,0.1)',
-              zIndex: 100,
-            }}>
-              {authed ? (
-                <>
-                  <button
-                    onClick={() => { setMenuOpen(false); router.push('/profile') }}
-                    style={{
-                      width: '100%', background: 'none', border: 'none', cursor: 'pointer',
-                      padding: '10px 16px', textAlign: 'left',
-                      display: 'flex', alignItems: 'center', gap: 10,
-                      fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)',
-                    }}
-                  >
+          {/* Three-dot menu */}
+          <div ref={menuRef} style={{ position: 'relative' }}>
+            <button
+              onClick={() => setMenuOpen(o => !o)}
+              style={{
+                background: 'none', border: 'none', cursor: 'pointer',
+                padding: '6px 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                opacity: menuOpen ? 1 : 0.6, transition: 'opacity 0.2s',
+              }}
+            >
+              <svg viewBox="0 0 24 24" width={18} height={18} fill="var(--soft)">
+                <circle cx="5"  cy="12" r="1.5" />
+                <circle cx="12" cy="12" r="1.5" />
+                <circle cx="19" cy="12" r="1.5" />
+              </svg>
+            </button>
+
+            {menuOpen && (
+              <div style={{
+                position: 'absolute', top: 'calc(100% + 6px)', right: 0,
+                background: 'var(--surface-hi)', backdropFilter: 'blur(20px)',
+                border: '1px solid var(--line)', borderRadius: 14,
+                padding: '6px 0', minWidth: 168,
+                boxShadow: '0 4px 20px rgba(61,40,48,0.1)',
+                zIndex: 100,
+              }}>
+                {authed ? (
+                  <>
+                    <button
+                      onClick={() => { setMenuOpen(false); router.push(`/profile?from=${encodeURIComponent(pathname)}`) }}
+                      style={menuBtnStyle}
+                    >
+                      <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                        <circle cx="12" cy="7" r="4"/>
+                      </svg>
+                      my profile
+                    </button>
+
+                    {divider}
+
+                    <button onClick={restartSetup} style={menuBtnStyle}>
+                      <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                      </svg>
+                      restart setup
+                    </button>
+
+                    {divider}
+
+                    <button onClick={signOut} style={{ ...menuBtnStyle, color: 'var(--soft)' }}>
+                      <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                      </svg>
+                      sign out
+                    </button>
+                  </>
+                ) : (
+                  <button onClick={() => { setMenuOpen(false); router.push('/login') }} style={menuBtnStyle}>
                     <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                      <circle cx="12" cy="7" r="4"/>
+                      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                      <polyline points="10 17 15 12 10 7"/>
+                      <line x1="15" y1="12" x2="3" y2="12"/>
                     </svg>
-                    my profile
+                    sign in
                   </button>
-
-                  <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
-
-                  <button
-                    onClick={restartSetup}
-                    style={{
-                      width: '100%', background: 'none', border: 'none', cursor: 'pointer',
-                      padding: '10px 16px', textAlign: 'left',
-                      display: 'flex', alignItems: 'center', gap: 10,
-                      fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)',
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                      <path d="M3 3v5h5"/>
-                    </svg>
-                    restart setup
-                  </button>
-
-                  <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
-
-                  <button
-                    onClick={signOut}
-                    style={{
-                      width: '100%', background: 'none', border: 'none', cursor: 'pointer',
-                      padding: '10px 16px', textAlign: 'left',
-                      display: 'flex', alignItems: 'center', gap: 10,
-                      fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--soft)',
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                      <polyline points="16 17 21 12 16 7"/>
-                      <line x1="21" y1="12" x2="9" y2="12"/>
-                    </svg>
-                    sign out
-                  </button>
-                </>
-              ) : (
-                <button
-                  onClick={() => { setMenuOpen(false); router.push('/login') }}
-                  style={{
-                    width: '100%', background: 'none', border: 'none', cursor: 'pointer',
-                    padding: '10px 16px', textAlign: 'left',
-                    display: 'flex', alignItems: 'center', gap: 10,
-                    fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)',
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-                    <polyline points="10 17 15 12 10 7"/>
-                    <line x1="15" y1="12" x2="3" y2="12"/>
-                  </svg>
-                  sign in
-                </button>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>

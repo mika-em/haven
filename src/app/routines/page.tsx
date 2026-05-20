@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import TopNav from '@/components/layout/TopNav'
+import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
 import IconBubble from '@/components/ui/IconBubble'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
@@ -45,10 +46,11 @@ function CardEditorModal({ modal, onClose, onSave }: {
   const m = modal  // captured as non-null for closures
 
   const fieldStyle: React.CSSProperties = {
-    width: '100%', background: 'rgba(255,248,248,0.6)',
+    width: '100%', background: 'var(--field)',
     border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
     padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
-    fontFamily: 'DM Sans, sans-serif',
+    fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+    WebkitAppearance: 'none', appearance: 'none',
   }
 
   function handleSave() {
@@ -82,6 +84,7 @@ function CardEditorModal({ modal, onClose, onSave }: {
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
         <input
           type="time" value={time} onChange={e => setTime(e.target.value)}
+          autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
           style={fieldStyle}
           placeholder="leave blank for 'after previous'"
         />
@@ -93,7 +96,8 @@ function CardEditorModal({ modal, onClose, onSave }: {
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
         <input
-          type="number" min={0} max={240} value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))}
+          type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))}
+          autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
           placeholder="e.g. 20" style={fieldStyle}
         />
       </div>
@@ -105,7 +109,7 @@ function CardEditorModal({ modal, onClose, onSave }: {
         <input
           value={label} onChange={e => { setLabel(e.target.value); setErrors({}) }}
           placeholder="e.g. five minutes of stillness"
-          autoFocus={!existing}
+          autoFocus={!existing} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next"
           style={{ ...fieldStyle, borderColor: errors.label ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }}
         />
         {errors.label && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{errors.label}</div>}
@@ -116,6 +120,7 @@ function CardEditorModal({ modal, onClose, onSave }: {
         <textarea
           value={note} onChange={e => setNote(e.target.value)}
           placeholder="optional reminder or intention"
+          autoCapitalize="none" enterKeyHint="done"
           rows={2}
           style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties}
         />
@@ -226,7 +231,8 @@ export default function RoutinesPage() {
   const [morning, setMorning] = useState<Card[]>(DEFAULT_MORNING_ROUTINE)
   const [evening, setEvening] = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
   const [modal, setModal]     = useState<CardModal>(null)
-  const [saved, setSaved]     = useState(false)
+  const [saved,   setSaved]   = useState(false)
+  const [loaded,  setLoaded]  = useState(false)
   const sbRef  = useRef<SupabaseClient | null>(null)
   const uidRef = useRef<string | null>(null)
 
@@ -237,23 +243,25 @@ export default function RoutinesPage() {
 
     async function loadFromSupabase() {
       const sb = tryCreateClient()
-      if (!sb) return
+      if (!sb) { setLoaded(true); return }
       const { data: { user } } = await sb.auth.getUser()
-      if (!user) return
+      if (!user) { setLoaded(true); return }
       sbRef.current = sb
       uidRef.current = user.id
       const { data } = await sb.from('user_settings')
         .select('morning_routine, evening_routine')
         .eq('user_id', user.id)
         .maybeSingle()
-      if (!data) return
-      if (Array.isArray(data.morning_routine) && data.morning_routine.length) {
-        setMorning(data.morning_routine as Card[])
-        saveRoutines(data.morning_routine as Card[], (data.evening_routine ?? []) as Card[])
+      if (data) {
+        if (Array.isArray(data.morning_routine) && data.morning_routine.length) {
+          setMorning(data.morning_routine as Card[])
+          saveRoutines(data.morning_routine as Card[], (data.evening_routine ?? []) as Card[])
+        }
+        if (Array.isArray(data.evening_routine) && data.evening_routine.length) {
+          setEvening(data.evening_routine as Card[])
+        }
       }
-      if (Array.isArray(data.evening_routine) && data.evening_routine.length) {
-        setEvening(data.evening_routine as Card[])
-      }
+      setLoaded(true)
     }
     loadFromSupabase()
   }, [])
@@ -310,52 +318,53 @@ export default function RoutinesPage() {
 
   return (
     <>
-      <style>{`@keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }`}</style>
-
+      <TopNav />
       <div className="bg-haven min-h-screen">
-        <header style={{
-          position: 'sticky', top: 0, zIndex: 50,
-          background: 'rgba(253,240,240,0.92)', backdropFilter: 'blur(20px)',
-          borderBottom: '1px solid var(--line)', padding: '16px 22px 12px',
-        }}>
-          <div style={{ maxWidth: 430, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Link href="/today" style={{ display: 'flex', alignItems: 'center', gap: 6, textDecoration: 'none', color: 'var(--soft)', fontSize: 13 }}>
-              <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              today
-            </Link>
-            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 22, color: 'var(--mauve)', fontWeight: 300 }}>
-              my routines
-            </h1>
-            {saved ? (
-              <span style={{ fontSize: 11, color: 'var(--sage-d)', fontWeight: 500 }}>saved ✦</span>
-            ) : (
-              <span style={{ width: 60 }} />
-            )}
-          </div>
-        </header>
+        <main style={{ maxWidth: 430, margin: '0 auto', padding: 'calc(env(safe-area-inset-top,0px) + 80px) 22px 48px' }}>
 
-        <main style={{ maxWidth: 430, margin: '0 auto', padding: '28px 22px 48px' }}>
+          {/* Back + saved */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+            <a href="/today" style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', color: 'var(--soft)', fontSize: 13 }}>
+              <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              back
+            </a>
+            <span style={{ fontSize: 11, color: 'var(--sage-d)', fontWeight: 500, opacity: saved ? 1 : 0, transition: 'opacity 0.3s' }}>saved ✦</span>
+          </div>
+
           <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 28, opacity: 0.8 }}>
             changes take effect from tomorrow. each morning and evening your routine loads fresh, ready to check off.
           </p>
 
-          <RoutineSection
-            title="morning routine"
-            cards={morning}
-            onAdd={() => setModal({ type: 'add', section: 'morning' })}
-            onEdit={card => setModal({ type: 'edit', section: 'morning', card })}
-            onDelete={id => handleDelete('morning', id)}
-            onReorder={(from, to) => handleReorder('morning', from, to)}
-          />
+          {!loaded && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {[1, 2].map(i => (
+                <SkeletonCard key={i}>
+                  <Skeleton height={11} width="30%" style={{ marginBottom: 12 }} />
+                  {[1, 2, 3].map(j => <Skeleton key={j} height={44} style={{ marginBottom: 6, borderRadius: 12 }} />)}
+                </SkeletonCard>
+              ))}
+            </div>
+          )}
 
-          <RoutineSection
-            title="evening routine"
-            cards={evening}
-            onAdd={() => setModal({ type: 'add', section: 'evening' })}
-            onEdit={card => setModal({ type: 'edit', section: 'evening', card })}
-            onDelete={id => handleDelete('evening', id)}
-            onReorder={(from, to) => handleReorder('evening', from, to)}
-          />
+          {loaded && <>
+            <RoutineSection
+              title="morning routine"
+              cards={morning}
+              onAdd={() => setModal({ type: 'add', section: 'morning' })}
+              onEdit={card => setModal({ type: 'edit', section: 'morning', card })}
+              onDelete={id => handleDelete('morning', id)}
+              onReorder={(from, to) => handleReorder('morning', from, to)}
+            />
+            <RoutineSection
+              title="evening routine"
+              cards={evening}
+              onAdd={() => setModal({ type: 'add', section: 'evening' })}
+              onEdit={card => setModal({ type: 'edit', section: 'evening', card })}
+              onDelete={id => handleDelete('evening', id)}
+              onReorder={(from, to) => handleReorder('evening', from, to)}
+            />
+          </>}
+
         </main>
       </div>
 
