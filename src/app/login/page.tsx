@@ -55,7 +55,7 @@ export default function LoginPage() {
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 40 }}>
           <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 36, color: 'var(--mauve)', fontWeight: 300, marginBottom: 8 }}>
-            haven
+            haven <span style={{ fontStyle: 'normal', fontSize: 18 }}>✦</span>
           </h1>
           <p style={{ fontSize: 12, color: 'var(--soft)', letterSpacing: '0.5px' }}>your personal space</p>
         </div>

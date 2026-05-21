@@ -368,7 +368,7 @@ export default function OnboardingPage() {
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <div style={{ textAlign: 'center', marginBottom: 28 }}>
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 44, color: 'var(--mauve)', fontWeight: 300, lineHeight: 1, marginBottom: 10 }}>
-                  haven
+                  haven <span style={{ fontStyle: 'normal', fontSize: 22 }}>✦</span>
                 </div>
                 <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.65, maxWidth: 280, margin: '0 auto' }}>
                   a quiet place to organise your day, build your routines, and grow — without the noise.

@@ -102,7 +102,7 @@ export default function TopNav() {
           fontStyle: 'italic', fontSize: 24,
           color: 'var(--mauve)', fontWeight: 300,
         }}>
-          haven
+          haven <span style={{ fontStyle: 'normal', fontSize: 13 }}>✦</span>
         </h1>
 
         <span style={{ fontSize: 11, color: 'var(--soft)', letterSpacing: '0.5px' }}>
