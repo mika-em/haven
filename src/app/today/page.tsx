@@ -767,7 +767,7 @@ export default function TodayPage() {
     if (!loaded || !sbRef.current || !userIdRef.current) return
     const sb = sbRef.current, uid = userIdRef.current
     const timer = setTimeout(() => {
-      sb.from('schedules').upsert({ user_id: uid, date: TODAY, sections, energy, intention, tasks: quickTasks, priorities }, { onConflict: 'user_id,date' })
+      sb.from('schedules').upsert({ user_id: uid, date: TODAY, sections, energy, intention, tasks: quickTasks, priorities }, { onConflict: 'user_id,date' }).then(() => {})
     }, 1000)
     return () => clearTimeout(timer)
   }, [sections, energy, intention, quickTasks, priorities, loaded])
@@ -823,7 +823,7 @@ export default function TodayPage() {
         wake_time: time,
         ...(data.intention.trim() ? { intention: data.intention.trim() } : {}),
         ...(newPriorities ? { priorities: newPriorities } : {}),
-      }, { onConflict: 'user_id,date' })
+      }, { onConflict: 'user_id,date' }).then(() => {})
     }
   }
 
@@ -910,7 +910,7 @@ export default function TodayPage() {
         user_id: userIdRef.current,
         evening_cutoff: mins,
         updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id' })
+      }, { onConflict: 'user_id' }).then(() => {})
     }
   }
 
