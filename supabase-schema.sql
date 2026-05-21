@@ -242,3 +242,16 @@ alter table user_settings add column if not exists morning_routine jsonb   defau
 alter table user_settings add column if not exists evening_routine jsonb   default '[]';
 alter table user_settings add column if not exists evening_cutoff  integer default 1290;
 alter table user_settings add column if not exists onboarded       boolean default false;
+
+-- PUSH SUBSCRIPTIONS (web push notifications — one row per user)
+create table if not exists push_subscriptions (
+  user_id    uuid references auth.users(id) on delete cascade not null primary key,
+  endpoint   text not null,
+  p256dh     text not null,
+  auth       text not null,
+  remind_at  time not null default '08:00',
+  updated_at timestamptz default now()
+);
+
+alter table push_subscriptions enable row level security;
+create policy "Users manage own push subscriptions" on push_subscriptions for all using (auth.uid() = user_id);

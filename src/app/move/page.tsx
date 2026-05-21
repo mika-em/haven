@@ -416,11 +416,22 @@ function WorkoutDayTabs({ workouts, workoutDone, activeDay, onSelectDay }: {
   )
 }
 
-// Clean exercise row with set/rep badge
-function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete, editing }: {
+function fmtTime(sec: number) {
+  const m = Math.floor(sec / 60)
+  const s = sec % 60
+  return `${m}:${s.toString().padStart(2, '0')}`
+}
+
+// Clean exercise row with set/rep badge or inline timer
+function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete, editing, timer, onTimerToggle, onTimerReset }: {
   exercise: Exercise; done: boolean; accent: string
   onToggle: () => void; onEdit: () => void; onDelete: () => void; editing: boolean
+  timer?: { remaining: number; running: boolean; total: number }
+  onTimerToggle?: () => void
+  onTimerReset?: () => void
 }) {
+  const isTimed = exercise.category !== 'strength' && !!timer
+
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid rgba(196,120,128,0.07)' }}>
 
@@ -443,11 +454,47 @@ function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete
         </div>
       </motion.div>
 
-      {exercise.detail && (
+      {isTimed && timer ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0, opacity: done ? 0.38 : 1 }}>
+          {/* Arc progress ring */}
+          <div style={{ position: 'relative', width: 32, height: 32 }}>
+            <svg viewBox="0 0 32 32" width={32} height={32} style={{ transform: 'rotate(-90deg)' }}>
+              <circle cx={16} cy={16} r={13} fill="none" stroke={`${accent}22`} strokeWidth={2.5} />
+              <circle cx={16} cy={16} r={13} fill="none" stroke={accent} strokeWidth={2.5}
+                strokeDasharray={`${2 * Math.PI * 13}`}
+                strokeDashoffset={`${2 * Math.PI * 13 * (1 - timer.remaining / timer.total)}`}
+                strokeLinecap="round"
+                style={{ transition: 'stroke-dashoffset 0.5s linear' }}
+              />
+            </svg>
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 7, fontWeight: 700, color: accent, letterSpacing: '-0.3px' }}>
+              {fmtTime(timer.remaining)}
+            </div>
+          </div>
+          {/* Play/pause */}
+          {!done && (
+            <button onClick={onTimerToggle} style={{ width: 26, height: 26, borderRadius: '50%', border: 'none', background: `${accent}22`, color: accent, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {timer.running ? (
+                <svg viewBox="0 0 24 24" width={11} height={11} fill={accent}><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width={11} height={11} fill={accent}><polygon points="5,3 19,12 5,21"/></svg>
+              )}
+            </button>
+          )}
+          {/* Reset */}
+          {!done && timer.remaining < timer.total && !timer.running && (
+            <button onClick={onTimerReset} style={{ width: 22, height: 22, borderRadius: '50%', border: 'none', background: 'transparent', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.55 }}>
+              <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/>
+              </svg>
+            </button>
+          )}
+        </div>
+      ) : exercise.detail ? (
         <span style={{ fontSize: 11, fontWeight: 700, color: accent, background: `${accent}1a`, padding: '3px 9px', borderRadius: 8, flexShrink: 0, opacity: done ? 0.38 : 1, letterSpacing: '0.2px', fontFamily: 'DM Sans, sans-serif' }}>
           {exercise.detail}
         </span>
-      )}
+      ) : null}
 
       {editing && (
         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
@@ -465,13 +512,18 @@ function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete
 
 function WorkoutSection({
   workouts, workoutDone, activeDay, editing,
-  onSelectDay, onToggleDone, onEdit, onDelete,
+  onSelectDay, onToggleDone, onEdit, onDelete, onMoveDay,
+  timers, onTimerToggle, onTimerReset,
 }: {
   workouts: Record<Day, Exercise[]>
   workoutDone: Record<string, boolean>
   activeDay: Day; editing: boolean
   onSelectDay: (d: Day) => void; onToggleDone: (id: string) => void
   onEdit: (ex: Exercise) => void; onDelete: (id: string) => void
+  onMoveDay: (toDay: Day) => void
+  timers: Record<string, { remaining: number; running: boolean; total: number }>
+  onTimerToggle: (exId: string, totalSec: number) => void
+  onTimerReset: (exId: string, totalSec: number) => void
 }) {
   const exercises = workouts[activeDay] ?? []
   const col       = WORKOUT_COLOR[getDayType(exercises)]
@@ -481,6 +533,26 @@ function WorkoutSection({
   const main     = exercises.filter(e => !e.phase || e.phase === 'workout')
   const coolDown = exercises.filter(e => e.phase === 'cool_down')
   const hasPhases = warmUp.length > 0 || coolDown.length > 0
+
+  function timerPropsFor(ex: Exercise) {
+    const mins = ex.category !== 'strength' ? ex.detail.match(/^(\d+)\s*min/) : null
+    if (!mins) return {}
+    const totalSec = parseInt(mins[1]) * 60
+    const t = timers[ex.id] ?? { remaining: totalSec, running: false, total: totalSec }
+    return {
+      timer: t,
+      onTimerToggle: () => onTimerToggle(ex.id, totalSec),
+      onTimerReset: () => onTimerReset(ex.id, totalSec),
+    }
+  }
+
+  function renderRow(ex: Exercise) {
+    return (
+      <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent} editing={editing}
+        onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)}
+        {...timerPropsFor(ex)} />
+    )
+  }
 
   return (
     <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, overflow: 'hidden', marginBottom: 10 }}>
@@ -492,6 +564,25 @@ function WorkoutSection({
       <AnimatePresence mode="wait">
         <motion.div key={activeDay} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
           <div style={{ padding: '0 16px 16px' }}>
+
+            {/* Move day strip — only in edit mode when current day has exercises */}
+            {editing && exercises.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingTop: 12, paddingBottom: 4 }}>
+                <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>move to</span>
+                <div style={{ display: 'flex', gap: 3, flex: 1 }}>
+                  {DAYS.filter(d => d !== activeDay).map(d => (
+                    <button key={d} onClick={() => onMoveDay(d)} style={{
+                      flex: 1, padding: '5px 2px', borderRadius: 8,
+                      border: '1px solid var(--line)', background: 'var(--field)',
+                      fontSize: 9, fontWeight: 600, color: 'var(--soft)',
+                      cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
+                    }}>
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {exercises.length > 0 ? (
               <>
@@ -518,10 +609,7 @@ function WorkoutSection({
                 {warmUp.length > 0 && (
                   <div>
                     <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', padding: '12px 0 2px', opacity: 0.6 }}>warm up</div>
-                    {warmUp.map(ex => (
-                      <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent} editing={editing}
-                        onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} />
-                    ))}
+                    {warmUp.map(renderRow)}
                   </div>
                 )}
 
@@ -531,10 +619,7 @@ function WorkoutSection({
                     {hasPhases && (
                       <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', padding: '12px 0 2px', opacity: 0.6 }}>workout</div>
                     )}
-                    {main.map(ex => (
-                      <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent} editing={editing}
-                        onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} />
-                    ))}
+                    {main.map(renderRow)}
                   </div>
                 )}
 
@@ -542,10 +627,7 @@ function WorkoutSection({
                 {coolDown.length > 0 && (
                   <div>
                     <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', padding: '12px 0 2px', opacity: 0.6 }}>cool down</div>
-                    {coolDown.map(ex => (
-                      <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent} editing={editing}
-                        onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} />
-                    ))}
+                    {coolDown.map(renderRow)}
                   </div>
                 )}
 
@@ -770,6 +852,8 @@ export default function MovePage() {
   const [activeDay, setActiveDay]         = useState<Day>('Mon')
   const [workoutEditing, setWorkoutEditing] = useState(false)
   const [exModal, setExModal]             = useState<{ exercise?: Exercise; originalDay?: Day } | null>(null)
+  const [timers, setTimers]               = useState<Record<string, { remaining: number; running: boolean; total: number }>>({})
+  const timerIntervalsRef                 = useRef<Record<string, ReturnType<typeof setInterval>>>({})
   const [exName, setExName]               = useState('')
   const [exSets, setExSets]               = useState(3)
   const [exReps, setExReps]               = useState(12)
@@ -1032,6 +1116,47 @@ export default function MovePage() {
     setWorkoutDone(prev => { const n = { ...prev }; delete n[exId]; return n })
   }
 
+  function moveWorkoutDay(toDay: Day) {
+    setWorkouts(prev => {
+      const fromExs = [...(prev[activeDay] ?? [])]
+      const toExs   = [...(prev[toDay] ?? [])]
+      return { ...prev, [activeDay]: toExs, [toDay]: fromExs }
+    })
+    setActiveDay(toDay)
+  }
+
+  function handleTimerToggle(exId: string, totalSec: number) {
+    setTimers(prev => {
+      const t = prev[exId] ?? { remaining: totalSec, running: false, total: totalSec }
+      if (t.running) {
+        clearInterval(timerIntervalsRef.current[exId])
+        delete timerIntervalsRef.current[exId]
+        return { ...prev, [exId]: { ...t, running: false } }
+      } else {
+        if (t.remaining <= 0) return prev
+        timerIntervalsRef.current[exId] = setInterval(() => {
+          setTimers(p => {
+            const cur = p[exId]
+            if (!cur || cur.remaining <= 1) {
+              clearInterval(timerIntervalsRef.current[exId])
+              delete timerIntervalsRef.current[exId]
+              if (cur && cur.remaining > 0) setWorkoutDone(d => ({ ...d, [exId]: true }))
+              return { ...p, [exId]: { ...cur, remaining: 0, running: false, total: cur?.total ?? totalSec } }
+            }
+            return { ...p, [exId]: { ...cur, remaining: cur.remaining - 1 } }
+          })
+        }, 1000)
+        return { ...prev, [exId]: { ...t, running: true } }
+      }
+    })
+  }
+
+  function handleTimerReset(exId: string, totalSec: number) {
+    clearInterval(timerIntervalsRef.current[exId])
+    delete timerIntervalsRef.current[exId]
+    setTimers(prev => ({ ...prev, [exId]: { remaining: totalSec, running: false, total: totalSec } }))
+  }
+
   // ── Cycle handlers ─────────────────────────────────────────────────────────
   function openCycleModal() {
     setCycleDateDraft(lastPeriodDate)
@@ -1157,6 +1282,8 @@ export default function MovePage() {
               <WorkoutSection
                 workouts={workouts} workoutDone={workoutDone} activeDay={activeDay} editing={workoutEditing}
                 onSelectDay={setActiveDay} onToggleDone={toggleWorkoutDone} onEdit={openExModal} onDelete={deleteExercise}
+                onMoveDay={moveWorkoutDay}
+                timers={timers} onTimerToggle={handleTimerToggle} onTimerReset={handleTimerReset}
               />
               <DashedAddBtn label="+ add exercise" onClick={() => openExModal()} />
             </>

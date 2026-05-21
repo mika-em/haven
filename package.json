@@ -15,11 +15,13 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@supabase/ssr": "^0.1.0",
     "@supabase/supabase-js": "^2.39.0",
+    "@types/web-push": "^3.6.4",
     "framer-motion": "^12.39.0",
     "lucide-react": "^1.16.0",
     "next": "14.1.0",
     "react": "^18",
-    "react-dom": "^18"
+    "react-dom": "^18",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/node": "^20",

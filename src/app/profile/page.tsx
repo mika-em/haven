@@ -16,6 +16,7 @@ import {
 import { ICONS } from '@/lib/icons'
 import { tryCreateClient } from '@/lib/supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { requestAndSubscribe, getExistingSubscription, unsubscribeFromPush, notificationPermission } from '@/lib/push'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const DEFAULT_EVENING_CUTOFF = 21 * 60 + 30
@@ -308,11 +309,26 @@ function ProfilePageContent() {
   const [saved,         setSaved]         = useState(false)
   const [historyReady,  setHistoryReady]  = useState(false)
 
+  // Notifications
+  const [notifEnabled,  setNotifEnabled]  = useState(false)
+  const [notifTime,     setNotifTime]     = useState('08:00')
+  const [notifLoading,  setNotifLoading]  = useState(false)
+  const [notifStatus,   setNotifStatus]   = useState<'idle' | 'saving' | 'saved' | 'denied' | 'unsupported'>('idle')
+
   const sbRef     = useRef<SupabaseClient | null>(null)
   const uidRef    = useRef<string | null>(null)
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => { boot() }, [])
+  useEffect(() => {
+    boot()
+    // Check existing push subscription state on mount
+    const perm = notificationPermission()
+    if (perm === 'unsupported') { setNotifStatus('unsupported'); return }
+    if (perm === 'denied') { setNotifStatus('denied'); return }
+    getExistingSubscription().then(sub => {
+      if (sub) setNotifEnabled(true)
+    })
+  }, [])
 
   async function boot() {
     const sb = tryCreateClient()
@@ -340,11 +356,12 @@ function ProfilePageContent() {
     const ag = user.user_metadata?.avatar_gradient
     if (typeof ag === 'number') setAvatarGradient(ag)
 
-    // Load user settings (Supabase-first)
-    const { data: cfg } = await sb.from('user_settings')
-      .select('morning_routine,evening_routine,evening_cutoff')
-      .eq('user_id', user.id)
-      .maybeSingle()
+    // Load user settings (Supabase-first) + push subscription remind_at
+    const [{ data: cfg }, { data: pushSub }] = await Promise.all([
+      sb.from('user_settings').select('morning_routine,evening_routine,evening_cutoff').eq('user_id', user.id).maybeSingle(),
+      sb.from('push_subscriptions').select('remind_at').eq('user_id', user.id).maybeSingle(),
+    ])
+    if (pushSub?.remind_at) setNotifTime(pushSub.remind_at)
 
     if (cfg) {
       if (Array.isArray(cfg.morning_routine) && cfg.morning_routine.length) setMorning(cfg.morning_routine)
@@ -483,6 +500,51 @@ function ProfilePageContent() {
   async function handleHabitDelete(id: string) {
     setHabits(prev => prev.filter(h => h.id !== id))
     if (sbRef.current) await sbRef.current.from('habits').delete().eq('id', id)
+  }
+
+  async function handleNotifToggle() {
+    if (notifLoading) return
+    setNotifLoading(true)
+    try {
+      if (notifEnabled) {
+        await unsubscribeFromPush()
+        await fetch('/api/push/subscribe', { method: 'DELETE' })
+        setNotifEnabled(false)
+        setNotifStatus('idle')
+      } else {
+        const sub = await requestAndSubscribe()
+        if (!sub) {
+          setNotifStatus(Notification.permission === 'denied' ? 'denied' : 'idle')
+          return
+        }
+        const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
+        setNotifStatus('saving')
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: json, remindAt: notifTime }),
+        })
+        setNotifEnabled(true)
+        setNotifStatus('saved')
+        setTimeout(() => setNotifStatus('idle'), 2000)
+      }
+    } finally {
+      setNotifLoading(false)
+    }
+  }
+
+  async function handleNotifTimeChange(time: string) {
+    setNotifTime(time)
+    if (!notifEnabled) return
+    // Update remind_at in Supabase if already subscribed
+    const sub = await getExistingSubscription()
+    if (!sub) return
+    const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
+    fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: json, remindAt: time }),
+    })
   }
 
   return (
@@ -631,6 +693,78 @@ function ProfilePageContent() {
               />
             </div>
           </div>
+
+          {/* ── Notifications ── */}
+          {notifStatus !== 'unsupported' && (
+            <div style={{ marginBottom: 32 }}>
+              <SectionLabel eyebrow="reminders" title={<>daily <em style={{ color: 'var(--gold)' }}>notifications</em></>} />
+              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '14px 16px' }}>
+                {notifStatus === 'denied' ? (
+                  <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.5, margin: 0 }}>
+                    notifications are blocked in your browser. go to browser settings → site permissions to allow them.
+                  </p>
+                ) : (
+                  <>
+                    {/* Toggle row */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                      </svg>
+                      <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>daily habit reminder</span>
+                      {/* Toggle switch */}
+                      <button
+                        onClick={handleNotifToggle}
+                        disabled={notifLoading}
+                        style={{
+                          width: 44, height: 24, borderRadius: 12, border: 'none', padding: 2,
+                          background: notifEnabled ? 'var(--rose)' : 'rgba(196,120,128,0.2)',
+                          cursor: notifLoading ? 'not-allowed' : 'pointer',
+                          transition: 'background 0.2s', display: 'flex', alignItems: 'center',
+                          flexShrink: 0, opacity: notifLoading ? 0.6 : 1,
+                        }}
+                      >
+                        <div style={{
+                          width: 20, height: 20, borderRadius: '50%', background: 'white',
+                          boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                          transform: notifEnabled ? 'translateX(20px)' : 'translateX(0)',
+                          transition: 'transform 0.2s',
+                        }} />
+                      </button>
+                    </div>
+
+                    {/* Time picker row — only when enabled */}
+                    {notifEnabled && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
+                        <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
+                          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                        <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>remind me at</span>
+                        <input
+                          type="time"
+                          value={notifTime}
+                          onChange={e => handleNotifTimeChange(e.target.value)}
+                          style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Status hint */}
+                    {notifStatus === 'saving' && (
+                      <p style={{ fontSize: 11, color: 'var(--soft)', margin: '8px 0 0', opacity: 0.7 }}>saving…</p>
+                    )}
+                    {notifStatus === 'saved' && (
+                      <p style={{ fontSize: 11, color: 'var(--sage-d)', margin: '8px 0 0' }}>✓ notifications enabled</p>
+                    )}
+                    {!notifEnabled && notifStatus === 'idle' && (
+                      <p style={{ fontSize: 11, color: 'var(--soft)', margin: '8px 0 0', opacity: 0.6, lineHeight: 1.5 }}>
+                        get a daily push reminder to check your habits
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* ── Day log history ── */}
           <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--periwinkle)' }}>day log</em></>} />
