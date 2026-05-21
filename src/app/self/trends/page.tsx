@@ -8,6 +8,7 @@ import BottomNav from '@/components/layout/BottomNav'
 import WheelChart from '@/components/ui/WheelChart'
 import { type CheckIn, type WheelEntry, type WheelArea, MOOD_STYLE, WHEEL_AREAS, wheelAverage } from '@/lib/self'
 import { localDateStr } from '@/lib/schedule'
+import { tryCreateClient } from '@/lib/supabase'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -359,8 +360,51 @@ export default function TrendsPage() {
   const [wheelEntries, setWheelEntries] = useState<WheelEntry[]>([])
 
   useEffect(() => {
+    // Instant local render
     setCheckIns(readKey('checkIns', []))
     setWheelEntries(readKey('wheelEntries', []))
+
+    // Then load from Supabase
+    async function loadFromDb() {
+      const sb = tryCreateClient()
+      if (!sb) return
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) return
+
+      const [{ data: ciData }, { data: weData }] = await Promise.all([
+        sb.from('check_ins')
+          .select('date, mood, energy, sleep, note, gratitudes')
+          .eq('user_id', user.id)
+          .order('date', { ascending: false })
+          .limit(120),
+        sb.from('wheel_entries')
+          .select('date, scores, notes')
+          .eq('user_id', user.id)
+          .order('date', { ascending: false })
+          .limit(120),
+      ])
+
+      if (ciData?.length) {
+        setCheckIns(ciData.map((r: Record<string, unknown>) => ({
+          id:         '',
+          date:       r.date as string,
+          mood:       r.mood as CheckIn['mood'],
+          energy:     r.energy as number,
+          sleep:      r.sleep as CheckIn['sleep'],
+          note:       (r.note as string) ?? '',
+          gratitudes: (r.gratitudes as string[]) ?? [],
+        })))
+      }
+      if (weData?.length) {
+        setWheelEntries(weData.map((r: Record<string, unknown>) => ({
+          id:     '',
+          date:   r.date as string,
+          scores: r.scores as Record<WheelArea, number>,
+          notes:  (r.notes as Record<WheelArea, string>) ?? {},
+        })))
+      }
+    }
+    loadFromDb()
   }, [])
 
   return (

@@ -29,7 +29,14 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { session } } = await supabase.auth.getSession()
+  let session = null
+  try {
+    const { data } = await supabase.auth.getSession()
+    session = data.session
+  } catch {
+    // Network error — allow request through rather than crash
+    return response
+  }
 
   const { pathname } = request.nextUrl
 

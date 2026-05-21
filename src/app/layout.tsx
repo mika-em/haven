@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import '../styles/globals.css'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import AppShell from '@/components/AppShell'
+import ServiceWorker from '@/components/ServiceWorker'
 
 export const metadata: Metadata = {
   title: 'haven',
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="bg-haven min-h-screen">
+        <ServiceWorker />
         <ErrorBoundary>
           <AppShell>
             {children}

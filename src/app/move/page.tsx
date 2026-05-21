@@ -735,6 +735,22 @@ function DashedAddBtn({ label, onClick }: { label: string; onClick: () => void }
 const WEEK_START = getMondayOfWeek()
 const TODAY_DATE = localDateStr()
 
+// ── Streak calculation ────────────────────────────────────────────────────────
+
+function calcStreak(habitId: string, completions: { habit_id: string; date: string }[]): number {
+  const dates = new Set(completions.filter(c => c.habit_id === habitId).map(c => c.date))
+  const d = new Date()
+  // preserve streak during the day if not yet done today
+  if (!dates.has(d.toISOString().split('T')[0])) d.setDate(d.getDate() - 1)
+  let streak = 0
+  while (streak < 366) {
+    if (!dates.has(d.toISOString().split('T')[0])) break
+    streak++
+    d.setDate(d.getDate() - 1)
+  }
+  return streak
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function MovePage() {
@@ -776,9 +792,10 @@ export default function MovePage() {
   const [generating, setGenerating]         = useState(false)
 
   // Supabase refs
-  const sbRef     = useRef<SupabaseClient | null>(null)
-  const userIdRef = useRef<string | null>(null)
-  const lsOnly    = useRef(false)
+  const sbRef          = useRef<SupabaseClient | null>(null)
+  const userIdRef      = useRef<string | null>(null)
+  const lsOnly         = useRef(false)
+  const completionsRef = useRef<{ habit_id: string; date: string }[]>([])
 
   // ── Boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -800,7 +817,7 @@ export default function MovePage() {
 
           const [{ data: habitsData }, { data: completions }, { data: wData }, { data: settingsData }] = await Promise.all([
             sb.from('habits').select('id, name, icon, streak, sort_order').eq('user_id', user.id).order('sort_order').order('created_at'),
-            sb.from('habit_completions').select('habit_id').eq('user_id', user.id).eq('date', TODAY_DATE),
+            sb.from('habit_completions').select('habit_id, date').eq('user_id', user.id).gte('date', (() => { const d = new Date(); d.setDate(d.getDate() - 90); return d.toISOString().split('T')[0] })()),
             sb.from('user_workouts').select('workouts, workout_done').eq('user_id', user.id).maybeSingle(),
             sb.from('user_settings').select('last_period_date, cycle_length, body_stats').eq('user_id', user.id).maybeSingle(),
           ])
@@ -820,10 +837,15 @@ export default function MovePage() {
             if (settingsData.body_stats)       setBodyStats(settingsData.body_stats as BodyStats)
           }
 
+          const allCompletions = (completions ?? []) as { habit_id: string; date: string }[]
+          completionsRef.current = allCompletions
+
           if (habitsData?.length) {
-            const doneSet = new Set((completions ?? []).map((c: { habit_id: string }) => c.habit_id))
+            const doneSet = new Set(allCompletions.filter(c => c.date === TODAY_DATE).map(c => c.habit_id))
             setHabits(habitsData.map((h: { id: string; name: string; icon: string; streak: number }) => ({
-              id: h.id, iconIdx: parseInt(h.icon, 10) || 0, name: h.name, streak: h.streak, done: doneSet.has(h.id),
+              id: h.id, iconIdx: parseInt(h.icon, 10) || 0, name: h.name,
+              streak: calcStreak(h.id, allCompletions),
+              done: doneSet.has(h.id),
             })))
             setHabitsLoading(false)
           } else if (!habitsData?.length) {
@@ -874,8 +896,14 @@ export default function MovePage() {
   async function toggleHabit(id: string) {
     const h = habits.find(x => x.id === id)
     if (!h) return
-    const nowDone   = !h.done
-    const newStreak = nowDone ? h.streak + 1 : Math.max(0, h.streak - 1)
+    const nowDone = !h.done
+    // Update local completions list
+    if (nowDone) {
+      completionsRef.current = [...completionsRef.current, { habit_id: id, date: TODAY_DATE }]
+    } else {
+      completionsRef.current = completionsRef.current.filter(c => !(c.habit_id === id && c.date === TODAY_DATE))
+    }
+    const newStreak = calcStreak(id, completionsRef.current)
     setHabits(prev => prev.map(x => x.id === id ? { ...x, done: nowDone, streak: newStreak } : x))
     if (sbRef.current && userIdRef.current) {
       const sb = sbRef.current

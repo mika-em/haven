@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor,
-  useSensor, useSensors, DragOverlay,
-  type DragEndEvent, type DragStartEvent, type DragOverEvent,
+  useSensor, useSensors,
+  type DragEndEvent,
 } from '@dnd-kit/core'
 import {
   SortableContext, useSortable, verticalListSortingStrategy, arrayMove,
@@ -99,6 +99,29 @@ function mergeRoutines(stored: Section[]): Section[] {
   })
 }
 
+
+// ── SwipeRow ──────────────────────────────────────────────────────────────────
+
+function SwipeRow({ onComplete, done, children }: { onComplete: () => void; done: boolean; children: React.ReactNode }) {
+  const startX = useRef(0)
+  const [swipeX, setSwipeX] = useState(0)
+  const THRESHOLD = 72
+  return (
+    <div style={{ position: 'relative', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `rgba(120,168,112,${Math.min(swipeX / THRESHOLD, 1) * 0.22})`, display: 'flex', alignItems: 'center', paddingLeft: 18 }}>
+        {swipeX > 16 && (
+          <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--sage-d)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        )}
+      </div>
+      <div
+        style={{ transform: `translateX(${swipeX}px)`, transition: swipeX === 0 ? 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1)' : 'none' }}
+        onTouchStart={e => { if (!done) startX.current = e.touches[0].clientX }}
+        onTouchMove={e => { if (done) return; const dx = e.touches[0].clientX - startX.current; if (dx > 0) setSwipeX(Math.min(dx, THRESHOLD + 20)) }}
+        onTouchEnd={() => { if (swipeX >= THRESHOLD) onComplete(); setSwipeX(0) }}
+      >{children}</div>
+    </div>
+  )
+}
 
 // ── CheckButton ───────────────────────────────────────────────────────────────
 
@@ -329,7 +352,7 @@ function SortableCard(props: Omit<React.ComponentProps<typeof ScheduleCard>, 'dr
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: props.card.id })
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0 : 1 }}>
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1, zIndex: isDragging ? 10 : undefined, position: 'relative' }}>
       <ScheduleCard {...props} dragHandleProps={{ ...attributes, ...listeners }} />
     </div>
   )
@@ -621,8 +644,8 @@ export default function TodayPage() {
   const [priorityDraft,    setPriorityDraft]    = useState('')
   const quickTasksBooted = useRef(false)
 
-  const [activeCardId, setActiveCardId] = useState<string | null>(null)
-  const [overCardId,   setOverCardId]   = useState<string | null>(null)
+  const [rescheduleOpen, setRescheduleOpen] = useState(false)
+  const [rescheduleDraft, setRescheduleDraft] = useState('')
 
   const sbRef      = useRef<SupabaseClient | null>(null)
   const userIdRef  = useRef<string | null>(null)
@@ -877,8 +900,6 @@ export default function TodayPage() {
   }
 
   function handleDragEnd(event: DragEndEvent) {
-    setActiveCardId(null)
-    setOverCardId(null)
     const { active, over } = event
     if (!over || active.id === over.id) return
     setSections(prev => {
@@ -912,6 +933,26 @@ export default function TodayPage() {
         updated_at: new Date().toISOString(),
       }, { onConflict: 'user_id' }).then(() => {})
     }
+  }
+
+  function rescheduleFrom() {
+    const startMins = timeToMinutes(fromPickerTime(rescheduleDraft))
+    if (startMins === null) return
+    setSections(prev => prev.map(s => {
+      if (s.id !== 'main') return s
+      const undone = s.cards.filter(c => !c.done).sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
+      const done   = s.cards.filter(c => c.done)
+      let cursor = startMins
+      const rescheduled = undone.map(c => {
+        const next = { ...c, time: minutesToTime(cursor) }
+        cursor += c.dur > 0 ? c.dur : 30
+        return next
+      })
+      // merge done + rescheduled, sort by time
+      return { ...s, cards: [...done, ...rescheduled].sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0)) }
+    }))
+    setRescheduleOpen(false)
+    showToast('day rescheduled')
   }
 
   function saveCard(data: Omit<Card, 'id' | 'done'> & { id?: string }) {
@@ -1086,13 +1127,15 @@ export default function TodayPage() {
                   )}
                 </div>
                 {quickTasks.map(task => (
-                  <div key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(196,120,128,0.07)', opacity: task.done ? 0.4 : 1, transition: 'opacity 0.2s' }}>
-                    <QuickTaskCheckbox done={task.done} onToggle={() => toggleQuickTask(task.id)} />
-                    <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', textDecoration: task.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', lineHeight: 1.4 }}>{task.text}</span>
-                    <button onClick={() => deleteQuickTask(task.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.35)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                      <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                  </div>
+                  <SwipeRow key={task.id} onComplete={() => toggleQuickTask(task.id)} done={task.done}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(196,120,128,0.07)', opacity: task.done ? 0.4 : 1, transition: 'opacity 0.2s' }}>
+                      <QuickTaskCheckbox done={task.done} onToggle={() => toggleQuickTask(task.id)} />
+                      <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', textDecoration: task.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', lineHeight: 1.4 }}>{task.text}</span>
+                      <button onClick={() => deleteQuickTask(task.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.35)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                        <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                      </button>
+                    </div>
+                  </SwipeRow>
                 ))}
                 {taskAdding ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(196,120,128,0.07)' }}>
@@ -1204,6 +1247,20 @@ export default function TodayPage() {
                       </span>
                     ))}
                     <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                      {!isRoutine && section.cards.some(c => !c.done) && (
+                        <button
+                          onClick={() => {
+                            const now = new Date()
+                            setRescheduleDraft(`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`)
+                            setRescheduleOpen(true)
+                          }}
+                          title="reschedule remaining tasks"
+                          style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', cursor: 'pointer', flexShrink: 0 }}>
+                          <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                          </svg>
+                        </button>
+                      )}
                       <button onClick={() => setModal({ type: 'add-card', prefillTime: meta.prefillTime })}
                         style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '2px 8px', fontSize: 13, lineHeight: 1.4, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
                         +
@@ -1236,8 +1293,6 @@ export default function TodayPage() {
                       <DndContext
                         sensors={sensors}
                         collisionDetection={closestCenter}
-                        onDragStart={(e: DragStartEvent) => { setActiveCardId(e.active.id as string); setOverCardId(null) }}
-                        onDragOver={(e: DragOverEvent) => setOverCardId(e.over?.id as string ?? null)}
                         onDragEnd={handleDragEnd}
                       >
                         <SortableContext items={section.cards.map(c => c.id)} strategy={verticalListSortingStrategy}>
@@ -1256,28 +1311,6 @@ export default function TodayPage() {
                             />
                           ))}
                         </SortableContext>
-                        <DragOverlay dropAnimation={{ duration: 150, easing: 'ease' }}>
-                          {activeCardId ? (() => {
-                            const cards = section.cards
-                            const card  = cards.find(c => c.id === activeCardId)
-                            if (!card) return null
-                            let prospectiveTime = card.time
-                            const overId = overCardId && overCardId !== activeCardId ? overCardId : null
-                            if (overId) {
-                              const oldIdx = cards.findIndex(c => c.id === activeCardId)
-                              const newIdx = cards.findIndex(c => c.id === overId)
-                              if (oldIdx !== -1 && newIdx !== -1) {
-                                const reordered = arrayMove(cards, oldIdx, newIdx)
-                                prospectiveTime = snapToPosition(reordered, newIdx)
-                              }
-                            }
-                            return (
-                              <div style={{ boxShadow: '0 8px 28px rgba(61,40,48,0.18)', borderRadius: 14, opacity: 0.96 }}>
-                                <ScheduleCard card={{ ...card, time: prospectiveTime }} editing={false} onToggle={() => {}} onEdit={() => {}} onDelete={() => {}} />
-                              </div>
-                            )
-                          })() : null}
-                        </DragOverlay>
                       </DndContext>
                     ) : (
                       <SectionBlock
@@ -1355,6 +1388,27 @@ export default function TodayPage() {
         </div>
       )}
 
+
+      {rescheduleOpen && (
+        <div onClick={e => { if (e.target === e.currentTarget) setRescheduleOpen(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+          <div style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, animation: 'slideUp 0.25s ease both' }}>
+            <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 6, fontStyle: 'italic' }}>reschedule from</h3>
+            <p style={{ fontSize: 12, color: 'var(--soft)', marginBottom: 18, lineHeight: 1.5 }}>
+              all remaining tasks will be stacked starting from this time, in order.
+            </p>
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>start time</div>
+            <input
+              type="time" value={rescheduleDraft} onChange={e => setRescheduleDraft(e.target.value)}
+              autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
+              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
+            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => setRescheduleOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
+              <button onClick={rescheduleFrom} disabled={!rescheduleDraft} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: rescheduleDraft ? 'pointer' : 'not-allowed', opacity: rescheduleDraft ? 1 : 0.5 }}>reschedule</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Toast message={toast} />
     </>
