@@ -12,7 +12,6 @@ interface Subscription {
   endpoint: string
   p256dh: string
   auth: string
-  remind_at: string // "HH:MM"
 }
 
 export async function GET(req: NextRequest) {
@@ -29,20 +28,13 @@ export async function GET(req: NextRequest) {
 
   const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey)
 
-  // Current UTC hour:minute — find subscriptions whose remind_at falls in this hour
-  const now = new Date()
-  const currentHour = now.getUTCHours().toString().padStart(2, '0')
-
   const { data: subs, error } = await sb
     .from('push_subscriptions')
-    .select('endpoint, p256dh, auth, remind_at')
+    .select('endpoint, p256dh, auth')
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const toSend = (subs as Subscription[]).filter(s => {
-    const [h] = (s.remind_at ?? '08:00').split(':')
-    return h === currentHour
-  })
+  const toSend = (subs as Subscription[])
 
   const payload = JSON.stringify({
     title: 'haven',

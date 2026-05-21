@@ -14,9 +14,8 @@ function createSupabase() {
 // POST — save or update a push subscription + remind_at time
 export async function POST(req: NextRequest) {
   try {
-    const { subscription, remindAt } = await req.json() as {
+    const { subscription } = await req.json() as {
       subscription: { endpoint: string; keys: { p256dh: string; auth: string } }
-      remindAt: string // "HH:MM"
     }
 
     const sb = createSupabase()
@@ -29,7 +28,6 @@ export async function POST(req: NextRequest) {
         endpoint: subscription.endpoint,
         p256dh: subscription.keys.p256dh,
         auth: subscription.keys.auth,
-        remind_at: remindAt,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'user_id' }

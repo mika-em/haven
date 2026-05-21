@@ -311,7 +311,6 @@ function ProfilePageContent() {
 
   // Notifications
   const [notifEnabled,  setNotifEnabled]  = useState(false)
-  const [notifTime,     setNotifTime]     = useState('08:00')
   const [notifLoading,  setNotifLoading]  = useState(false)
   const [notifStatus,   setNotifStatus]   = useState<'idle' | 'saving' | 'saved' | 'denied' | 'unsupported'>('idle')
 
@@ -357,11 +356,10 @@ function ProfilePageContent() {
     if (typeof ag === 'number') setAvatarGradient(ag)
 
     // Load user settings (Supabase-first) + push subscription remind_at
-    const [{ data: cfg }, { data: pushSub }] = await Promise.all([
-      sb.from('user_settings').select('morning_routine,evening_routine,evening_cutoff').eq('user_id', user.id).maybeSingle(),
-      sb.from('push_subscriptions').select('remind_at').eq('user_id', user.id).maybeSingle(),
-    ])
-    if (pushSub?.remind_at) setNotifTime(pushSub.remind_at)
+    const { data: cfg } = await sb.from('user_settings')
+      .select('morning_routine,evening_routine,evening_cutoff')
+      .eq('user_id', user.id)
+      .maybeSingle()
 
     if (cfg) {
       if (Array.isArray(cfg.morning_routine) && cfg.morning_routine.length) setMorning(cfg.morning_routine)
@@ -522,7 +520,7 @@ function ProfilePageContent() {
         await fetch('/api/push/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ subscription: json, remindAt: notifTime }),
+          body: JSON.stringify({ subscription: json }),
         })
         setNotifEnabled(true)
         setNotifStatus('saved')
@@ -531,20 +529,6 @@ function ProfilePageContent() {
     } finally {
       setNotifLoading(false)
     }
-  }
-
-  async function handleNotifTimeChange(time: string) {
-    setNotifTime(time)
-    if (!notifEnabled) return
-    // Update remind_at in Supabase if already subscribed
-    const sub = await getExistingSubscription()
-    if (!sub) return
-    const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
-    fetch('/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subscription: json, remindAt: time }),
-    })
   }
 
   return (
@@ -732,22 +716,6 @@ function ProfilePageContent() {
                       </button>
                     </div>
 
-                    {/* Time picker row — only when enabled */}
-                    {notifEnabled && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
-                        <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
-                          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                        </svg>
-                        <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>remind me at</span>
-                        <input
-                          type="time"
-                          value={notifTime}
-                          onChange={e => handleNotifTimeChange(e.target.value)}
-                          style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
-                        />
-                      </div>
-                    )}
-
                     {/* Status hint */}
                     {notifStatus === 'saving' && (
                       <p style={{ fontSize: 11, color: 'var(--soft)', margin: '8px 0 0', opacity: 0.7 }}>saving…</p>
@@ -757,7 +725,7 @@ function ProfilePageContent() {
                     )}
                     {!notifEnabled && notifStatus === 'idle' && (
                       <p style={{ fontSize: 11, color: 'var(--soft)', margin: '8px 0 0', opacity: 0.6, lineHeight: 1.5 }}>
-                        get a daily push reminder to check your habits
+                        get a daily push at 8 AM to check your habits — works even when the app is closed
                       </p>
                     )}
                   </>
