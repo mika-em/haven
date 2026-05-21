@@ -157,6 +157,11 @@ button, a, [role="button"] {
 
 /* Bottom nav already handles safe-area-inset-bottom via inline style */
 
+@keyframes starPop {
+  from { opacity: 0; transform: scale(0.3); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
 @keyframes slideUp {
   from { transform: translateY(40px); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }

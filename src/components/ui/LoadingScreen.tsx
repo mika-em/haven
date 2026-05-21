@@ -45,7 +45,11 @@ export default function LoadingScreen({ onDone }: LoadingScreenProps) {
               lineHeight: 1,
             }}
           >
-            haven
+            haven<motion.span
+              animate={{ scale: [0.88, 1.12, 0.88] }}
+              transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+              style={{ fontSize: 22, verticalAlign: 'middle', display: 'inline-block', fontStyle: 'normal', marginLeft: 6 }}
+            >✦</motion.span>
           </motion.div>
 
           <motion.div

@@ -2,27 +2,28 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
-import { Sun, Leaf, Star, Moon } from 'lucide-react'
+import { Sun, Zap, Sprout, Moon, Heart } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-const TABS: { href: string; label: string; Icon: LucideIcon; color: string }[] = [
-  { href: '/today', label: 'today', Icon: Sun,  color: '#c87880' },
-  { href: '/move',  label: 'move',  Icon: Leaf, color: '#6a9a68' },
-  { href: '/grow',  label: 'grow',  Icon: Star, color: '#b8882a' },
-  { href: '/self',  label: 'self',  Icon: Moon, color: '#8858a8' },
+const TABS: { href: string; label: string; Icon: LucideIcon }[] = [
+  { href: '/today',        label: 'today',  Icon: Sun    },
+  { href: '/self',         label: 'self',   Icon: Moon   },
+  { href: '/grow',         label: 'grow',   Icon: Sprout },
+  { href: '/move',         label: 'move',   Icon: Zap    },
+  { href: '/affirmations', label: 'affirm', Icon: Heart  },
 ]
+
+const FG_ON  = 'rgba(138,88,104,0.80)'
+const FG_OFF = 'rgba(138,88,104,0.28)'
 
 export default function BottomNav() {
   const pathname = usePathname()
-  const [hovered, setHovered] = useState<string | null>(null)
 
-  const tabs = TABS.map(tab => {
-    const active = pathname === tab.href
-    const lit    = active || hovered === tab.href
-    const fg     = lit ? tab.color : 'rgba(138,88,104,0.32)'
-    return { ...tab, active, fg }
-  })
+  const tabs = TABS.map(tab => ({
+    ...tab,
+    active: pathname === tab.href,
+    fg: pathname === tab.href ? FG_ON : FG_OFF,
+  }))
 
   return (
     <>
@@ -40,20 +41,17 @@ export default function BottomNav() {
           <Link
             key={tab.href}
             href={tab.href}
-            onMouseEnter={() => setHovered(tab.href)}
-            onMouseLeave={() => setHovered(null)}
             style={{
               display: 'flex', alignItems: 'center', gap: 10,
               padding: '11px 20px', textDecoration: 'none',
               background: 'transparent',
-              borderLeft: `2px solid ${tab.active ? tab.fg : 'transparent'}`,
-              transition: 'border-color 0.15s',
+              borderLeft: `2px solid ${tab.active ? FG_ON : 'transparent'}`,
             }}
           >
-            <tab.Icon size={18} color={tab.fg} strokeWidth={1.7} style={{ transition: 'color 0.15s', flexShrink: 0 }} />
+            <tab.Icon size={18} color={tab.fg} strokeWidth={1.7} style={{ flexShrink: 0 }} />
             <span style={{
-              fontSize: 13, fontWeight: 500,
-              color: tab.fg, transition: 'color 0.15s',
+              fontSize: 13, fontWeight: tab.active ? 600 : 400,
+              color: tab.fg,
               fontFamily: 'DM Sans, sans-serif',
             }}>
               {tab.label}
@@ -70,23 +68,21 @@ export default function BottomNav() {
         borderTop: '1px solid var(--line)',
         paddingBottom: 'env(safe-area-inset-bottom)',
       }}>
-        <div style={{ maxWidth: 430, margin: '0 auto', display: 'flex', justifyContent: 'space-around', padding: '10px 8px 18px' }}>
+        <div style={{ maxWidth: 430, margin: '0 auto', display: 'flex', justifyContent: 'space-around', padding: '10px 4px 18px' }}>
           {tabs.map(tab => (
             <Link
               key={tab.href}
               href={tab.href}
-              onMouseEnter={() => setHovered(tab.href)}
-              onMouseLeave={() => setHovered(null)}
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-                padding: '4px 18px', borderRadius: 12, textDecoration: 'none',
+                padding: '4px 10px', borderRadius: 12, textDecoration: 'none',
                 background: 'transparent',
               }}
             >
-              <tab.Icon size={20} color={tab.fg} strokeWidth={1.7} style={{ transition: 'color 0.15s' }} />
+              <tab.Icon size={20} color={tab.fg} strokeWidth={1.7} />
               <span style={{
-                fontSize: 9, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase',
-                color: tab.fg, transition: 'color 0.15s',
+                fontSize: 9, fontWeight: tab.active ? 700 : 500, letterSpacing: '0.8px', textTransform: 'uppercase',
+                color: tab.fg,
               }}>
                 {tab.label}
               </span>

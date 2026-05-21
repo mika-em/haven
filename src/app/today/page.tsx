@@ -11,6 +11,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Sun, Star, Moon, Sparkles } from 'lucide-react'
+import { useAffirmations } from '@/lib/affirmations'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import IconBubble from '@/components/ui/IconBubble'
@@ -29,6 +30,7 @@ import Link from 'next/link'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
+import AffirmationBanner from '@/components/ui/AffirmationBanner'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -65,6 +67,26 @@ type ModalState =
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
 
 const TODAY = localDateStr()
+const YESTERDAY = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return localDateStr(d) })()
+
+const DAILY_TITLES = [
+  'a fresh start',
+  'today is yours',
+  'you\'ve got this',
+  'show up for yourself',
+  'this is your moment',
+  'rest and rise',
+  'let yourself bloom',
+  'you are becoming',
+  'be kind to yourself',
+  'step into your day',
+  'you deserve good things',
+  'you\'re doing beautifully',
+  'be here now',
+  'you are enough',
+  'make it count',
+]
+const DAILY_TITLE = DAILY_TITLES[Math.floor((Date.now() / 86400000)) % DAILY_TITLES.length]
 
 const FIXED_SECTIONS: SectionId[] = ['morning', 'main', 'evening']
 
@@ -108,7 +130,7 @@ function SwipeRow({ onComplete, done, children }: { onComplete: () => void; done
   const THRESHOLD = 72
   return (
     <div style={{ position: 'relative', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `rgba(120,168,112,${Math.min(swipeX / THRESHOLD, 1) * 0.22})`, display: 'flex', alignItems: 'center', paddingLeft: 18 }}>
+      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `rgba(196,120,128,${Math.min(swipeX / THRESHOLD, 1) * 0.18})`, display: 'flex', alignItems: 'center', paddingLeft: 18 }}>
         {swipeX > 16 && (
           <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--sage-d)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         )}
@@ -494,13 +516,16 @@ function Modal({ modal, onClose, onSaveCard }: {
 // ── Morning setup flow (5 steps: wake → sleep → intention → priorities → affirmation) ──
 
 type MorningSleep = 'great' | 'good' | 'okay' | 'poor'
-const SLEEP_OPTS: { id: MorningSleep; label: string }[] = [
-  { id: 'great', label: 'great' }, { id: 'good', label: 'good' },
-  { id: 'okay',  label: 'okay'  }, { id: 'poor', label: 'poor' },
+const SLEEP_OPTS: { id: MorningSleep; label: string; moon: string }[] = [
+  { id: 'great', label: 'great sleep',  moon: '🌕' },
+  { id: 'good',  label: 'good sleep',   moon: '🌔' },
+  { id: 'okay',  label: 'okay sleep',   moon: '🌓' },
+  { id: 'poor',  label: 'rough night',  moon: '🌑' },
 ]
 
-function MorningFlow({ initialWake, onDone }: {
+function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
   initialWake: string
+  yesterdayIntention?: string | null
   onDone: (data: { wakeTime: string; intention: string; priorities: string[]; sleep: MorningSleep; affirmation: string }) => void
 }) {
   const [step,        setStep]        = useState<1 | 2 | 3 | 4 | 5>(1)
@@ -511,9 +536,20 @@ function MorningFlow({ initialWake, onDone }: {
   const [p2, setP2] = useState('')
   const [p3, setP3] = useState('')
   const [affirmation, setAffirmation] = useState('')
+  const [affirmIdx,   setAffirmIdx]   = useState(0)
 
-  function finish() {
-    onDone({ wakeTime: wake || '07:30', intention: intent, priorities: [p1, p2, p3], sleep, affirmation })
+  const { affirmations, today: todayAffirm } = useAffirmations()
+
+  useEffect(() => {
+    if (affirmations.length > 0 && todayAffirm) {
+      const i = affirmations.indexOf(todayAffirm)
+      setAffirmIdx(i >= 0 ? i : 0)
+    }
+  }, [affirmations.length, todayAffirm]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function finish(overrideAffirm?: string) {
+    const chosen = overrideAffirm ?? affirmation
+    onDone({ wakeTime: wake || '07:30', intention: intent, priorities: [p1, p2, p3], sleep, affirmation: chosen })
   }
 
   const inputSt: React.CSSProperties = {
@@ -540,7 +576,6 @@ function MorningFlow({ initialWake, onDone }: {
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px', animation: 'fadeIn 0.45s ease both' }}>
-      {/* Step dots */}
       <div style={{ display: 'flex', gap: 6, marginBottom: 44 }}>
         {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
           <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
@@ -566,7 +601,7 @@ function MorningFlow({ initialWake, onDone }: {
               style={{ ...primaryBtn, background: wake ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(196,120,128,0.3)', cursor: wake ? 'pointer' : 'not-allowed' }}>
               next
             </button>
-            <button onClick={finish} style={skipBtn}>skip setup</button>
+            <button onClick={() => finish()} style={skipBtn}>skip morning check-in</button>
           </>
         )}
 
@@ -579,35 +614,42 @@ function MorningFlow({ initialWake, onDone }: {
               how was your sleep last night?
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-              {SLEEP_OPTS.map(({ id, label }) => (
+              {SLEEP_OPTS.map(({ id, label, moon }) => (
                 <button key={id} onClick={() => setSleep(id)}
-                  style={{ padding: '13px 16px', borderRadius: 14, border: `1.5px solid ${id === sleep ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.15)'}`, background: id === sleep ? 'rgba(238,200,200,0.3)' : 'var(--glass)', fontSize: 15, color: id === sleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === sleep ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
-                  {label}
+                  style={{ padding: '13px 18px', borderRadius: 14, border: `1.5px solid ${id === sleep ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.15)'}`, background: id === sleep ? 'rgba(238,200,200,0.3)' : 'var(--glass)', fontSize: 15, color: id === sleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === sleep ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ fontSize: 22 }}>{moon}</span>
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
             <button onClick={() => setStep(3)} style={primaryBtn}>next</button>
-            <button onClick={finish} style={skipBtn}>skip</button>
+            <button onClick={() => finish()} style={skipBtn}>skip</button>
           </>
         )}
 
         {step === 3 && (
           <>
             <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
-              today&apos;s intention
+              who do you want to be today?
             </h1>
-            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
-              what do you want to carry with you today?
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: yesterdayIntention ? 14 : 24, lineHeight: 1.5, textAlign: 'center' }}>
+              describe the person you&apos;re choosing to be
             </p>
+            {yesterdayIntention && (
+              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(196,120,128,0.12)', borderRadius: 14, padding: '12px 16px', marginBottom: 20 }}>
+                <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'rgba(196,120,128,0.5)', marginBottom: 6 }}>last night you said</div>
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', margin: 0, lineHeight: 1.5 }}>{yesterdayIntention}</p>
+              </div>
+            )}
             <textarea
               value={intent} onChange={e => setIntent(e.target.value)}
-              placeholder="I intend to..." rows={3} autoFocus
+              placeholder="Today I choose to be someone who..." rows={3} autoFocus
               autoCapitalize="none" enterKeyHint="next"
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setStep(4) } }}
               style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 }}
             />
             <button onClick={() => setStep(4)} style={primaryBtn}>
-              {intent.trim() ? 'set intention' : 'skip'}
+              {intent.trim() ? 'set identity' : 'skip'}
             </button>
           </>
         )}
@@ -615,12 +657,12 @@ function MorningFlow({ initialWake, onDone }: {
         {step === 4 && (
           <>
             <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
-              top 3 for today
+              your 3 commitments
             </h1>
             <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
-              what are the three most important things?
+              what will you hold yourself to today?
             </p>
-            {([{ val: p1, set: setP1, ph: 'first priority...' }, { val: p2, set: setP2, ph: 'second priority...' }, { val: p3, set: setP3, ph: 'third priority...' }]).map(({ val, set, ph }, i) => (
+            {([{ val: p1, set: setP1, ph: 'first commitment...' }, { val: p2, set: setP2, ph: 'second commitment...' }, { val: p3, set: setP3, ph: 'third commitment...' }]).map(({ val, set, ph }, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                 <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(196,120,128,0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
                 <input value={val} onChange={e => set(e.target.value)} placeholder={ph} autoFocus={i === 0}
@@ -632,27 +674,49 @@ function MorningFlow({ initialWake, onDone }: {
             ))}
             <div style={{ marginTop: 12 }} />
             <button onClick={() => setStep(5)} style={primaryBtn}>next</button>
-            <button onClick={finish} style={skipBtn}>skip</button>
+            <button onClick={() => finish()} style={skipBtn}>skip</button>
           </>
         )}
 
         {step === 5 && (
           <>
             <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
-              your word for today
+              your affirmation
             </h1>
             <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
-              an affirmation or word to anchor your morning
+              carry this with you today
             </p>
-            <input
-              value={affirmation} onChange={e => setAffirmation(e.target.value)}
-              placeholder="e.g. I am enough. I choose calm. Present." autoFocus
-              autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
-              onKeyDown={e => { if (e.key === 'Enter') finish() }}
-              style={{ ...inputSt, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, marginBottom: 20 }}
-            />
-            <button onClick={finish} style={primaryBtn}>let&apos;s go</button>
-            <button onClick={finish} style={skipBtn}>skip</button>
+            {affirmations.length > 0 ? (
+              <>
+                <div style={{ position: 'relative', background: 'var(--glass)', backdropFilter: 'blur(16px)', borderRadius: 20, padding: '28px 24px', marginBottom: 16, minHeight: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(196,120,128,0.12)' }}>
+                  <div style={{ position: 'absolute', top: 12, right: 16, fontSize: 10, color: 'var(--soft)', opacity: 0.5 }}>
+                    {affirmIdx + 1} / {affirmations.length}
+                  </div>
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: 'var(--plum)', lineHeight: 1.6, margin: 0, textAlign: 'center' }}>
+                    {affirmations[affirmIdx]}
+                  </p>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginBottom: 24 }}>
+                  <button onClick={() => setAffirmIdx(i => (i - 1 + affirmations.length) % affirmations.length)}
+                    style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(196,120,128,0.22)', background: 'var(--glass)', cursor: 'pointer', fontSize: 16, color: 'var(--mauve)' }}>←</button>
+                  <button onClick={() => setAffirmIdx(i => (i + 1) % affirmations.length)}
+                    style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(196,120,128,0.22)', background: 'var(--glass)', cursor: 'pointer', fontSize: 16, color: 'var(--mauve)' }}>→</button>
+                </div>
+                <button onClick={() => finish(affirmations[affirmIdx])} style={primaryBtn}>carry this with me ✦</button>
+              </>
+            ) : (
+              <>
+                <input
+                  value={affirmation} onChange={e => setAffirmation(e.target.value)}
+                  placeholder="I am..." autoFocus
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                  onKeyDown={e => { if (e.key === 'Enter') finish() }}
+                  style={{ ...inputSt, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, marginBottom: 20 }}
+                />
+                <button onClick={() => finish()} style={primaryBtn}>let&apos;s go ✦</button>
+              </>
+            )}
+            <button onClick={() => finish()} style={skipBtn}>skip</button>
           </>
         )}
 
@@ -684,6 +748,7 @@ export default function TodayPage() {
   const [generating, setGenerating]   = useState(false)
   const [loaded, setLoaded]           = useState(false)
   const [affirmation, setAffirmation] = useState('')
+  const [yesterdayIntention, setYesterdayIntention] = useState<string | null>(null)
 
   // Quick-capture tasks + top 3 priorities — scoped to today, localStorage only
   const [quickTasks,       setQuickTasks]       = useState<QuickTask[]>([])
@@ -743,6 +808,10 @@ export default function TodayPage() {
         }
         // Affirmation
         if (s[`affirmation_${TODAY}`]) setAffirmation(s[`affirmation_${TODAY}`])
+
+        // Yesterday's evening intention
+        const cached = s.intentionTomorrow
+        if (cached?.date === YESTERDAY && cached?.text) setYesterdayIntention(cached.text)
 
         // Wake time — show morning flow if not yet set today and it's still morning
         const todayWake = s[`wakeTime_${TODAY}`]
@@ -823,7 +892,11 @@ export default function TodayPage() {
         }
       }
 
-      const { data } = await sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time').eq('user_id', user.id).eq('date', TODAY).maybeSingle()
+      const [{ data }, { data: erYest }] = await Promise.all([
+        sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
+      ])
+      if (erYest?.intention_tomorrow) setYesterdayIntention(erYest.intention_tomorrow as string)
       if (!data) return
       if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur))))
       if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
@@ -1179,13 +1252,15 @@ export default function TodayPage() {
       `}</style>
 
       {showMorningFlow && isViewingToday && (
-        <MorningFlow initialWake={morningInitialWake} onDone={handleMorningFlowDone} />
+        <MorningFlow initialWake={morningInitialWake} yesterdayIntention={yesterdayIntention} onDone={handleMorningFlowDone} />
       )}
 
       <div className="min-h-screen pb-28">
         <TopNav />
         <main className="page-main" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 80px)' }}>
           <div style={{ paddingTop: 80 }}>
+
+            <AffirmationBanner />
 
             {/* Greeting + date nav */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22 }}>
@@ -1195,7 +1270,7 @@ export default function TodayPage() {
                 </div>
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
                   {isViewingToday
-                    ? <>good to see you{userName ? <>, <em style={{ color: 'var(--rose)' }}>{userName}</em></> : ''}</>
+                    ? <>{userName ? <><em style={{ color: 'var(--rose)' }}>{userName}</em>, {DAILY_TITLE} <span style={{ color: 'var(--mauve)', fontSize: 19, display: 'inline-block', animation: 'starPop 0.6s cubic-bezier(0.34,1.56,0.64,1) both' }}>✦</span></> : <>{DAILY_TITLE} <span style={{ color: 'var(--mauve)', fontSize: 19, display: 'inline-block', animation: 'starPop 0.6s cubic-bezier(0.34,1.56,0.64,1) both' }}>✦</span></>}</>
                     : <em style={{ color: isViewingPast ? 'var(--soft)' : 'var(--rose)' }}>{formatNavDate(viewDate)}</em>
                   }
                 </div>

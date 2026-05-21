@@ -19,6 +19,8 @@ export interface CheckIn {
   bodyLocations?: string[]  // where in the body tension is felt
   bodyFeelAfter?: BodyFeel  // re-rated after breathing
   highlight?: string
+  smile?: string
+  need?: 'rest' | 'focus' | 'movement' | 'connection'
 }
 
 export interface WheelEntry {

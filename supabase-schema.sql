@@ -269,8 +269,17 @@ create table if not exists push_subscriptions (
 alter table push_subscriptions enable row level security;
 create policy "Users manage own push subscriptions" on push_subscriptions for all using (auth.uid() = user_id);
 
+-- MIGRATIONS — affirmations stored in user_settings for cross-device sync
+alter table user_settings add column if not exists affirmations       jsonb not null default '[]';
+alter table user_settings add column if not exists pinned_affirmation text;
+
 -- MIGRATIONS — check-in body scan + highlight fields
 alter table check_ins add column if not exists body_feel      text;
 alter table check_ins add column if not exists body_locations jsonb not null default '[]';
 alter table check_ins add column if not exists body_feel_after text;
 alter table check_ins add column if not exists highlight       text not null default '';
+alter table check_ins add column if not exists smile          text not null default '';
+alter table check_ins add column if not exists need           text;
+
+-- MIGRATIONS — evening reflection tomorrow intention
+alter table evening_reflections add column if not exists intention_tomorrow text not null default '';

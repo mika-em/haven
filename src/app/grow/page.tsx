@@ -13,6 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
+import AffirmationBanner from '@/components/ui/AffirmationBanner'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -55,31 +56,31 @@ interface ReadingItem {
 // ── Style maps ────────────────────────────────────────────────────────────────
 
 const STAGE_STYLE: Record<GrowStage, { bg: string; color: string; label: string; next: GrowStage }> = {
-  exploring:  { bg: 'rgba(168,184,208,0.3)',  color: '#4868a8',        label: 'exploring',  next: 'learning'   },
-  learning:   { bg: 'rgba(200,168,112,0.35)', color: '#987020',        label: 'learning',   next: 'practicing' },
-  practicing: { bg: 'rgba(168,187,160,0.4)',  color: '#487850',        label: 'practicing', next: 'done'       },
-  done:       { bg: 'rgba(61,40,48,0.08)',    color: 'var(--soft)',    label: 'done',       next: 'exploring'  },
+  exploring:  { bg: 'rgba(168,184,208,0.28)', color: 'rgba(108,78,138,0.78)', label: 'exploring',  next: 'learning'   },
+  learning:   { bg: 'rgba(200,168,112,0.35)', color: '#987020',               label: 'learning',   next: 'practicing' },
+  practicing: { bg: 'rgba(238,200,200,0.32)', color: 'rgba(196,120,128,0.9)', label: 'practicing', next: 'done'       },
+  done:       { bg: 'rgba(61,40,48,0.08)',    color: 'var(--soft)',           label: 'done',       next: 'exploring'  },
 }
 
 const CATEGORY_STYLE: Record<GrowCategory, { color: string; bg: string; label: string }> = {
-  work:     { color: '#4868a8',        bg: 'rgba(168,184,208,0.25)', label: 'work'     },
-  personal: { color: '#b85868',        bg: 'rgba(238,200,200,0.4)',  label: 'personal' },
-  health:   { color: '#487850',        bg: 'rgba(168,187,160,0.3)',  label: 'health'   },
-  creative: { color: '#987020',        bg: 'rgba(200,168,112,0.3)',  label: 'creative' },
-  other:    { color: 'var(--soft)',    bg: 'rgba(61,40,48,0.06)',    label: 'other'    },
+  work:     { color: 'rgba(108,78,138,0.78)', bg: 'rgba(168,184,208,0.25)', label: 'work'     },
+  personal: { color: '#b85868',               bg: 'rgba(238,200,200,0.4)',  label: 'personal' },
+  health:   { color: 'rgba(196,120,128,0.9)', bg: 'rgba(238,200,200,0.25)', label: 'health'   },
+  creative: { color: '#987020',               bg: 'rgba(200,168,112,0.3)',  label: 'creative' },
+  other:    { color: 'var(--soft)',           bg: 'rgba(61,40,48,0.06)',    label: 'other'    },
 }
 
 const READ_STATUS_STYLE: Record<ReadStatus, { label: string; color: string; bg: string; next: ReadStatus }> = {
-  want:    { label: 'want to read', color: 'var(--soft)', bg: 'rgba(61,40,48,0.06)',    next: 'reading' },
-  reading: { label: 'reading',      color: '#987020',     bg: 'rgba(200,168,112,0.3)',  next: 'done'    },
-  done:    { label: 'done',         color: '#487850',     bg: 'rgba(168,187,160,0.3)',  next: 'want'    },
+  want:    { label: 'want to read', color: 'var(--soft)',               bg: 'rgba(61,40,48,0.06)',    next: 'reading' },
+  reading: { label: 'reading',      color: '#987020',                   bg: 'rgba(200,168,112,0.3)',  next: 'done'    },
+  done:    { label: 'done',         color: 'rgba(196,120,128,0.9)',     bg: 'rgba(238,200,200,0.25)', next: 'want'    },
 }
 
 const READ_TYPE_STYLE: Record<ReadType, { label: string; color: string }> = {
-  book:    { label: 'book',    color: '#4868a8' },
-  article: { label: 'article', color: '#b85868' },
-  course:  { label: 'course',  color: '#987020' },
-  podcast: { label: 'podcast', color: '#487850' },
+  book:    { label: 'book',    color: 'rgba(108,78,138,0.78)' },
+  article: { label: 'article', color: '#b85868'               },
+  course:  { label: 'course',  color: '#987020'               },
+  podcast: { label: 'podcast', color: 'rgba(196,120,128,0.9)' },
 }
 
 // ── Week helpers ──────────────────────────────────────────────────────────────
@@ -311,10 +312,10 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
             disabled={showDoneState}
             style={{
               padding: '5px 10px', borderRadius: 10, cursor: showDoneState ? 'default' : 'pointer',
-              border: `1.5px solid ${showDoneState ? 'var(--sage-d)' : 'rgba(196,120,128,0.22)'}`,
-              background: showDoneState ? 'rgba(168,187,160,0.35)' : 'transparent',
+              border: `1.5px solid ${showDoneState ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.22)'}`,
+              background: showDoneState ? 'rgba(238,200,200,0.32)' : 'transparent',
               fontSize: 10, fontWeight: 600, letterSpacing: '0.4px',
-              color: showDoneState ? 'var(--sage-d)' : 'var(--soft)',
+              color: showDoneState ? 'rgba(196,120,128,0.9)' : 'var(--soft)',
               fontFamily: 'DM Sans, sans-serif',
               display: 'flex', alignItems: 'center', gap: 4,
               transition: 'all 0.25s',
@@ -373,7 +374,7 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
               return <span style={{ fontSize: 10, color: overdue ? 'var(--rose)' : 'var(--soft)', letterSpacing: '0.3px' }}>→ {text}</span>
             })()}
             {milestones.length > 0 && (
-              <span style={{ fontSize: 10, fontWeight: 600, color: allDone ? '#487850' : 'var(--soft)' }}>
+              <span style={{ fontSize: 10, fontWeight: 600, color: allDone ? 'rgba(196,120,128,0.9)' : 'var(--soft)' }}>
                 {doneCount}/{milestones.length} steps
               </span>
             )}
@@ -402,7 +403,7 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
             <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
               <button
                 onClick={() => onToggleMilestone(m.id)}
-                style={{ width: 16, height: 16, borderRadius: 5, flexShrink: 0, border: m.done ? 'none' : '1.5px solid rgba(196,120,128,0.35)', background: m.done ? '#487850' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                style={{ width: 16, height: 16, borderRadius: 5, flexShrink: 0, border: m.done ? 'none' : '1.5px solid rgba(196,120,128,0.35)', background: m.done ? 'rgba(196,120,128,0.75)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
               >
                 {m.done && (
                   <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -486,8 +487,8 @@ function ReadingItemRow({ item, editing, onEdit, onDelete, onAdvanceStatus }: {
 
 function WinRow({ win, editing, onDelete }: { win: Win; editing: boolean; onDelete: () => void }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 14px', borderRadius: 14, marginBottom: 6, background: 'linear-gradient(135deg, rgba(168,187,160,0.18), rgba(200,168,112,0.1))', border: '1px solid rgba(168,187,160,0.25)' }}>
-      <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--sage-d)', flexShrink: 0, marginTop: 6, opacity: 0.7 }} />
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 14px', borderRadius: 14, marginBottom: 6, background: 'linear-gradient(135deg, rgba(238,200,200,0.14), rgba(200,168,112,0.08))', border: '1px solid rgba(196,120,128,0.14)' }}>
+      <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'rgba(196,120,128,0.55)', flexShrink: 0, marginTop: 6, opacity: 0.8 }} />
       <div style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4, flex: 1 }}>{win.text}</div>
       {editing && (
         <button onClick={onDelete} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.4)', cursor: 'pointer', padding: '0 4px', display: 'flex', alignItems: 'center' }}>
@@ -905,6 +906,8 @@ export default function GrowPage() {
         <TopNav />
         <main className="page-main">
 
+          <AffirmationBanner />
+
           {/* Greeting */}
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>grow</div>
@@ -1031,7 +1034,7 @@ export default function GrowPage() {
             title="small wins this week"
             action={
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                {thisWeekWins.length > 0 && <span style={{ fontSize: 10, color: 'var(--sage-d)', fontWeight: 600 }}>{thisWeekWins.length} this week</span>}
+                {thisWeekWins.length > 0 && <span style={{ fontSize: 10, color: 'rgba(196,120,128,0.75)', fontWeight: 600 }}>{thisWeekWins.length} this week</span>}
                 <EditToggle editing={winsEditing} onToggle={() => setWinsEditing(e => !e)} />
               </div>
             }

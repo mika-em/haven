@@ -10,6 +10,7 @@ import SectionHeader from '@/components/ui/SectionHeader'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import { Toast, useToast } from '@/components/ui/Toast'
+import AffirmationBanner from '@/components/ui/AffirmationBanner'
 import { ICONS } from '@/lib/icons'
 import { tryCreateClient } from '@/lib/supabase'
 import { localDateStr } from '@/lib/schedule'
@@ -168,7 +169,7 @@ function HabitRow({ h, onToggle }: { h: Habit; onToggle: () => void }) {
       onClick={handleToggle}
       style={{
         display: 'flex', alignItems: 'center', gap: 12,
-        background: h.done ? 'rgba(168,187,160,0.14)' : 'var(--glass)',
+        background: h.done ? 'rgba(238,200,200,0.14)' : 'var(--glass)',
         backdropFilter: 'blur(12px)',
         borderRadius: 14, padding: '11px 14px',
         cursor: 'pointer', transition: 'background 0.2s',
@@ -180,7 +181,7 @@ function HabitRow({ h, onToggle }: { h: Habit; onToggle: () => void }) {
       </div>
 
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', textDecoration: h.done ? 'line-through' : 'none', textDecorationColor: 'rgba(168,187,160,0.6)', opacity: h.done ? 0.6 : 1 }}>{h.name}</div>
+        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', textDecoration: h.done ? 'line-through' : 'none', textDecorationColor: 'rgba(196,120,128,0.4)', opacity: h.done ? 0.6 : 1 }}>{h.name}</div>
         {h.streak > 0 && (
           <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>
             <strong style={{ color: 'var(--gold)' }}>{h.streak}</strong> day streak
@@ -1178,10 +1179,12 @@ export default function MovePage() {
         <TopNav />
         <main className="page-main">
 
+          <AffirmationBanner />
+
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>move</div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-              body &amp; <em style={{ color: 'var(--sage-d)' }}>habits</em>
+              body &amp; <em style={{ color: 'var(--mauve)' }}>movement</em>
             </div>
           </div>
 

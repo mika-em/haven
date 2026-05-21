@@ -385,12 +385,13 @@ function ProfilePageContent() {
         .map(h => ({ id: h.id, name: h.name, iconIdx: parseInt(h.icon) || 0, streak: h.streak })))
     }
 
-    // Load day log (past 30 days that have schedule data)
+    // Load day log — past dates only, with at least some content
     const { data: schedules } = await sb.from('schedules')
       .select('date,energy,intention,sections')
       .eq('user_id', user.id)
+      .lte('date', TODAY)
       .order('date', { ascending: false })
-      .limit(60)
+      .limit(90)
     if (schedules) {
       setDayLog((schedules as { date: string; energy: string | null; intention: string | null; sections: { id: string; cards: { done: boolean }[] }[] | null }[])
         .map(r => {
@@ -407,7 +408,8 @@ function ProfilePageContent() {
             eveningDone: (secs.find(s => s.id === 'evening')?.cards ?? []).every(c => c.done) &&
                          (secs.find(s => s.id === 'evening')?.cards ?? []).length > 0,
           }
-        }))
+        })
+        .filter(e => e.tasksTotal > 0 || e.energy || e.intention))
     }
     setHistoryReady(true)
   }

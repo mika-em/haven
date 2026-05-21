@@ -8,7 +8,7 @@ import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
-import BottomModal from '@/components/ui/BottomModal'
+import AffirmationBanner from '@/components/ui/AffirmationBanner'
 import WheelChart from '@/components/ui/WheelChart'
 import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
 import {
@@ -104,21 +104,6 @@ function getSnapshot(): Snapshot | null {
 
 // ── Shared small UI ───────────────────────────────────────────────────────────
 
-function ModalField({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 7 }}>{label}</div>
-      {children}
-    </div>
-  )
-}
-
-const fieldStyle: React.CSSProperties = {
-  width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)',
-  borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
-  fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
-  WebkitAppearance: 'none', appearance: 'none',
-}
 
 // ── Body scan check-in (EMDR-inspired somatic awareness flow) ─────────────────
 
@@ -193,178 +178,387 @@ function BreathGuide({ onDone }: { onDone: () => void }) {
   )
 }
 
-function BodyScanCheckIn({
-  todayCI, ciMood, setCiMood, ciEnergy, setCiEnergy, ciSleep, setCiSleep,
-  ciGratitudes, setCiGratitudes, ciNote, setCiNote,
-  ciBodyFeel, setCiBodyFeel, ciBodyLocations, setCiBodyLocations,
-  ciBodyFeelAfter, setCiBodyFeelAfter, ciHighlight, setCiHighlight,
-  onClose, onSave,
-}: {
-  todayCI: boolean
-  ciMood: MoodId; setCiMood: (v: MoodId) => void
-  ciEnergy: number; setCiEnergy: (v: number) => void
-  ciSleep: SleepQ; setCiSleep: (v: SleepQ) => void
-  ciGratitudes: string[]; setCiGratitudes: (v: string[]) => void
-  ciNote: string; setCiNote: (v: string) => void
-  ciBodyFeel: BodyFeel; setCiBodyFeel: (v: BodyFeel) => void
-  ciBodyLocations: string[]; setCiBodyLocations: (v: string[]) => void
-  ciBodyFeelAfter: BodyFeel | null; setCiBodyFeelAfter: (v: BodyFeel | null) => void
-  ciHighlight: string; setCiHighlight: (v: string) => void
-  onClose: () => void; onSave: () => void
-}) {
-  const [breathStep, setBreathStep] = useState<'idle' | 'breathing' | 'rerate'>('idle')
+// ── Shared fullscreen flow styles ─────────────────────────────────────────────
 
-  function toggleLocation(loc: string) {
-    setCiBodyLocations(
-      ciBodyLocations.includes(loc)
-        ? ciBodyLocations.filter(l => l !== loc)
-        : [...ciBodyLocations, loc]
-    )
+const flowInput: React.CSSProperties = {
+  width: '100%', background: 'var(--glass)', backdropFilter: 'blur(16px)',
+  border: '1px solid rgba(196,120,128,0.15)', borderRadius: 14,
+  padding: '13px 16px', fontSize: 16, color: 'var(--plum)', outline: 'none',
+  fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+  WebkitAppearance: 'none', appearance: 'none',
+}
+const flowPrimary: React.CSSProperties = {
+  width: '100%', padding: '14px', borderRadius: 16, border: 'none',
+  background: 'linear-gradient(135deg, var(--rose), var(--mauve))',
+  color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 15,
+  fontWeight: 600, cursor: 'pointer', marginBottom: 12,
+}
+const flowSkip: React.CSSProperties = {
+  width: '100%', background: 'none', border: 'none', fontSize: 12,
+  color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif',
+  textAlign: 'center',
+}
+
+type NeedOpt = 'rest' | 'focus' | 'movement' | 'connection'
+const NEED_OPTS: { id: NeedOpt; label: string; emoji: string }[] = [
+  { id: 'rest',       label: 'rest',       emoji: '🌙' },
+  { id: 'focus',      label: 'focus',      emoji: '🎯' },
+  { id: 'movement',   label: 'movement',   emoji: '🌿' },
+  { id: 'connection', label: 'connection', emoji: '🤝' },
+]
+
+function DailyCheckInFlow({
+  existing, onDone, onCancel,
+}: {
+  existing: CheckIn | null
+  onDone: (data: {
+    mood: MoodId; energy: number; sleep: SleepQ
+    bodyFeel: BodyFeel; bodyLocations?: string[]; bodyFeelAfter?: BodyFeel
+    highlight?: string; smile?: string; need?: NeedOpt; note: string
+  }) => void
+  onCancel: () => void
+}) {
+  const [step,          setStep]          = useState(1)
+  const [mood,          setMood]          = useState<MoodId>(existing?.mood ?? 'good')
+  const [energy,        setEnergy]        = useState(existing?.energy ?? 3)
+  const [bodyFeel,      setBodyFeel]      = useState<BodyFeel>(existing?.bodyFeel ?? 'neutral')
+  const [bodyLocations, setBodyLocations] = useState<string[]>(existing?.bodyLocations ?? [])
+  const [bodyFeelAfter, setBodyFeelAfter] = useState<BodyFeel | null>(existing?.bodyFeelAfter ?? null)
+  const [breathSub,     setBreathSub]     = useState<'idle' | 'breathing' | 'rerate'>('idle')
+  const [highlight,     setHighlight]     = useState(existing?.highlight ?? '')
+  const [smile,         setSmile]         = useState(existing?.smile ?? '')
+  const [need,          setNeed]          = useState<NeedOpt | null>((existing?.need ?? null) as NeedOpt | null)
+  const [note,          setNote]          = useState(existing?.note ?? '')
+
+  const TOTAL = 7
+
+  function next() { setStep(s => s + 1) }
+  function back() {
+    if (step === 1) { onCancel(); return }
+    if (step === 3 && breathSub !== 'idle') { setBreathSub('idle'); return }
+    setStep(s => s - 1)
+  }
+  function finish() {
+    onDone({
+      mood, energy, sleep: existing?.sleep ?? 'good',
+      bodyFeel, bodyLocations: bodyLocations.length ? bodyLocations : undefined,
+      bodyFeelAfter: bodyFeelAfter ?? undefined,
+      highlight: highlight.trim() || undefined,
+      smile: smile.trim() || undefined,
+      need: need ?? undefined,
+      note: note.trim(),
+    })
+  }
+  function toggleLoc(loc: string) {
+    setBodyLocations(prev => prev.includes(loc) ? prev.filter(l => l !== loc) : [...prev, loc])
   }
 
+  const bfColors: Record<BodyFeel, { border: string; bg: string }> = {
+    tense:   { border: 'rgba(196,120,128,0.7)', bg: 'rgba(238,200,200,0.4)' },
+    neutral: { border: 'rgba(168,184,208,0.6)', bg: 'rgba(168,184,208,0.2)' },
+    relaxed: { border: 'rgba(168,184,208,0.55)', bg: 'rgba(168,184,208,0.18)' },
+  }
+
+  const FlowH = ({ children }: { children: React.ReactNode }) => (
+    <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>{children}</h1>
+  )
+  const FlowSub = ({ children }: { children: React.ReactNode }) => (
+    <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>{children}</p>
+  )
+
   return (
-    <BottomModal title={todayCI ? 'edit check-in' : "today's check-in"} onClose={onClose} onSave={onSave}>
-      <ModalField label="mood">
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {(Object.entries(MOOD_STYLE) as [MoodId, typeof MOOD_STYLE[MoodId]][]).map(([id, ms]) => (
-            <button key={id} type="button" onClick={() => setCiMood(id)} style={{ padding: '7px 14px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${id === ciMood ? ms.color : 'var(--line)'}`, background: id === ciMood ? ms.bg : 'var(--field)', fontSize: 12, fontWeight: 500, color: id === ciMood ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-              {ms.label}
-            </button>
-          ))}
-        </div>
-      </ModalField>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 32px 32px', overflowY: 'auto', animation: 'fadeIn 0.4s ease both' }}>
+      <style>{`@keyframes fadeIn { from { opacity:0 } to { opacity:1 } }`}</style>
 
-      <ModalField label="energy level">
-        <div style={{ display: 'flex', gap: 7 }}>
-          {[1,2,3,4,5].map(n => (
-            <button key={n} type="button" onClick={() => setCiEnergy(n)} style={{ width: 36, height: 36, borderRadius: '50%', cursor: 'pointer', border: `1.5px solid ${n <= ciEnergy ? 'var(--rose)' : 'var(--line)'}`, background: n <= ciEnergy ? 'rgba(196,120,128,0.18)' : 'var(--field)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 700, color: n <= ciEnergy ? 'var(--rose)' : 'var(--soft)', transition: 'all 0.15s' }}>
-              {n}
-            </button>
-          ))}
-        </div>
-      </ModalField>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 40 }}>
+        {Array.from({ length: TOTAL }).map((_, i) => (
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
+        ))}
+      </div>
+      <button onClick={back}     style={{ position: 'absolute', top: 24, left: 24,  background: 'none', border: 'none', fontSize: 20, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>←</button>
+      <button onClick={onCancel} style={{ position: 'absolute', top: 24, right: 24, background: 'none', border: 'none', fontSize: 18, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>✕</button>
 
-      <ModalField label="sleep last night">
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {(['great', 'good', 'okay', 'poor'] as SleepQ[]).map(s => (
-            <button key={s} type="button" onClick={() => setCiSleep(s)} style={{ padding: '7px 13px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${s === ciSleep ? 'var(--rose)' : 'var(--line)'}`, background: s === ciSleep ? 'rgba(238,200,200,0.4)' : 'var(--field)', fontSize: 11, fontWeight: 500, color: s === ciSleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-              {SLEEP_LABELS[s]}
-            </button>
-          ))}
-        </div>
-      </ModalField>
+      <div style={{ width: '100%', maxWidth: 320 }}>
 
-      {/* ── Body scan ── */}
-      <ModalField label="body scan">
-        <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8, lineHeight: 1.5 }}>
-          how does your body feel right now?
-        </div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: ciBodyFeel === 'tense' ? 14 : 0 }}>
-          {(['tense', 'neutral', 'relaxed'] as BodyFeel[]).map(bf => {
-            const colors: Record<BodyFeel, { border: string; bg: string; text: string }> = {
-              tense:   { border: 'rgba(196,120,128,0.7)', bg: 'rgba(238,200,200,0.4)',    text: 'var(--plum)' },
-              neutral: { border: 'rgba(168,184,208,0.6)', bg: 'rgba(168,184,208,0.2)',    text: 'var(--plum)' },
-              relaxed: { border: 'rgba(120,168,112,0.6)', bg: 'rgba(168,187,160,0.25)',   text: 'var(--plum)' },
-            }
-            const c = colors[bf]
-            const sel = bf === ciBodyFeel
-            return (
-              <button key={bf} type="button" onClick={() => { setCiBodyFeel(bf); if (bf !== 'tense') { setCiBodyLocations([]); setBreathStep('idle'); setCiBodyFeelAfter(null) } }}
-                style={{ flex: 1, padding: '8px 6px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${sel ? c.border : 'var(--line)'}`, background: sel ? c.bg : 'var(--field)', fontSize: 12, fontWeight: 500, color: sel ? c.text : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-                {bf}
-              </button>
-            )
-          })}
-        </div>
-
-        {ciBodyFeel === 'tense' && (
+        {step === 1 && (
           <>
-            {breathStep === 'idle' && (
-              <>
-                <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>where are you feeling it?</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-                  {BODY_LOCATIONS.map(loc => {
-                    const sel = ciBodyLocations.includes(loc)
-                    return (
-                      <button key={loc} type="button" onClick={() => toggleLocation(loc)}
-                        style={{ padding: '5px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${sel ? 'rgba(196,120,128,0.7)' : 'var(--line)'}`, background: sel ? 'rgba(238,200,200,0.35)' : 'var(--field)', fontSize: 11, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-                        {loc}
-                      </button>
-                    )
-                  })}
-                </div>
-                <button type="button" onClick={() => setBreathStep('breathing')}
-                  style={{ width: '100%', padding: '10px', borderRadius: 12, border: '1px solid rgba(196,120,128,0.3)', background: 'rgba(238,200,200,0.15)', color: 'var(--rose)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                  <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10z"/><path d="M12 8v4l3 3"/></svg>
-                  take a breath with me
+            <FlowH>how are you feeling?</FlowH>
+            <FlowSub>check in with yourself honestly</FlowSub>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {(Object.entries(MOOD_STYLE) as [MoodId, typeof MOOD_STYLE[MoodId]][]).map(([id, ms]) => (
+                <button key={id} onClick={() => { setMood(id); next() }}
+                  style={{ padding: '14px 18px', borderRadius: 14, border: `1.5px solid ${id === mood ? ms.color : 'rgba(196,120,128,0.15)'}`, background: id === mood ? ms.bg : 'var(--glass)', fontSize: 15, color: id === mood ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === mood ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
+                  {ms.label}
                 </button>
-              </>
-            )}
+              ))}
+            </div>
+          </>
+        )}
 
-            {breathStep === 'breathing' && (
-              <BreathGuide onDone={() => setBreathStep('rerate')} />
-            )}
+        {step === 2 && (
+          <>
+            <FlowH>energy level</FlowH>
+            <FlowSub>how much energy do you have right now?</FlowSub>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 20 }}>
+              {[1, 2, 3, 4, 5].map(n => (
+                <button key={n} onClick={() => { setEnergy(n); next() }}
+                  style={{ width: 52, height: 52, borderRadius: '50%', border: `2px solid ${n <= energy ? 'var(--rose)' : 'rgba(196,120,128,0.2)'}`, background: n <= energy ? 'rgba(196,120,128,0.18)' : 'var(--glass)', fontFamily: 'DM Sans, sans-serif', fontSize: 16, fontWeight: 700, color: n <= energy ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
-            {breathStep === 'rerate' && (
-              <div style={{ background: 'rgba(168,187,160,0.1)', borderRadius: 12, padding: '12px 14px' }}>
-                <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>nice work — how does your body feel now?</div>
-                <div style={{ display: 'flex', gap: 6 }}>
+        {step === 3 && (
+          <>
+            <FlowH>body check</FlowH>
+            {breathSub === 'idle' && (
+              <>
+                <FlowSub>where are you holding tension?</FlowSub>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
                   {(['tense', 'neutral', 'relaxed'] as BodyFeel[]).map(bf => {
-                    const colors: Record<BodyFeel, { border: string; bg: string }> = {
-                      tense:   { border: 'rgba(196,120,128,0.7)', bg: 'rgba(238,200,200,0.4)' },
-                      neutral: { border: 'rgba(168,184,208,0.6)', bg: 'rgba(168,184,208,0.2)' },
-                      relaxed: { border: 'rgba(120,168,112,0.6)', bg: 'rgba(168,187,160,0.25)' },
-                    }
-                    const c = colors[bf]; const sel = bf === ciBodyFeelAfter
+                    const c = bfColors[bf]; const sel = bf === bodyFeel
                     return (
-                      <button key={bf} type="button" onClick={() => setCiBodyFeelAfter(bf)}
-                        style={{ flex: 1, padding: '8px 6px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${sel ? c.border : 'var(--line)'}`, background: sel ? c.bg : 'var(--field)', fontSize: 12, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                      <button key={bf} onClick={() => {
+                        setBodyFeel(bf)
+                        if (bf !== 'tense') { setBodyLocations([]); setBodyFeelAfter(null); next() }
+                      }}
+                        style={{ flex: 1, padding: '12px 6px', borderRadius: 12, border: `1.5px solid ${sel ? c.border : 'rgba(196,120,128,0.15)'}`, background: sel ? c.bg : 'var(--glass)', fontSize: 13, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
                         {bf}
                       </button>
                     )
                   })}
                 </div>
-              </div>
+                {bodyFeel === 'tense' && (
+                  <>
+                    <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>where are you feeling it?</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                      {BODY_LOCATIONS.map(loc => {
+                        const sel = bodyLocations.includes(loc)
+                        return (
+                          <button key={loc} onClick={() => toggleLoc(loc)}
+                            style={{ padding: '5px 11px', borderRadius: 8, border: `1.5px solid ${sel ? 'rgba(196,120,128,0.7)' : 'var(--line)'}`, background: sel ? 'rgba(238,200,200,0.35)' : 'var(--field)', fontSize: 11, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer' }}>
+                            {loc}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <button onClick={() => setBreathSub('breathing')}
+                      style={{ ...flowPrimary, background: 'rgba(238,200,200,0.35)', color: 'var(--rose)', border: '1px solid rgba(196,120,128,0.3)' }}>
+                      take a breath with me
+                    </button>
+                    <button onClick={next} style={flowSkip}>skip breathing</button>
+                  </>
+                )}
+              </>
+            )}
+            {breathSub === 'breathing' && (
+              <BreathGuide onDone={() => setBreathSub('rerate')} />
+            )}
+            {breathSub === 'rerate' && (
+              <>
+                <FlowSub>nice work — how does your body feel now?</FlowSub>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+                  {(['tense', 'neutral', 'relaxed'] as BodyFeel[]).map(bf => {
+                    const c = bfColors[bf]; const sel = bf === bodyFeelAfter
+                    return (
+                      <button key={bf} onClick={() => { setBodyFeelAfter(bf); next() }}
+                        style={{ flex: 1, padding: '12px 6px', borderRadius: 12, border: `1.5px solid ${sel ? c.border : 'rgba(196,120,128,0.15)'}`, background: sel ? c.bg : 'var(--glass)', fontSize: 13, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
+                        {bf}
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
             )}
           </>
         )}
-      </ModalField>
 
-      <ModalField label="highlight of the day">
-        <input
-          value={ciHighlight}
-          onChange={e => setCiHighlight(e.target.value)}
-          placeholder="one good thing that happened..."
-          autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next"
-          style={fieldStyle}
-        />
-      </ModalField>
+        {step === 4 && (
+          <>
+            <FlowH>one thing going well</FlowH>
+            <FlowSub>what&apos;s working in your favor right now?</FlowSub>
+            <textarea value={highlight} onChange={e => setHighlight(e.target.value)}
+              placeholder="something that's working..." rows={3} autoFocus
+              autoCapitalize="none" enterKeyHint="next"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
 
-      <ModalField label="3 things you're grateful for (optional)">
-        {[0, 1, 2].map(i => (
-          <input
-            key={i}
-            autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            enterKeyHint={i < 2 ? 'next' : 'done'}
-            style={{ ...fieldStyle, marginBottom: i < 2 ? 8 : 0 }}
-            value={ciGratitudes[i]}
-            onChange={e => { const g = [...ciGratitudes]; g[i] = e.target.value; setCiGratitudes(g) }}
-            placeholder={`${i + 1}.`}
-          />
+        {step === 5 && (
+          <>
+            <FlowH>one thing that made you smile</FlowH>
+            <FlowSub>a moment, person, or small joy</FlowSub>
+            <textarea value={smile} onChange={e => setSmile(e.target.value)}
+              placeholder="something that brought you joy..." rows={3} autoFocus
+              autoCapitalize="none" enterKeyHint="next"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 6 && (
+          <>
+            <FlowH>what do you need?</FlowH>
+            <FlowSub>what would support you most right now?</FlowSub>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {NEED_OPTS.map(({ id, label, emoji }) => (
+                <button key={id} onClick={() => { setNeed(id); next() }}
+                  style={{ padding: '14px 18px', borderRadius: 14, border: `1.5px solid ${id === need ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.15)'}`, background: id === need ? 'rgba(238,200,200,0.3)' : 'var(--glass)', fontSize: 15, color: id === need ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === need ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ fontSize: 20 }}>{emoji}</span> {label}
+                </button>
+              ))}
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <button onClick={next} style={flowSkip}>skip</button>
+            </div>
+          </>
+        )}
+
+        {step === 7 && (
+          <>
+            <FlowH>anything else?</FlowH>
+            <FlowSub>how are you really feeling... (optional)</FlowSub>
+            <textarea value={note} onChange={e => setNote(e.target.value)}
+              placeholder="stream of consciousness..." rows={4} autoFocus
+              autoCapitalize="none" enterKeyHint="done"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={finish} style={flowPrimary}>done ✦</button>
+          </>
+        )}
+
+      </div>
+    </div>
+  )
+}
+
+// ── Evening reflection fullscreen flow ────────────────────────────────────────
+
+function EveningReflectionFlow({
+  existing, onDone, onCancel,
+}: {
+  existing: EveningReflection | null
+  onDone: (data: { wentWell: string; improve: string; gratitudes: string[]; intentionTomorrow?: string }) => void
+  onCancel: () => void
+}) {
+  const [step,               setStep]               = useState(1)
+  const [wentWell,           setWentWell]           = useState(existing?.wentWell ?? '')
+  const [improve,            setImprove]            = useState(existing?.improve ?? '')
+  const [gratitudes,         setGratitudes]         = useState(
+    existing ? [...existing.gratitudes, '', '', ''].slice(0, 3) : ['', '', '']
+  )
+  const [intentionTomorrow,  setIntentionTomorrow]  = useState(existing?.intentionTomorrow ?? '')
+
+  const TOTAL = 4
+
+  function next() { setStep(s => s + 1) }
+  function back() {
+    if (step === 1) { onCancel(); return }
+    setStep(s => s - 1)
+  }
+  function finish() {
+    onDone({
+      wentWell: wentWell.trim(),
+      improve: improve.trim(),
+      gratitudes: gratitudes.map(g => g.trim()).filter(Boolean),
+      intentionTomorrow: intentionTomorrow.trim() || undefined,
+    })
+  }
+
+  const FlowH = ({ children }: { children: React.ReactNode }) => (
+    <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>{children}</h1>
+  )
+  const FlowSub = ({ children }: { children: React.ReactNode }) => (
+    <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>{children}</p>
+  )
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 32px 32px', overflowY: 'auto', animation: 'fadeIn 0.4s ease both' }}>
+
+      <div style={{ display: 'flex', gap: 6, marginBottom: 40 }}>
+        {Array.from({ length: TOTAL }).map((_, i) => (
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--mauve)' : 'rgba(138,88,104,0.2)', transition: 'background 0.3s' }} />
         ))}
-      </ModalField>
+      </div>
+      <button onClick={back}     style={{ position: 'absolute', top: 24, left: 24,  background: 'none', border: 'none', fontSize: 20, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>←</button>
+      <button onClick={onCancel} style={{ position: 'absolute', top: 24, right: 24, background: 'none', border: 'none', fontSize: 18, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>✕</button>
 
-      <ModalField label="note (optional)">
-        <textarea
-          style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties}
-          value={ciNote}
-          onChange={e => setCiNote(e.target.value)}
-          placeholder="how are you really feeling..."
-          autoCapitalize="none" enterKeyHint="done"
-          rows={3}
-        />
-      </ModalField>
-    </BottomModal>
+      <div style={{ width: '100%', maxWidth: 320 }}>
+
+        {step === 1 && (
+          <>
+            <FlowH>what went well today?</FlowH>
+            <FlowSub>something you&apos;re proud of, a good moment, progress made</FlowSub>
+            <textarea value={wentWell} onChange={e => setWentWell(e.target.value)}
+              placeholder="today I'm proud that..." rows={4} autoFocus
+              autoCapitalize="sentences" enterKeyHint="next"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <FlowH>where could you have done better?</FlowH>
+            <FlowSub>no judgement — just honest reflection</FlowSub>
+            <textarea value={improve} onChange={e => setImprove(e.target.value)}
+              placeholder="one thing I could improve..." rows={4} autoFocus
+              autoCapitalize="sentences" enterKeyHint="next"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <FlowH>what are you grateful for?</FlowH>
+            <FlowSub>name three things, big or small</FlowSub>
+            {[0, 1, 2].map(i => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(196,120,128,0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>✦</span>
+                <input
+                  value={gratitudes[i]}
+                  onChange={e => { const next = [...gratitudes]; next[i] = e.target.value; setGratitudes(next) }}
+                  placeholder={`grateful for ${i + 1}...`}
+                  autoFocus={i === 0}
+                  autoCapitalize="sentences" enterKeyHint={i < 2 ? 'next' : 'done'}
+                  style={{ ...flowInput, flex: 1 }}
+                />
+              </div>
+            ))}
+            <div style={{ marginTop: 12 }} />
+            <button onClick={next} style={{ ...flowPrimary, background: 'linear-gradient(135deg, var(--mauve), rgba(138,88,104,0.7))' }}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <FlowH>what will you do better tomorrow?</FlowH>
+            <FlowSub>one small intention to carry into the morning</FlowSub>
+            <textarea value={intentionTomorrow} onChange={e => setIntentionTomorrow(e.target.value)}
+              placeholder="tomorrow I will..." rows={4} autoFocus
+              autoCapitalize="sentences" enterKeyHint="done"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={finish} style={{ ...flowPrimary, background: 'linear-gradient(135deg, var(--mauve), rgba(138,88,104,0.7))' }}>done ✦</button>
+            <button onClick={finish} style={flowSkip}>skip</button>
+          </>
+        )}
+
+      </div>
+    </div>
   )
 }
 
@@ -577,8 +771,8 @@ function HabitRing({ done, total }: { done: number; total: number }) {
   const offset = circ * (1 - pct)
   return (
     <svg width="46" height="46" viewBox="0 0 46 46">
-      <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(72,120,80,0.15)" strokeWidth="3.5" />
-      <circle cx="23" cy="23" r={r} fill="none" stroke="#487850" strokeWidth="3.5"
+      <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(196,120,128,0.15)" strokeWidth="3.5" />
+      <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(196,120,128,0.78)" strokeWidth="3.5"
         strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset}
         style={{ transform: 'rotate(-90deg)', transformOrigin: '23px 23px', transition: 'stroke-dashoffset 0.5s ease' }} />
       <text x="23" y="23" textAnchor="middle" dominantBaseline="middle"
@@ -590,7 +784,7 @@ function HabitRing({ done, total }: { done: number; total: number }) {
 }
 
 const MOOD_CARD_BG: Record<MoodId, string> = {
-  great: 'linear-gradient(135deg, rgba(168,187,160,0.22), rgba(168,187,160,0.05))',
+  great: 'linear-gradient(135deg, rgba(238,200,200,0.22), rgba(238,200,200,0.05))',
   good:  'linear-gradient(135deg, rgba(200,168,112,0.2),  rgba(200,168,112,0.05))',
   okay:  'linear-gradient(135deg, rgba(168,184,208,0.22), rgba(168,184,208,0.05))',
   low:   'linear-gradient(135deg, rgba(238,200,200,0.28), rgba(238,200,200,0.06))',
@@ -676,6 +870,7 @@ interface EveningReflection {
   wentWell: string
   improve: string
   gratitudes: string[]
+  intentionTomorrow?: string
 }
 
 export default function SelfPage() {
@@ -687,20 +882,8 @@ export default function SelfPage() {
   const { toast, showToast } = useToast()
 
   // Modal
-  const [modal,         setModal]         = useState<SelfModal | null>(null)
-  const [ciMood,        setCiMood]        = useState<MoodId>('good')
-  const [ciEnergy,      setCiEnergy]      = useState(3)
-  const [ciSleep,       setCiSleep]       = useState<SleepQ>('good')
-  const [ciNote,        setCiNote]        = useState('')
-  const [ciGratitudes,  setCiGratitudes]  = useState(['', '', ''])
-  const [ciBodyFeel,    setCiBodyFeel]    = useState<BodyFeel>('neutral')
-  const [ciHighlight,   setCiHighlight]   = useState('')
+  const [modal,           setModal]           = useState<SelfModal | null>(null)
   const [wheelCheckinOpen, setWheelCheckinOpen] = useState(false)
-
-  // Evening reflection form state
-  const [erWentWell,   setErWentWell]   = useState('')
-  const [erImprove,    setErImprove]    = useState('')
-  const [erGratitudes, setErGratitudes] = useState(['', '', ''])
 
   // Brain dump (per-day)
   const [brainDumps,       setBrainDumps]       = useState<Record<string, string>>({})
@@ -739,6 +922,8 @@ export default function SelfPage() {
             bodyLocations: (r.body_locations as string[]) ?? [],
             bodyFeelAfter: r.body_feel_after as BodyFeel | undefined,
             highlight: (r.highlight as string) || undefined,
+            smile: (r.smile as string) || undefined,
+            need: (r.need as CheckIn['need']) || undefined,
           })))
           if (weData) setWheelEntries(weData.map((r: Record<string, unknown>) => ({
             id: r.id as string, date: r.date as string,
@@ -759,6 +944,7 @@ export default function SelfPage() {
             wentWell: (r.went_well as string) ?? '',
             improve: (r.improve as string) ?? '',
             gratitudes: (r.gratitudes as string[]) ?? [],
+            intentionTomorrow: (r.intention_tomorrow as string) || undefined,
           })))
           setLoaded(true)
           return
@@ -793,37 +979,31 @@ export default function SelfPage() {
   const resolvedThoughts = thoughts.filter(th => th.resolved)
   const todayBrainDump   = brainDumps[t] ?? ''
 
-  // ── Check-in modal ────────────────────────────────────────────────────────
-  function openCheckIn() {
-    if (todayCI) {
-      setCiMood(todayCI.mood); setCiEnergy(todayCI.energy); setCiSleep(todayCI.sleep)
-      setCiNote(todayCI.note)
-      setCiGratitudes([...todayCI.gratitudes, '', '', ''].slice(0, 3))
-      setCiBodyFeel(todayCI.bodyFeel ?? 'neutral')
-      setCiBodyLocations(todayCI.bodyLocations ?? [])
-      setCiBodyFeelAfter(todayCI.bodyFeelAfter ?? null)
-      setCiHighlight(todayCI.highlight ?? '')
-    } else {
-      setCiMood('good'); setCiEnergy(3); setCiSleep('good'); setCiNote('')
-      setCiGratitudes(['', '', '']); setCiBodyFeel('neutral')
-      setCiBodyLocations([]); setCiBodyFeelAfter(null); setCiHighlight('')
+  // ── Check-in ──────────────────────────────────────────────────────────────
+  function openEveningReflection() {
+    if (new Date().getHours() < 19) {
+      showToast('the day is still unfolding ✦  come back this evening')
+      return
     }
-    setModal('check-in')
+    openEveningReflection()
   }
 
-  const [ciBodyLocations, setCiBodyLocations] = useState<string[]>([])
-  const [ciBodyFeelAfter, setCiBodyFeelAfter] = useState<BodyFeel | null>(null)
-
-  async function saveCheckIn() {
+  async function saveCheckIn(data: {
+    mood: MoodId; energy: number; sleep: SleepQ
+    bodyFeel: BodyFeel; bodyLocations?: string[]; bodyFeelAfter?: BodyFeel
+    highlight?: string; smile?: string; need?: NeedOpt; note: string
+  }) {
     const entry: CheckIn = {
       id: todayCI?.id ?? uid(), date: t,
-      mood: ciMood, energy: ciEnergy, sleep: ciSleep,
-      note: ciNote.trim(),
-      gratitudes: ciGratitudes.map(g => g.trim()).filter(Boolean),
-      bodyFeel: ciBodyFeel,
-      bodyLocations: ciBodyLocations.length ? ciBodyLocations : undefined,
-      bodyFeelAfter: ciBodyFeelAfter ?? undefined,
-      highlight: ciHighlight.trim() || undefined,
+      mood: data.mood, energy: data.energy, sleep: data.sleep,
+      note: data.note,
+      gratitudes: todayCI?.gratitudes ?? [],
+      bodyFeel: data.bodyFeel,
+      bodyLocations: data.bodyLocations,
+      bodyFeelAfter: data.bodyFeelAfter,
+      highlight: data.highlight,
+      smile: data.smile,
+      need: data.need,
     }
     setCheckIns(prev => [...prev.filter(c => c.date !== t), entry])
     setModal(null)
@@ -836,32 +1016,33 @@ export default function SelfPage() {
         body_locations: entry.bodyLocations ?? [],
         body_feel_after: entry.bodyFeelAfter ?? null,
         highlight: entry.highlight ?? '',
+        smile: entry.smile ?? '',
+        need: entry.need ?? null,
       })
       if (error) showToast('couldn\'t save check-in — try again')
     }
   }
 
   // ── Evening reflection ────────────────────────────────────────────────────
-  function openEveningReflection() {
-    setErWentWell(todayER?.wentWell ?? '')
-    setErImprove(todayER?.improve ?? '')
-    setErGratitudes(todayER ? [...todayER.gratitudes, '', '', ''].slice(0, 3) : ['', '', ''])
-    setModal('evening')
-  }
-
-  async function saveEveningReflection() {
+  async function saveEveningReflection(data: { wentWell: string; improve: string; gratitudes: string[]; intentionTomorrow?: string }) {
     const entry: EveningReflection = {
       id: todayER?.id ?? uid(), date: t,
-      wentWell: erWentWell.trim(),
-      improve:  erImprove.trim(),
-      gratitudes: erGratitudes.map(g => g.trim()).filter(Boolean),
+      wentWell: data.wentWell,
+      improve:  data.improve,
+      gratitudes: data.gratitudes,
+      intentionTomorrow: data.intentionTomorrow,
     }
     setEveningReflections(prev => [...prev.filter(r => r.date !== t), entry])
     setModal(null)
+    // Cache in localStorage so tomorrow's morning flow can read it immediately
+    if (data.intentionTomorrow) {
+      writeKeys({ intentionTomorrow: { date: t, text: data.intentionTomorrow } })
+    }
     if (sbRef.current && userIdRef.current) {
       const { error } = await sbRef.current.from('evening_reflections').upsert({
         id: entry.id, user_id: userIdRef.current, date: entry.date,
         went_well: entry.wentWell, improve: entry.improve, gratitudes: entry.gratitudes,
+        intention_tomorrow: entry.intentionTomorrow ?? '',
       })
       if (error) showToast('couldn\'t save — try again')
     }
@@ -927,11 +1108,13 @@ export default function SelfPage() {
         <TopNav />
         <main className="page-main">
 
+          <AffirmationBanner />
+
           {/* Header */}
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>self</div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-              {getGreeting()}, <em style={{ color: 'var(--mauve)' }}>how are you?</em>
+              check in with <em style={{ color: 'var(--mauve)' }}>yourself</em>
             </div>
           </div>
 
@@ -946,7 +1129,7 @@ export default function SelfPage() {
 
           {loaded && <>
           {/* ── Daily check-in — first because it's the primary action ── */}
-          <SectionHeader title="today's check-in" />
+          <SectionHeader title="how are you showing up?" />
           {todayCI ? (
             <div style={{ background: MOOD_CARD_BG[todayCI.mood], backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -966,32 +1149,34 @@ export default function SelfPage() {
                     </span>
                   )}
                 </div>
-                <button onClick={openCheckIn} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <button onClick={() => setModal('check-in')} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
               </div>
 
-              {todayCI.gratitudes.length > 0 && (
-                <div style={{ marginBottom: todayCI.note ? 10 : 0 }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>grateful for</div>
-                  {todayCI.gratitudes.map((g, i) => (
-                    <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', marginBottom: 3 }}>
-                      <div style={{ width: 4, height: 4, borderRadius: '50%', background: 'var(--sage-d)', flexShrink: 0, marginTop: 7, opacity: 0.7 }} />
-                      <span style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4 }}>{g}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
               {todayCI.highlight && (
-                <div style={{ marginBottom: todayCI.note ? 10 : 0, borderTop: todayCI.gratitudes.length > 0 ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: todayCI.gratitudes.length > 0 ? 10 : 0 }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 4 }}>highlight</div>
+                <div style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 4 }}>going well</div>
                   <p style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4, margin: 0 }}>{todayCI.highlight}</p>
                 </div>
               )}
 
+              {todayCI.smile && (
+                <div style={{ marginBottom: 10, borderTop: todayCI.highlight ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: todayCI.highlight ? 10 : 0 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 4 }}>made me smile</div>
+                  <p style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4, margin: 0 }}>{todayCI.smile}</p>
+                </div>
+              )}
+
+              {todayCI.need && (
+                <div style={{ marginBottom: todayCI.note ? 10 : 0, borderTop: (todayCI.highlight || todayCI.smile) ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: (todayCI.highlight || todayCI.smile) ? 10 : 0 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 4 }}>needs</div>
+                  <span style={{ fontSize: 12, color: 'var(--mauve)', fontWeight: 500 }}>{todayCI.need}</span>
+                </div>
+              )}
+
               {todayCI.note && (
-                <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.55, fontStyle: 'italic', margin: 0, borderTop: (todayCI.gratitudes.length > 0 || todayCI.highlight) ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: (todayCI.gratitudes.length > 0 || todayCI.highlight) ? 10 : 0 }}>
+                <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.55, fontStyle: 'italic', margin: 0, borderTop: (todayCI.highlight || todayCI.smile || todayCI.need) ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: (todayCI.highlight || todayCI.smile || todayCI.need) ? 10 : 0 }}>
                   {todayCI.note}
                 </p>
               )}
@@ -999,10 +1184,10 @@ export default function SelfPage() {
           ) : (
             <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '22px 18px', marginBottom: 10, textAlign: 'center' }}>
               <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: '0 0 14px', lineHeight: 1.5 }}>
-                you haven&apos;t checked in yet today
+                take a moment — how are you right now?
               </p>
-              <button onClick={openCheckIn} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-                start check-in
+              <button onClick={() => setModal('check-in')} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                let&apos;s check in
               </button>
             </div>
           )}
@@ -1011,7 +1196,7 @@ export default function SelfPage() {
           <SectionHeader
             title="evening reflection"
             action={todayER ? (
-              <button onClick={openEveningReflection} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={() => openEveningReflection()} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
             ) : null}
@@ -1038,6 +1223,12 @@ export default function SelfPage() {
                     ))}
                   </div>
                 )}
+                {todayER.intentionTomorrow && (
+                  <div>
+                    <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 5 }}>tomorrow</div>
+                    <p style={{ fontSize: 13, color: 'var(--plum)', margin: 0, lineHeight: 1.5 }}>{todayER.intentionTomorrow}</p>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -1045,7 +1236,7 @@ export default function SelfPage() {
               <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: '0 0 14px', lineHeight: 1.5 }}>
                 take a moment to close out the day
               </p>
-              <button onClick={openEveningReflection} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(138,88,104,0.2), rgba(168,184,208,0.2))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+              <button onClick={() => openEveningReflection()} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(138,88,104,0.2), rgba(168,184,208,0.2))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                 reflect on today
               </button>
             </div>
@@ -1103,7 +1294,7 @@ export default function SelfPage() {
           {snapshot && (
             <>
               <SectionHeader title="today at a glance" />
-              <div style={{ background: 'linear-gradient(135deg, rgba(168,187,160,0.1), rgba(168,184,208,0.08))', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+              <div style={{ background: 'linear-gradient(135deg, rgba(238,200,200,0.1), rgba(168,184,208,0.08))', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
                 <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
                   {snapshot.habitsTotal > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
@@ -1282,60 +1473,22 @@ export default function SelfPage() {
         <BottomNav />
       </div>
 
-      {/* ── Check-in modal ── */}
+      {/* ── Check-in flow ── */}
       {modal === 'check-in' && (
-        <BodyScanCheckIn
-          todayCI={!!todayCI}
-          ciMood={ciMood} setCiMood={setCiMood}
-          ciEnergy={ciEnergy} setCiEnergy={setCiEnergy}
-          ciSleep={ciSleep} setCiSleep={setCiSleep}
-          ciGratitudes={ciGratitudes} setCiGratitudes={setCiGratitudes}
-          ciNote={ciNote} setCiNote={setCiNote}
-          ciBodyFeel={ciBodyFeel} setCiBodyFeel={setCiBodyFeel}
-          ciBodyLocations={ciBodyLocations} setCiBodyLocations={setCiBodyLocations}
-          ciBodyFeelAfter={ciBodyFeelAfter} setCiBodyFeelAfter={setCiBodyFeelAfter}
-          ciHighlight={ciHighlight} setCiHighlight={setCiHighlight}
-          onClose={() => setModal(null)}
-          onSave={saveCheckIn}
+        <DailyCheckInFlow
+          existing={todayCI}
+          onDone={saveCheckIn}
+          onCancel={() => setModal(null)}
         />
       )}
 
-      {/* ── Evening reflection modal ── */}
+      {/* ── Evening reflection flow ── */}
       {modal === 'evening' && (
-        <BottomModal title={todayER ? 'edit reflection' : 'evening reflection'} onClose={() => setModal(null)} onSave={saveEveningReflection}>
-          <ModalField label="what went well today?">
-            <textarea
-              value={erWentWell}
-              onChange={e => setErWentWell(e.target.value)}
-              placeholder="something you're proud of, a good moment, progress made..."
-              autoFocus autoCapitalize="sentences" enterKeyHint="next"
-              rows={3}
-              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
-            />
-          </ModalField>
-          <ModalField label="what could have gone better?">
-            <textarea
-              value={erImprove}
-              onChange={e => setErImprove(e.target.value)}
-              placeholder="no judgement — just honest reflection..."
-              autoCapitalize="sentences" enterKeyHint="next"
-              rows={3}
-              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
-            />
-          </ModalField>
-          <ModalField label="3 things you're grateful for">
-            {erGratitudes.map((g, i) => (
-              <input
-                key={i}
-                value={g}
-                onChange={e => { const next = [...erGratitudes]; next[i] = e.target.value; setErGratitudes(next) }}
-                placeholder={`grateful for ${i + 1}...`}
-                autoCapitalize="sentences" enterKeyHint={i < 2 ? 'next' : 'done'}
-                style={{ ...{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }, marginBottom: i < 2 ? 8 : 0 } as React.CSSProperties}
-              />
-            ))}
-          </ModalField>
-        </BottomModal>
+        <EveningReflectionFlow
+          existing={todayER}
+          onDone={saveEveningReflection}
+          onCancel={() => setModal(null)}
+        />
       )}
 
       {/* ── Wheel guided check-in overlay ── */}
