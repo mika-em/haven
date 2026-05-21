@@ -109,15 +109,27 @@ function mergeRoutines(stored: Section[]): Section[] {
 
   return fresh.map(s => {
     if (s.id === 'main') {
-      // use saved main cards entirely (the user's daily tasks)
       return storedById['main'] ?? s
     }
-    // morning / evening: use template cards but restore today's done-state by card id
     const savedSection = storedById[s.id]
     if (!savedSection) return s
-    const doneById: Record<string, boolean> = {}
-    for (const c of savedSection.cards) doneById[c.id] = c.done
-    return { ...s, cards: s.cards.map(c => ({ ...c, done: doneById[c.id] ?? false })) }
+
+    // Template card IDs — stable set from the routine template
+    const templateIds = new Set(s.cards.map(c => c.id))
+    // Which template cards still exist in today's saved section (not deleted for today)
+    const savedIds = new Set(savedSection.cards.map(c => c.id))
+    const savedById: Record<string, Card> = {}
+    for (const c of savedSection.cards) savedById[c.id] = c
+
+    // Template cards the user hasn't removed today, with today's done-state
+    const templateCards = s.cards
+      .filter(c => savedIds.has(c.id))
+      .map(c => ({ ...c, done: savedById[c.id]?.done ?? false }))
+
+    // Cards added today only (not part of the standing template)
+    const extraCards = savedSection.cards.filter(c => !templateIds.has(c.id))
+
+    return { ...s, cards: [...templateCards, ...extraCards] }
   })
 }
 
@@ -1035,7 +1047,7 @@ export default function TodayPage() {
       sbRef.current.from('check_ins').upsert({
         user_id: userIdRef.current, date: TODAY, sleep: data.sleep,
         mood: 'good', energy: 3, note: '', gratitudes: [],
-      }).then(() => {})
+      }, { onConflict: 'user_id,date' }).then(() => {})
 
       sbRef.current.from('schedules').upsert({
         user_id: userIdRef.current, date: TODAY, wake_time: time,
@@ -1069,10 +1081,20 @@ export default function TodayPage() {
       subtitle: wakeTime ? `${formatTimeDisplay(wakeTime)} – ${morningEndStr}` : '',
       prefillTime: wakeTime ? toPickerTime(minutesToTime(timeToMinutes(wakeTime)! + 30)) || '07:30' : '07:30',
     }
-    if (id === 'evening') return {
-      title: 'evening routine',
-      subtitle: `from ${formatTimeDisplay(minutesToTime(eveningCutoff))}`,
-      prefillTime: toPickerTime(minutesToTime(eveningCutoff + 15)) || '21:45',
+    if (id === 'evening') {
+      const eveningCards = sections.find(s => s.id === 'evening')?.cards ?? []
+      const earliestMins = eveningCards.reduce<number | null>((min, c) => {
+        const t = timeToMinutes(c.time)
+        return t !== null && (min === null || t < min) ? t : min
+      }, null)
+      const fromStr = earliestMins !== null
+        ? formatTimeDisplay(minutesToTime(earliestMins))
+        : formatTimeDisplay(minutesToTime(eveningCutoff))
+      return {
+        title: 'evening routine',
+        subtitle: `from ${fromStr}`,
+        prefillTime: toPickerTime(minutesToTime(eveningCutoff + 15)) || '21:45',
+      }
     }
     return {
       title: '',

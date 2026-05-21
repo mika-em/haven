@@ -1037,8 +1037,8 @@ export default function SelfPage() {
     setCheckIns(prev => [...prev.filter(c => c.date !== t), entry])
     setModal(null)
     if (sbRef.current && userIdRef.current) {
-      const { error } = await sbRef.current.from('check_ins').upsert({
-        id: entry.id, user_id: userIdRef.current, date: entry.date,
+      const { data: saved, error } = await sbRef.current.from('check_ins').upsert({
+        user_id: userIdRef.current, date: entry.date,
         mood: entry.mood, energy: entry.energy, sleep: entry.sleep,
         note: entry.note, gratitudes: entry.gratitudes,
         body_feel: entry.bodyFeel ?? null,
@@ -1047,8 +1047,9 @@ export default function SelfPage() {
         highlight: entry.highlight ?? '',
         smile: entry.smile ?? '',
         need: entry.need ?? null,
-      })
+      }, { onConflict: 'user_id,date' }).select('id').single()
       if (error) showToast('couldn\'t save check-in — try again')
+      else if (saved?.id) setCheckIns(prev => prev.map(c => c.date === t ? { ...c, id: saved.id as string } : c))
     }
   }
 
@@ -1068,12 +1069,13 @@ export default function SelfPage() {
       writeKeys({ intentionTomorrow: { date: t, text: data.intentionTomorrow } })
     }
     if (sbRef.current && userIdRef.current) {
-      const { error } = await sbRef.current.from('evening_reflections').upsert({
-        id: entry.id, user_id: userIdRef.current, date: entry.date,
+      const { data: saved, error } = await sbRef.current.from('evening_reflections').upsert({
+        user_id: userIdRef.current, date: entry.date,
         went_well: entry.wentWell, improve: entry.improve, gratitudes: entry.gratitudes,
         intention_tomorrow: entry.intentionTomorrow ?? '',
-      })
+      }, { onConflict: 'user_id,date' }).select('id').single()
       if (error) showToast('couldn\'t save — try again')
+      else if (saved?.id) setEveningReflections(prev => prev.map(r => r.date === t ? { ...r, id: saved.id as string } : r))
     }
   }
 
@@ -1085,11 +1087,12 @@ export default function SelfPage() {
     setWheelEntries(prev => [...prev.filter(e => e.date !== t), entry])
     setWheelCheckinOpen(false)
     if (sbRef.current && userIdRef.current) {
-      const { error } = await sbRef.current.from('wheel_entries').upsert({
-        id: entry.id, user_id: userIdRef.current, date: entry.date,
+      const { data: saved, error } = await sbRef.current.from('wheel_entries').upsert({
+        user_id: userIdRef.current, date: entry.date,
         scores: entry.scores, notes: entry.notes ?? {},
-      })
+      }, { onConflict: 'user_id,date' }).select('id').single()
       if (error) showToast('couldn\'t save — try again')
+      else if (saved?.id) setWheelEntries(prev => prev.map(e => e.date === t ? { ...e, id: saved.id as string } : e))
     }
   }
 
