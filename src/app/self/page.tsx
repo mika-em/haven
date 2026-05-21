@@ -610,7 +610,7 @@ export default function SelfPage() {
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>self</div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-              {getGreeting()}, <em style={{ color: '#8858a8' }}>how are you?</em>
+              {getGreeting()}, <em style={{ color: 'var(--mauve)' }}>how are you?</em>
             </div>
           </div>
 
@@ -742,7 +742,7 @@ export default function SelfPage() {
                   )}
                   {snapshot.winsThisWeek > 0 && (
                     <div>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: '#487850', fontWeight: 400, lineHeight: 1 }}>{snapshot.winsThisWeek}</div>
+                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--sage-d)', fontWeight: 400, lineHeight: 1 }}>{snapshot.winsThisWeek}</div>
                       <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 3 }}>wins this week</div>
                     </div>
                   )}

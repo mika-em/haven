@@ -544,7 +544,7 @@ function ProfilePageContent() {
           </div>
 
           {/* ── Daily habits ── */}
-          <SectionLabel eyebrow="daily habits" title={<>what you <em style={{ color: '#b8882a' }}>show up</em> for</>} />
+          <SectionLabel eyebrow="daily habits" title={<>what you <em style={{ color: 'var(--gold)' }}>show up</em> for</>} />
 
           {habits.length === 0 && <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 10, opacity: 0.7 }}>no habits yet — add one below</p>}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
@@ -633,7 +633,7 @@ function ProfilePageContent() {
           </div>
 
           {/* ── Day log history ── */}
-          <SectionLabel eyebrow="history" title={<>your <em style={{ color: '#4868a8' }}>day log</em></>} />
+          <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--periwinkle)' }}>day log</em></>} />
 
           {!historyReady ? (
             <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6 }}>loading…</p>

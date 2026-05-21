@@ -1026,7 +1026,7 @@ export default function TodayPage() {
             </div>
 
             {/* ── Intention — the why ── */}
-            <div style={{ background: 'linear-gradient(135deg,rgba(238,200,200,0.28),rgba(168,184,208,0.15))', border: 'none', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid var(--blush-mid)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>today&apos;s intention</div>
                 {intentionSet && <button onClick={() => { setDraft(intention); setIntentionSet(false) }} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>edit</button>}
@@ -1041,35 +1041,78 @@ export default function TodayPage() {
               )}
             </div>
 
-            {/* ── Top 3 priorities ── */}
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>top 3 priorities</div>
-              {priorities.map((pr, idx) => (
-                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: idx < 2 ? '1px solid rgba(196,120,128,0.07)' : 'none' }}>
-                  <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 300, color: pr.text ? 'var(--rose)' : 'rgba(196,120,128,0.25)', flexShrink: 0, width: 16, textAlign: 'center', lineHeight: 1 }}>
-                    {idx + 1}
-                  </span>
-                  {pr.text ? (
-                    <PriorityCheckbox done={pr.done} onToggle={() => togglePriority(idx)} />
-                  ) : (
-                    <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.2)', flexShrink: 0 }} />
-                  )}
-                  {editingPriority === idx ? (
-                    <input autoFocus value={priorityDraft} onChange={e => setPriorityDraft(e.target.value)}
-                      autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
-                      onKeyDown={e => { if (e.key === 'Enter') savePriority(idx); if (e.key === 'Escape') { setEditingPriority(null); setPriorityDraft('') } }}
-                      onBlur={() => savePriority(idx)} placeholder={`priority ${idx + 1}...`}
-                      style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
-                  ) : (
-                    <button onClick={() => { setEditingPriority(idx); setPriorityDraft(pr.text) }}
-                      style={{ flex: 1, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}>
-                      <span style={{ fontSize: 13, color: pr.text ? 'var(--plum)' : 'rgba(196,120,128,0.35)', textDecoration: pr.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', opacity: pr.done ? 0.5 : 1 }}>
-                        {pr.text || `add priority ${idx + 1}...`}
-                      </span>
-                    </button>
+            {/* ── Priorities + Tasks ── */}
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
+              {/* Top 3 */}
+              <div style={{ padding: '18px 20px 14px' }}>
+                <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>top 3</div>
+                {priorities.map((pr, idx) => (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: idx < 2 ? '1px solid rgba(196,120,128,0.07)' : 'none' }}>
+                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 300, color: pr.text ? 'var(--rose)' : 'rgba(196,120,128,0.25)', flexShrink: 0, width: 16, textAlign: 'center', lineHeight: 1 }}>
+                      {idx + 1}
+                    </span>
+                    {pr.text ? (
+                      <PriorityCheckbox done={pr.done} onToggle={() => togglePriority(idx)} />
+                    ) : (
+                      <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.2)', flexShrink: 0 }} />
+                    )}
+                    {editingPriority === idx ? (
+                      <input autoFocus value={priorityDraft} onChange={e => setPriorityDraft(e.target.value)}
+                        autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                        onKeyDown={e => { if (e.key === 'Enter') savePriority(idx); if (e.key === 'Escape') { setEditingPriority(null); setPriorityDraft('') } }}
+                        onBlur={() => savePriority(idx)} placeholder={`priority ${idx + 1}...`}
+                        style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
+                    ) : (
+                      <button onClick={() => { setEditingPriority(idx); setPriorityDraft(pr.text) }}
+                        style={{ flex: 1, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}>
+                        <span style={{ fontSize: 13, color: pr.text ? 'var(--plum)' : 'rgba(196,120,128,0.35)', textDecoration: pr.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', opacity: pr.done ? 0.5 : 1 }}>
+                          {pr.text || `add priority ${idx + 1}...`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Divider */}
+              <div style={{ height: 1, background: 'rgba(196,120,128,0.08)', margin: '0 20px' }} />
+
+              {/* Tasks */}
+              <div style={{ padding: '10px 0 0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 20px 6px' }}>
+                  <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>tasks</span>
+                  {quickTasks.filter(t => t.done).length > 0 && quickTasks.length > 0 && (
+                    <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.5 }}>{quickTasks.filter(t => t.done).length}/{quickTasks.length}</span>
                   )}
                 </div>
-              ))}
+                {quickTasks.map(task => (
+                  <div key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(196,120,128,0.07)', opacity: task.done ? 0.4 : 1, transition: 'opacity 0.2s' }}>
+                    <QuickTaskCheckbox done={task.done} onToggle={() => toggleQuickTask(task.id)} />
+                    <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', textDecoration: task.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', lineHeight: 1.4 }}>{task.text}</span>
+                    <button onClick={() => deleteQuickTask(task.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.35)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                      <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                ))}
+                {taskAdding ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(196,120,128,0.07)' }}>
+                    <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.25)', flexShrink: 0 }} />
+                    <input autoFocus value={taskDraft} onChange={e => setTaskDraft(e.target.value)}
+                      autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                      onKeyDown={e => { if (e.key === 'Enter') { addQuickTask(); setTaskAdding(true) } if (e.key === 'Escape') { setTaskAdding(false); setTaskDraft('') } }}
+                      onBlur={() => { if (!taskDraft.trim()) setTaskAdding(false) }}
+                      placeholder="add a task..."
+                      style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
+                    <button onClick={() => { addQuickTask(); setTaskAdding(false) }} style={{ background: 'none', border: 'none', color: 'var(--soft)', cursor: 'pointer', fontSize: 11, fontFamily: 'DM Sans, sans-serif', padding: '0 2px', flexShrink: 0, opacity: taskDraft.trim() ? 1 : 0.4 }}>add</button>
+                  </div>
+                ) : (
+                  <button onClick={() => { setTaskAdding(true); setTaskDraft('') }}
+                    style={{ width: '100%', padding: '10px 20px', background: 'none', border: 'none', borderTop: '1px solid rgba(196,120,128,0.07)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}>
+                    <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.22)', flexShrink: 0 }} />
+                    <span style={{ fontSize: 13, color: 'var(--soft)', opacity: 0.6, fontFamily: 'DM Sans, sans-serif' }}>add a task...</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* ── Energy ── */}
@@ -1256,43 +1299,6 @@ export default function TodayPage() {
                 </div>
               )
             })}
-
-            {/* ── Tasks ── */}
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px 6px' }}>
-                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>tasks</span>
-                {quickTasks.filter(t => t.done).length > 0 && quickTasks.length > 0 && (
-                  <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.5 }}>{quickTasks.filter(t => t.done).length}/{quickTasks.length}</span>
-                )}
-              </div>
-              {quickTasks.map(task => (
-                <div key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderTop: '1px solid rgba(196,120,128,0.07)', opacity: task.done ? 0.4 : 1, transition: 'opacity 0.2s' }}>
-                  <QuickTaskCheckbox done={task.done} onToggle={() => toggleQuickTask(task.id)} />
-                  <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', textDecoration: task.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', lineHeight: 1.4 }}>{task.text}</span>
-                  <button onClick={() => deleteQuickTask(task.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.35)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                    <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  </button>
-                </div>
-              ))}
-              {taskAdding ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderTop: '1px solid rgba(196,120,128,0.07)' }}>
-                  <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.25)', flexShrink: 0 }} />
-                  <input autoFocus value={taskDraft} onChange={e => setTaskDraft(e.target.value)}
-                    autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
-                    onKeyDown={e => { if (e.key === 'Enter') { addQuickTask(); setTaskAdding(true) } if (e.key === 'Escape') { setTaskAdding(false); setTaskDraft('') } }}
-                    onBlur={() => { if (!taskDraft.trim()) setTaskAdding(false) }}
-                    placeholder="add a task..."
-                    style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
-                  <button onClick={() => { addQuickTask(); setTaskAdding(false) }} style={{ background: 'none', border: 'none', color: 'var(--soft)', cursor: 'pointer', fontSize: 11, fontFamily: 'DM Sans, sans-serif', padding: '0 2px', flexShrink: 0, opacity: taskDraft.trim() ? 1 : 0.4 }}>add</button>
-                </div>
-              ) : (
-                <button onClick={() => { setTaskAdding(true); setTaskDraft('') }}
-                  style={{ width: '100%', padding: '12px 20px', background: 'none', border: 'none', borderTop: '1px solid rgba(196,120,128,0.07)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}>
-                  <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.22)', flexShrink: 0 }} />
-                  <span style={{ fontSize: 13, color: 'var(--soft)', opacity: 0.6, fontFamily: 'DM Sans, sans-serif' }}>add a task...</span>
-                </button>
-              )}
-            </div>
 
             {/* Generate my day */}
             <div style={{ marginTop: 8, marginBottom: 22 }}>

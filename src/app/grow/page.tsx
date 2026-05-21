@@ -909,7 +909,7 @@ export default function GrowPage() {
           <div style={{ marginBottom: 22 }}>
             <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>grow</div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-              learning &amp; <em style={{ color: '#b8882a' }}>becoming</em>
+              learning &amp; <em style={{ color: 'var(--gold)' }}>becoming</em>
             </div>
           </div>
 

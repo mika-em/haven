@@ -11,6 +11,7 @@ create table if not exists habits (
   name text not null,
   icon text not null default '✦',
   streak integer default 0,
+  sort_order integer default 0,
   created_at timestamptz default now()
 );
 
@@ -149,7 +150,9 @@ create table if not exists wheel_entries (
   user_id uuid references auth.users(id) on delete cascade not null,
   date date not null default current_date,
   scores jsonb not null default '{}',
-  created_at timestamptz default now()
+  notes jsonb default '{}',
+  created_at timestamptz default now(),
+  unique(user_id, date)
 );
 
 alter table wheel_entries enable row level security;
@@ -213,7 +216,23 @@ alter table user_settings enable row level security;
 create policy "Users see own settings" on user_settings for all using (auth.uid() = user_id);
 
 -- Migrations for existing tables
-alter table wheel_entries add column if not exists notes      text    not null default '';
+-- Fix wheel_entries: add unique constraint + correct notes type (jsonb not text)
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'wheel_entries_user_id_date_key') then
+    alter table wheel_entries add constraint wheel_entries_user_id_date_key unique (user_id, date);
+  end if;
+end $$;
+do $$ declare col_type text; begin
+  select data_type into col_type from information_schema.columns
+    where table_name = 'wheel_entries' and column_name = 'notes';
+  if col_type is null then
+    alter table wheel_entries add column notes jsonb default '{}';
+  elsif col_type = 'text' then
+    alter table wheel_entries drop column notes;
+    alter table wheel_entries add column notes jsonb default '{}';
+  end if;
+end $$;
+alter table habits        add column if not exists sort_order integer default 0;
 alter table grow_items    add column if not exists milestones jsonb   not null default '[]';
 alter table schedules     add column if not exists wake_time  text;
 alter table schedules     add column if not exists tasks      jsonb   default '[]';

@@ -1,13 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence, Reorder } from 'framer-motion'
 import { Waves, Sprout, Sun, Moon, Sparkles } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
-import IconBubble from '@/components/ui/IconBubble'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import { Toast, useToast } from '@/components/ui/Toast'
@@ -57,18 +56,6 @@ const STORAGE_KEY = 'haven_v4'
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 type Day = typeof DAYS[number]
 
-const AFFIRMATIONS = [
-  'Take care of your body. It\'s the only place you have to live.',
-  'Movement is medicine. Every step counts.',
-  'Your body is capable of more than you think.',
-  'Rest and recovery are part of the work.',
-  'Consistency beats perfection. Show up every day.',
-  'How you treat your body reflects how you value yourself.',
-  'Progress is progress, no matter how small.',
-  'You don\'t have to be extreme. You just have to be consistent.',
-  'Strong is not a size. Strong is a commitment.',
-  'Every workout is a deposit in your health account.',
-]
 
 const CYCLE_PHASES: { label: string; note: string; Icon: LucideIcon }[] = [
   { label: 'menstrual',  note: 'rest is not laziness right now. iron-rich foods, gentle movement, go slow.',                                       Icon: Waves    },
@@ -132,40 +119,6 @@ function EditToggle({ editing, onToggle }: { editing: boolean; onToggle: () => v
   )
 }
 
-function CheckCircle({ done, onToggle, size = 20 }: { done: boolean; onToggle: () => void; size?: number }) {
-  const [popping, setPopping] = useState(false)
-  const prevDone = useRef(done)
-
-  useEffect(() => {
-    if (!prevDone.current && done) {
-      setPopping(true)
-      const t = setTimeout(() => setPopping(false), 400)
-      return () => clearTimeout(t)
-    }
-    prevDone.current = done
-  }, [done])
-
-  return (
-    <button
-      onClick={onToggle}
-      className={popping ? 'check-pop' : ''}
-      style={{
-        width: size, height: size, borderRadius: '50%', flexShrink: 0,
-        border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(196,120,128,0.2)'}`,
-        background: done ? 'var(--sage)' : 'transparent',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        cursor: 'pointer', transition: 'background 0.2s, border-color 0.2s',
-      }}
-    >
-      {done && (
-        <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
-          <polyline points="2,6 5,9 10,3" />
-        </svg>
-      )}
-    </button>
-  )
-}
-
 function ModalField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 12 }}>
@@ -180,49 +133,13 @@ function ModalField({ label, children }: { label: string; children: React.ReactN
 const fieldStyle: React.CSSProperties = {
   width: '100%', background: 'var(--field)',
   border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
-  padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+  padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
   fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
   WebkitAppearance: 'none', appearance: 'none',
 }
 
 // ── Affirmation card ──────────────────────────────────────────────────────────
 
-function AffirmationCard() {
-  const [idx, setIdx] = useState(0)
-  return (
-    <div style={{
-      background: 'linear-gradient(135deg, rgba(196,120,128,0.08), rgba(138,88,104,0.06))',
-      borderRadius: 20,
-      padding: '22px 18px', textAlign: 'center', marginBottom: 10,
-    }}>
-      <svg
-        viewBox="0 0 24 24" width={18} height={18}
-        fill="none" stroke="rgba(196,120,128,0.38)" strokeWidth="1.8"
-        strokeLinecap="round" strokeLinejoin="round"
-        style={{ display: 'block', margin: '0 auto 10px' }}
-        dangerouslySetInnerHTML={{ __html: ICONS[4].path /* leaf */ }}
-      />
-      <p style={{
-        fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
-        fontSize: 18, color: 'var(--mauve)', lineHeight: 1.55, fontWeight: 300,
-      }}>
-        &ldquo;{AFFIRMATIONS[idx]}&rdquo;
-      </p>
-      <div style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--rose)', margin: '12px auto 0', opacity: 0.38 }} />
-      <button
-        onClick={() => setIdx(i => (i + 1) % AFFIRMATIONS.length)}
-        style={{
-          marginTop: 12, background: 'none', border: '1px solid var(--line)',
-          borderRadius: 8, padding: '5px 12px', fontSize: 10,
-          color: 'var(--soft)', cursor: 'pointer',
-          fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.5px',
-        }}
-      >
-        another one
-      </button>
-    </div>
-  )
-}
 
 // ── Habits section ────────────────────────────────────────────────────────────
 
@@ -265,7 +182,6 @@ function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
         position: 'relative', userSelect: 'none',
       }}
     >
-      {/* Edit overlay */}
       {editing && (
         <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
           <button
@@ -296,7 +212,6 @@ function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
         </div>
       )}
 
-      {/* Icon */}
       <div style={{
         width: 28, height: 28, borderRadius: '50%',
         background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -315,7 +230,6 @@ function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
         streak <strong style={{ color: 'var(--gold)' }}>{h.streak} days</strong>
       </div>
 
-      {/* Check with sparkle */}
       <div style={{ position: 'relative', width: 16, height: 16, marginTop: 8 }}>
         <div className={popping ? 'check-pop' : ''} style={{
           width: 16, height: 16, borderRadius: '50%',
@@ -335,9 +249,37 @@ function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
   )
 }
 
+function HabitEditRow({ h, onEdit, onDelete }: { h: Habit; onEdit: () => void; onDelete: () => void }) {
+  const ic = ICONS[h.iconIdx] ?? ICONS[0]
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '10px 12px', userSelect: 'none' }}>
+      <div style={{ color: 'rgba(196,120,128,0.3)', flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 2px', cursor: 'grab' }}>
+        <svg viewBox="0 0 8 14" width={8} height={14} fill="currentColor">
+          <circle cx="2" cy="2" r="1.3"/><circle cx="6" cy="2" r="1.3"/>
+          <circle cx="2" cy="7" r="1.3"/><circle cx="6" cy="7" r="1.3"/>
+          <circle cx="2" cy="12" r="1.3"/><circle cx="6" cy="12" r="1.3"/>
+        </svg>
+      </div>
+      <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+      </div>
+      <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: 'var(--plum)' }}>{h.name}</span>
+      <span style={{ fontSize: 10, color: 'var(--gold)', fontWeight: 600, flexShrink: 0, marginRight: 2 }}>{h.streak}d</span>
+      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+        <button onClick={e => { e.stopPropagation(); onEdit() }} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button onClick={e => { e.stopPropagation(); onDelete() }} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function HabitsSection({
   habits, editing, loading,
-  onToggle, onEdit, onDelete,
+  onToggle, onEdit, onDelete, onReorder,
 }: {
   habits: Habit[]
   editing: boolean
@@ -345,6 +287,7 @@ function HabitsSection({
   onToggle: (id: string) => void
   onEdit: (h: Habit) => void
   onDelete: (id: string) => void
+  onReorder: (h: Habit[]) => void
 }) {
   if (loading) {
     return (
@@ -369,6 +312,19 @@ function HabitsSection({
     )
   }
 
+  if (editing) {
+    return (
+      <Reorder.Group as="div" axis="y" values={habits} onReorder={onReorder}
+        style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+        {habits.map(h => (
+          <Reorder.Item as="div" key={h.id} value={h} style={{ listStyle: 'none' }}>
+            <HabitEditRow h={h} onEdit={() => onEdit(h)} onDelete={() => onDelete(h.id)} />
+          </Reorder.Item>
+        ))}
+      </Reorder.Group>
+    )
+  }
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
       {habits.map(h => (
@@ -385,15 +341,14 @@ function HabitsSection({
   )
 }
 
-// ── Workout section — redesigned ─────────────────────────────────────────────
+// ── Workout section ───────────────────────────────────────────────────────────
 
 const WORKOUT_COLOR: Record<WorkoutCategory | 'rest', { bg: string; accent: string; label: string }> = {
-  strength: { bg: 'rgba(168,184,208,0.3)',  accent: '#4868a8', label: 'strength' },
-  cardio:   { bg: 'rgba(238,200,200,0.45)', accent: '#b85868', label: 'cardio'   },
-  yoga:     { bg: 'rgba(200,168,112,0.3)',  accent: '#987020', label: 'yoga'     },
+  strength: { bg: 'rgba(168,184,208,0.28)', accent: '#4868a8', label: 'strength' },
+  cardio:   { bg: 'rgba(238,200,200,0.42)', accent: '#b85868', label: 'cardio'   },
+  yoga:     { bg: 'rgba(200,168,112,0.28)', accent: '#987020', label: 'yoga'     },
   rest:     { bg: 'rgba(196,120,128,0.06)', accent: 'var(--soft)', label: 'rest' },
 }
-const INTENSITY_BARS: Record<string, number> = { rest: 0, easy: 1, moderate: 2, hard: 3 }
 
 function getDayType(exs: Exercise[]): WorkoutCategory | 'rest' {
   if (!exs.length) return 'rest'
@@ -401,6 +356,7 @@ function getDayType(exs: Exercise[]): WorkoutCategory | 'rest' {
   exs.forEach(e => { c[e.category] = (c[e.category] ?? 0) + 1 })
   return (Object.entries(c).sort((a, b) => (b[1] as number) - (a[1] as number))[0]?.[0] as WorkoutCategory) ?? 'strength'
 }
+
 function getDayFocus(exs: Exercise[]): string {
   const t = getDayType(exs)
   if (t === 'rest')    return 'rest day'
@@ -408,53 +364,51 @@ function getDayFocus(exs: Exercise[]): string {
   if (t === 'cardio')  return 'cardio session'
   return 'strength work'
 }
-function getDayIntensity(exs: Exercise[]): string {
-  if (!exs.length) return 'rest'
-  const main = exs.filter(e => !e.phase || e.phase === 'workout').length
-  return main >= 5 ? 'hard' : main >= 3 ? 'moderate' : 'easy'
-}
+
 function getDayProg(exs: Exercise[], done: Record<string, boolean>) {
   if (!exs.length) return { n: 0, total: 0, pct: 0 }
   const n = exs.filter(e => done[e.id]).length
   return { n, total: exs.length, pct: n / exs.length }
 }
 
-function WorkoutWeekStrip({ workouts, workoutDone, activeDay, onSelectDay }: {
+// Day tab strip — replaces the circle bubbles with clean pills
+function WorkoutDayTabs({ workouts, workoutDone, activeDay, onSelectDay }: {
   workouts: Record<Day, Exercise[]>
   workoutDone: Record<string, boolean>
   activeDay: Day
   onSelectDay: (d: Day) => void
 }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 2px' }}>
+    <div style={{ display: 'flex', gap: 3, marginBottom: 2 }}>
       {DAYS.map(d => {
         const exs    = workouts[d] ?? []
         const col    = WORKOUT_COLOR[getDayType(exs)]
         const prog   = getDayProg(exs, workoutDone)
         const active = d === activeDay
+        const done   = prog.total > 0 && prog.n === prog.total
 
         return (
           <button key={d} onClick={() => onSelectDay(d)}
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, flex: 1, background: 'none', border: 'none', cursor: 'pointer', padding: '0 3px', minWidth: 0 }}>
-            {/* Outer ring wrapper — gives the boxShadow room to render without being clipped */}
-            <div style={{ padding: 3, flexShrink: 0 }}>
-              <motion.div
-                animate={{ boxShadow: active ? `0 0 0 2px ${col.accent}` : '0 0 0 0px transparent', opacity: active ? 1 : 0.6 }}
-                transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-                style={{ position: 'relative', width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', background: exs.length > 0 ? col.bg : 'rgba(196,120,128,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              >
-                {prog.total > 0 && !active && (
-                  <motion.div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: col.accent, opacity: 0.28 }}
-                    animate={{ height: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
-                )}
-                {prog.total > 0 && prog.n === prog.total && (
-                  <span style={{ position: 'relative', fontSize: 12, color: col.accent }}>✓</span>
-                )}
-              </motion.div>
-            </div>
-            <span style={{ fontSize: 9, fontWeight: active ? 700 : 400, color: active ? col.accent : 'var(--soft)', letterSpacing: '0.3px' }}>
+            style={{
+              flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
+              padding: '8px 2px', borderRadius: 12, border: 'none',
+              background: active ? col.bg : 'transparent',
+              cursor: 'pointer', transition: 'background 0.2s',
+            }}>
+            <span style={{ fontSize: 10, fontWeight: active ? 700 : 500, color: active ? col.accent : 'var(--soft)', letterSpacing: '0.3px' }}>
               {d}
             </span>
+            {done ? (
+              <svg viewBox="0 0 10 10" width={8} height={8} fill="none" stroke={col.accent} strokeWidth="2" strokeLinecap="round">
+                <polyline points="1.5,5 4,7.5 8.5,2.5" />
+              </svg>
+            ) : (
+              <div style={{
+                width: 5, height: 5, borderRadius: '50%',
+                background: exs.length > 0 ? col.accent : 'rgba(196,120,128,0.2)',
+                opacity: active ? 1 : 0.45,
+              }} />
+            )}
           </button>
         )
       })}
@@ -462,59 +416,39 @@ function WorkoutWeekStrip({ workouts, workoutDone, activeDay, onSelectDay }: {
   )
 }
 
-function WorkoutHeroBlock({ day, workouts, workoutDone }: {
-  day: Day; workouts: Record<Day, Exercise[]>; workoutDone: Record<string, boolean>
-}) {
-  const exs  = workouts[day] ?? []
-  const col  = WORKOUT_COLOR[getDayType(exs)]
-  const prog = getDayProg(exs, workoutDone)
-
-  return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', background: col.bg, color: col.accent, padding: '3px 9px', borderRadius: 20 }}>
-          {col.label}
-        </span>
-        {exs.length > 0 && (
-          <span style={{ fontSize: 10, color: 'var(--soft)' }}>
-            {exs.length} exercises · ~{Math.max(10, exs.length * 4)} min
-          </span>
-        )}
-      </div>
-      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.1, marginBottom: prog.total > 0 ? 12 : 0 }}>
-        {getDayFocus(exs)}
-      </div>
-      {prog.total > 0 && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
-            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)' }}>progress</span>
-            <span style={{ fontSize: 11, color: 'var(--soft)' }}>{prog.n} / {prog.total}</span>
-          </div>
-          <div style={{ height: 3, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden' }}>
-            <motion.div style={{ height: '100%', borderRadius: 2, background: col.accent }}
-              animate={{ width: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
+// Clean exercise row with set/rep badge
 function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete, editing }: {
   exercise: Exercise; done: boolean; accent: string
   onToggle: () => void; onEdit: () => void; onDelete: () => void; editing: boolean
 }) {
   return (
-    <motion.div animate={{ opacity: done ? 0.4 : 1 }}
-      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderBottom: '1px solid rgba(196,120,128,0.07)' }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--plum)', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid rgba(196,120,128,0.07)' }}>
+
+      <motion.button onClick={onToggle} whileTap={{ scale: 0.88 }}
+        animate={{ background: done ? accent : 'transparent', borderColor: done ? accent : 'rgba(196,120,128,0.28)' } as Record<string, string>}
+        style={{ width: 22, height: 22, borderRadius: '50%', border: '1.5px solid', flexShrink: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
+        <AnimatePresence>
+          {done && (
+            <motion.svg key="ck" viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"
+              initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }}>
+              <polyline points="2,6 5,9 10,3" />
+            </motion.svg>
+          )}
+        </AnimatePresence>
+      </motion.button>
+
+      <motion.div animate={{ opacity: done ? 0.38 : 1 }} style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--plum)', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(196,120,128,0.4)' }}>
           {exercise.name}
         </div>
-        {exercise.detail && (
-          <div style={{ fontSize: 12, color: 'var(--soft)', marginTop: 2 }}>{exercise.detail}</div>
-        )}
-      </div>
+      </motion.div>
+
+      {exercise.detail && (
+        <span style={{ fontSize: 11, fontWeight: 700, color: accent, background: `${accent}1a`, padding: '3px 9px', borderRadius: 8, flexShrink: 0, opacity: done ? 0.38 : 1, letterSpacing: '0.2px', fontFamily: 'DM Sans, sans-serif' }}>
+          {exercise.detail}
+        </span>
+      )}
+
       {editing && (
         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
           <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -525,14 +459,7 @@ function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete
           </button>
         </div>
       )}
-      <motion.button onClick={onToggle} whileTap={{ scale: 0.88 }}
-        animate={{ background: done ? accent : 'transparent', borderColor: done ? accent : 'rgba(196,120,128,0.3)' } as Record<string,string>}
-        style={{ width: 24, height: 24, borderRadius: '50%', border: '1.5px solid', flexShrink: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: 10 }}>
-        <AnimatePresence>
-          {done && <motion.span key="ck" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }}>✓</motion.span>}
-        </AnimatePresence>
-      </motion.button>
-    </motion.div>
+    </div>
   )
 }
 
@@ -546,62 +473,103 @@ function WorkoutSection({
   onSelectDay: (d: Day) => void; onToggleDone: (id: string) => void
   onEdit: (ex: Exercise) => void; onDelete: (id: string) => void
 }) {
-  const [open, setOpen] = useState(true)
   const exercises = workouts[activeDay] ?? []
   const col       = WORKOUT_COLOR[getDayType(exercises)]
   const prog      = getDayProg(exercises, workoutDone)
 
+  const warmUp   = exercises.filter(e => e.phase === 'warm_up')
+  const main     = exercises.filter(e => !e.phase || e.phase === 'workout')
+  const coolDown = exercises.filter(e => e.phase === 'cool_down')
+  const hasPhases = warmUp.length > 0 || coolDown.length > 0
+
   return (
-    <>
-      <WorkoutWeekStrip workouts={workouts} workoutDone={workoutDone} activeDay={activeDay} onSelectDay={onSelectDay} />
-      <div style={{ height: 1, background: 'var(--line)', margin: '16px 0' }} />
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, overflow: 'hidden', marginBottom: 10 }}>
+      {/* Day tabs */}
+      <div style={{ padding: '14px 14px 0' }}>
+        <WorkoutDayTabs workouts={workouts} workoutDone={workoutDone} activeDay={activeDay} onSelectDay={onSelectDay} />
+      </div>
+
       <AnimatePresence mode="wait">
-        <motion.div key={activeDay} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
-          {/* Hero + collapse toggle */}
-          <button onClick={() => setOpen(o => !o)} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-              <WorkoutHeroBlock day={activeDay} workouts={workouts} workoutDone={workoutDone} />
-              {exercises.length > 0 && (
-                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, marginTop: 6, transition: 'transform 0.25s', transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}>
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              )}
-            </div>
-          </button>
+        <motion.div key={activeDay} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+          <div style={{ padding: '0 16px 16px' }}>
 
-          {/* Collapsible exercises */}
-          <AnimatePresence>
-            {open && exercises.length > 0 && (
-              <motion.div key="exercises" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25 }} style={{ overflow: 'hidden' }}>
-                <div style={{ paddingTop: 14 }}>
-                  {exercises.map(ex => (
-                    <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent}
-                      onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} editing={editing} />
-                  ))}
-                  {prog.pct === 1 && (
-                    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-                      style={{ textAlign: 'center', paddingTop: 20, paddingBottom: 4 }}>
-                      <div style={{ display: 'inline-block', padding: '12px 24px', borderRadius: 16, background: col.bg }}>
-                        <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--plum)', margin: '0 0 2px' }}>session complete.</p>
-                        <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: col.accent, margin: 0 }}>well done</p>
-                      </div>
-                    </motion.div>
-                  )}
+            {exercises.length > 0 ? (
+              <>
+                {/* Session header */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 0 6px' }}>
+                  <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', background: col.bg, color: col.accent, padding: '3px 9px', borderRadius: 20 }}>
+                    {col.label}
+                  </span>
+                  <span style={{ fontSize: 10, color: 'var(--soft)' }}>
+                    {exercises.length} exercises · ~{Math.max(10, exercises.length * 4)} min
+                  </span>
+                  <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--soft)' }}>
+                    {prog.n}/{prog.total}
+                  </span>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
 
-          {exercises.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '28px 0 4px' }}>
-              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--soft)', lineHeight: 1.7 }}>
-                rest is part of the practice.<br />return tomorrow.
-              </p>
-            </div>
-          )}
+                {/* Progress bar */}
+                <div style={{ height: 2, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden', marginBottom: 2 }}>
+                  <motion.div style={{ height: '100%', borderRadius: 2, background: col.accent }}
+                    animate={{ width: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
+                </div>
+
+                {/* Warm up */}
+                {warmUp.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', padding: '12px 0 2px', opacity: 0.6 }}>warm up</div>
+                    {warmUp.map(ex => (
+                      <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent} editing={editing}
+                        onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} />
+                    ))}
+                  </div>
+                )}
+
+                {/* Main workout */}
+                {main.length > 0 && (
+                  <div>
+                    {hasPhases && (
+                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', padding: '12px 0 2px', opacity: 0.6 }}>workout</div>
+                    )}
+                    {main.map(ex => (
+                      <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent} editing={editing}
+                        onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} />
+                    ))}
+                  </div>
+                )}
+
+                {/* Cool down */}
+                {coolDown.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', padding: '12px 0 2px', opacity: 0.6 }}>cool down</div>
+                    {coolDown.map(ex => (
+                      <WorkoutExerciseRow key={ex.id} exercise={ex} done={!!workoutDone[ex.id]} accent={col.accent} editing={editing}
+                        onToggle={() => onToggleDone(ex.id)} onEdit={() => onEdit(ex)} onDelete={() => onDelete(ex.id)} />
+                    ))}
+                  </div>
+                )}
+
+                {prog.pct === 1 && (
+                  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
+                    style={{ textAlign: 'center', padding: '20px 0 4px' }}>
+                    <div style={{ display: 'inline-block', padding: '12px 24px', borderRadius: 16, background: col.bg }}>
+                      <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--plum)', margin: '0 0 2px' }}>session complete.</p>
+                      <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: col.accent, margin: 0 }}>well done</p>
+                    </div>
+                  </motion.div>
+                )}
+              </>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '28px 0 10px' }}>
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--soft)', lineHeight: 1.7 }}>
+                  rest is part of the practice.<br />return tomorrow.
+                </p>
+              </div>
+            )}
+          </div>
         </motion.div>
       </AnimatePresence>
-    </>
+    </div>
   )
 }
 
@@ -609,7 +577,7 @@ function WorkoutSection({
 
 function getMondayOfWeek(): string {
   const d = new Date()
-  const day = d.getDay() // 0=Sun
+  const day = d.getDay()
   const diff = day === 0 ? -6 : 1 - day
   const mon = new Date(d)
   mon.setDate(d.getDate() + diff)
@@ -652,7 +620,7 @@ const DEFAULT_STATS: BodyStats = {
 }
 
 function PillSelect<T extends string>({ options, value, onChange }: {
-  options: T[], value: T, onChange: (v: T) => void
+  options: readonly T[], value: T, onChange: (v: T) => void
 }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -714,14 +682,12 @@ function CycleSection({ lastPeriodDate, cycleLength, onSetup }: {
         </div>
       ) : (
         <>
-          {/* Day + countdown */}
           <div style={{ fontSize: 12, color: 'var(--plum)', marginBottom: 10 }}>
             <span style={{ fontWeight: 600 }}>day {info.day}</span>
             <span style={{ color: 'var(--soft)' }}> of {cycleLength} · next period in </span>
             <span style={{ fontWeight: 600 }}>{info.daysLeft} day{info.daysLeft !== 1 ? 's' : ''}</span>
           </div>
 
-          {/* Phase indicator — visual only, not interactive */}
           <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
             {CYCLE_PHASES.map((p, i) => (
               <div key={i} style={{
@@ -785,14 +751,16 @@ export default function MovePage() {
   const [workouts, setWorkouts]           = useState<Record<Day, Exercise[]>>(DEFAULT_WORKOUTS)
   const [workoutDone, setWorkoutDone]     = useState<Record<string, boolean>>({})
   const [workoutsLoaded, setWorkoutsLoaded] = useState(false)
-  const [activeDay, setActiveDay]     = useState<Day>('Mon')
+  const [activeDay, setActiveDay]         = useState<Day>('Mon')
   const [workoutEditing, setWorkoutEditing] = useState(false)
-  const [exModal, setExModal]       = useState<{ exercise?: Exercise } | null>(null)
-  const [exName, setExName]         = useState('')
-  const [exSets, setExSets]         = useState(3)
-  const [exReps, setExReps]         = useState(12)
-  const [exDuration, setExDuration] = useState(20)
-  const [exCategory, setExCategory] = useState<WorkoutCategory>('strength')
+  const [exModal, setExModal]             = useState<{ exercise?: Exercise; originalDay?: Day } | null>(null)
+  const [exName, setExName]               = useState('')
+  const [exSets, setExSets]               = useState(3)
+  const [exReps, setExReps]               = useState(12)
+  const [exDuration, setExDuration]       = useState(20)
+  const [exCategory, setExCategory]       = useState<WorkoutCategory>('strength')
+  const [exDay, setExDay]                 = useState<Day>('Mon')
+  const [exPhase, setExPhase]             = useState<WorkoutPhase>('workout')
 
   // Cycle
   const [lastPeriodDate, setLastPeriodDate] = useState('')
@@ -802,27 +770,25 @@ export default function MovePage() {
   const [cycleLenDraft, setCycleLenDraft]   = useState(28)
 
   // Body stats + workout generation
-  const [bodyStats, setBodyStats]       = useState<BodyStats | null>(null)
+  const [bodyStats, setBodyStats]           = useState<BodyStats | null>(null)
   const [statsModalOpen, setStatsModalOpen] = useState(false)
-  const [statsDraft, setStatsDraft]     = useState<BodyStats>(DEFAULT_STATS)
-  const [generating, setGenerating]     = useState(false)
+  const [statsDraft, setStatsDraft]         = useState<BodyStats>(DEFAULT_STATS)
+  const [generating, setGenerating]         = useState(false)
 
   // Supabase refs
   const sbRef     = useRef<SupabaseClient | null>(null)
   const userIdRef = useRef<string | null>(null)
   const lsOnly    = useRef(false)
 
-  // ── Boot: detect auth, load habits ────────────────────────────────────────
+  // ── Boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
     const todayDay = DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1]
     setActiveDay(todayDay)
 
-    // Load cycle + stats from localStorage as initial fallback
     setLastPeriodDate(readKey('lastPeriodDate', ''))
     setCycleLength(readKey('cycleLength', 28))
     const savedStats = readKey<BodyStats | null>('bodyStats', null)
     if (savedStats) setBodyStats(savedStats)
-
 
     async function boot() {
       const sb = tryCreateClient()
@@ -832,15 +798,13 @@ export default function MovePage() {
           sbRef.current     = sb
           userIdRef.current = user.id
 
-          // Load workouts + habits + settings in parallel
           const [{ data: habitsData }, { data: completions }, { data: wData }, { data: settingsData }] = await Promise.all([
-            sb.from('habits').select('id, name, icon, streak').eq('user_id', user.id).order('created_at'),
+            sb.from('habits').select('id, name, icon, streak, sort_order').eq('user_id', user.id).order('sort_order').order('created_at'),
             sb.from('habit_completions').select('habit_id').eq('user_id', user.id).eq('date', TODAY_DATE),
             sb.from('user_workouts').select('workouts, workout_done').eq('user_id', user.id).maybeSingle(),
             sb.from('user_settings').select('last_period_date, cycle_length, body_stats').eq('user_id', user.id).maybeSingle(),
           ])
 
-          // Load workouts from Supabase, fall back to localStorage
           if (wData) {
             setWorkouts((wData.workouts as Record<Day, Exercise[]>) ?? DEFAULT_WORKOUTS)
             setWorkoutDone((wData.workout_done as Record<string, boolean>) ?? {})
@@ -850,7 +814,6 @@ export default function MovePage() {
           }
           setWorkoutsLoaded(true)
 
-          // Load cycle + body stats from Supabase
           if (settingsData) {
             if (settingsData.last_period_date) setLastPeriodDate(settingsData.last_period_date as string)
             if (settingsData.cycle_length)     setCycleLength(settingsData.cycle_length as number)
@@ -860,29 +823,15 @@ export default function MovePage() {
           if (habitsData?.length) {
             const doneSet = new Set((completions ?? []).map((c: { habit_id: string }) => c.habit_id))
             setHabits(habitsData.map((h: { id: string; name: string; icon: string; streak: number }) => ({
-              id:      h.id,
-              iconIdx: parseInt(h.icon, 10) || 0,
-              name:    h.name,
-              streak:  h.streak,
-              done:    doneSet.has(h.id),
+              id: h.id, iconIdx: parseInt(h.icon, 10) || 0, name: h.name, streak: h.streak, done: doneSet.has(h.id),
             })))
             setHabitsLoading(false)
           } else if (!habitsData?.length) {
-            // First time — seed default habits into DB
-            const inserts = DEFAULT_HABITS.map(h => ({
-              user_id: user.id,
-              name:    h.name,
-              icon:    String(h.iconIdx),
-              streak:  0,
-            }))
+            const inserts = DEFAULT_HABITS.map(h => ({ user_id: user.id, name: h.name, icon: String(h.iconIdx), streak: 0 }))
             const { data: seeded } = await sb.from('habits').insert(inserts).select('id, name, icon, streak')
             if (seeded) {
               setHabits(seeded.map((h: { id: string; name: string; icon: string; streak: number }, i: number) => ({
-                id:      h.id,
-                iconIdx: parseInt(h.icon, 10) || (DEFAULT_HABITS[i]?.iconIdx ?? 0),
-                name:    h.name,
-                streak:  h.streak,
-                done:    false,
+                id: h.id, iconIdx: parseInt(h.icon, 10) || (DEFAULT_HABITS[i]?.iconIdx ?? 0), name: h.name, streak: h.streak, done: false,
               })))
             }
             setHabitsLoading(false)
@@ -890,7 +839,6 @@ export default function MovePage() {
           return
         }
       }
-      // Unauthenticated
       lsOnly.current = true
       setHabits(readKey('habits', DEFAULT_HABITS))
       setHabitsLoading(false)
@@ -901,7 +849,7 @@ export default function MovePage() {
     boot()
   }, [])
 
-  // Persist workouts — gated until loaded, Supabase when authenticated else localStorage
+  // Persist workouts
   useEffect(() => {
     if (!workoutsLoaded) return
     if (sbRef.current && userIdRef.current) {
@@ -912,7 +860,6 @@ export default function MovePage() {
           { user_id: uid, workouts, workout_done: workoutDone, updated_at: new Date().toISOString() },
           { onConflict: 'user_id' }
         )
-        // Fallback to localStorage if Supabase fails (e.g. table missing)
         if (error) writeKeys({ workouts, workoutDone })
       }, 800)
       return () => clearTimeout(timer)
@@ -920,8 +867,7 @@ export default function MovePage() {
       writeKeys({ workouts, workoutDone })
     }
   }, [workouts, workoutDone, workoutsLoaded])
-  // cyclePhase is derived and saved inside saveCycle()
-  // Persist habits to localStorage when in unauthenticated mode
+
   useEffect(() => { if (lsOnly.current) writeKeys({ habits }) }, [habits])
 
   // ── Habits handlers ────────────────────────────────────────────────────────
@@ -930,10 +876,7 @@ export default function MovePage() {
     if (!h) return
     const nowDone   = !h.done
     const newStreak = nowDone ? h.streak + 1 : Math.max(0, h.streak - 1)
-
-    // Optimistic UI update
     setHabits(prev => prev.map(x => x.id === id ? { ...x, done: nowDone, streak: newStreak } : x))
-
     if (sbRef.current && userIdRef.current) {
       const sb = sbRef.current
       if (nowDone) {
@@ -942,8 +885,7 @@ export default function MovePage() {
           { onConflict: 'habit_id,date' }
         )
       } else {
-        await sb.from('habit_completions')
-          .delete().eq('habit_id', id).eq('user_id', userIdRef.current).eq('date', TODAY_DATE)
+        await sb.from('habit_completions').delete().eq('habit_id', id).eq('user_id', userIdRef.current).eq('date', TODAY_DATE)
       }
       await sb.from('habits').update({ streak: newStreak }).eq('id', id)
     }
@@ -961,34 +903,34 @@ export default function MovePage() {
       if (sbRef.current && userIdRef.current) {
         const sb = sbRef.current
         if (habitModal?.habit) {
-          const { error } = await sb.from('habits')
-            .update({ name: habitName.trim(), icon: String(habitIcon) })
-            .eq('id', habitModal.habit.id)
+          const { error } = await sb.from('habits').update({ name: habitName.trim(), icon: String(habitIcon) }).eq('id', habitModal.habit.id)
           if (error) throw error
-          setHabits(prev => prev.map(h =>
-            h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h
-          ))
+          setHabits(prev => prev.map(h => h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h))
         } else {
           const { data, error } = await sb.from('habits').insert({
-            user_id: userIdRef.current,
-            name:    habitName.trim(),
-            icon:    String(habitIcon),
-            streak:  0,
+            user_id: userIdRef.current, name: habitName.trim(), icon: String(habitIcon), streak: 0,
           }).select('id').single()
           if (error) throw error
           if (data) setHabits(prev => [...prev, { id: data.id, iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false }])
         }
       } else {
         if (habitModal?.habit) {
-          setHabits(prev => prev.map(h =>
-            h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h
-          ))
+          setHabits(prev => prev.map(h => h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h))
         } else {
           setHabits(prev => [...prev, { id: uid(), iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false }])
         }
       }
       setHabitModal(null)
     } catch { showToast('couldn\'t save habit — try again') }
+  }
+
+  function reorderHabits(newOrder: Habit[]) {
+    setHabits(newOrder)
+    if (sbRef.current) {
+      newOrder.forEach((h, i) => {
+        sbRef.current!.from('habits').update({ sort_order: i }).eq('id', h.id).then(() => {})
+      })
+    }
   }
 
   async function deleteHabit(id: string) {
@@ -999,16 +941,23 @@ export default function MovePage() {
     }
   }
 
-  // ── Workout handlers ─────────────────────────────────────────────────────
+  // ── Workout handlers ───────────────────────────────────────────────────────
   function toggleWorkoutDone(exId: string) {
     setWorkoutDone(prev => ({ ...prev, [exId]: !prev[exId] }))
   }
 
   function openExModal(ex?: Exercise) {
-    const cat = ex?.category ?? 'strength'
+    // Find which day the exercise belongs to (for editing)
+    let originalDay = activeDay
+    if (ex) {
+      for (const d of DAYS) {
+        if ((workouts[d] ?? []).some(e => e.id === ex.id)) { originalDay = d; break }
+      }
+    }
+    setExDay(originalDay)
+    setExPhase(ex?.phase ?? 'workout')
     setExName(ex?.name ?? '')
-    setExCategory(cat)
-    // Parse existing detail back into typed fields
+    setExCategory(ex?.category ?? 'strength')
     if (ex?.detail) {
       const setsReps = ex.detail.match(/(\d+)\s*[×x]\s*(\d+)/)
       const mins     = ex.detail.match(/^(\d+)\s*min/)
@@ -1017,7 +966,7 @@ export default function MovePage() {
     } else {
       setExSets(3); setExReps(12); setExDuration(20)
     }
-    setExModal({ exercise: ex })
+    setExModal({ exercise: ex, originalDay })
   }
 
   function buildDetail(): string {
@@ -1028,15 +977,22 @@ export default function MovePage() {
     if (!exName.trim()) return
     const detail = buildDetail()
     setWorkouts(prev => {
-      const dayExs = [...(prev[activeDay] ?? [])]
-      if (exModal?.exercise) {
-        const idx = dayExs.findIndex(e => e.id === exModal.exercise!.id)
-        if (idx !== -1) dayExs[idx] = { ...dayExs[idx], name: exName.trim(), detail, category: exCategory }
-      } else {
-        dayExs.push({ id: uid(), category: exCategory, name: exName.trim(), detail })
+      const next = { ...prev }
+      // If editing, remove from original day
+      if (exModal?.exercise && exModal.originalDay) {
+        next[exModal.originalDay] = (next[exModal.originalDay] ?? []).filter(e => e.id !== exModal.exercise!.id)
       }
-      return { ...prev, [activeDay]: dayExs }
+      const dayExs = [...(next[exDay] ?? [])]
+      if (exModal?.exercise) {
+        dayExs.push({ ...exModal.exercise, name: exName.trim(), detail, category: exCategory, phase: exPhase })
+      } else {
+        dayExs.push({ id: uid(), category: exCategory, name: exName.trim(), detail, phase: exPhase })
+      }
+      next[exDay] = dayExs
+      return next
     })
+    // Switch to the selected day so user sees the result
+    setActiveDay(exDay)
     setExModal(null)
   }
 
@@ -1048,7 +1004,7 @@ export default function MovePage() {
     setWorkoutDone(prev => { const n = { ...prev }; delete n[exId]; return n })
   }
 
-  // ── Cycle handlers ───────────────────────────────────────────────────────
+  // ── Cycle handlers ─────────────────────────────────────────────────────────
   function openCycleModal() {
     setCycleDateDraft(lastPeriodDate)
     setCycleLenDraft(cycleLength)
@@ -1064,12 +1020,12 @@ export default function MovePage() {
       sbRef.current.from('user_settings').upsert(
         { user_id: userIdRef.current, last_period_date: cycleDateDraft, cycle_length: cycleLenDraft, updated_at: new Date().toISOString() },
         { onConflict: 'user_id' }
-      )
+      ).then(() => {})
     }
     setCycleModalOpen(false)
   }
 
-  // ── Workout generation ───────────────────────────────────────────────────
+  // ── Workout generation ─────────────────────────────────────────────────────
   function openStatsModal() {
     setStatsDraft(bodyStats ?? DEFAULT_STATS)
     setStatsModalOpen(true)
@@ -1082,7 +1038,7 @@ export default function MovePage() {
       sbRef.current.from('user_settings').upsert(
         { user_id: userIdRef.current, body_stats: statsDraft, updated_at: new Date().toISOString() },
         { onConflict: 'user_id' }
-      )
+      ).then(() => {})
     }
     setStatsModalOpen(false)
     setGenerating(true)
@@ -1096,14 +1052,15 @@ export default function MovePage() {
       if (data.error) throw new Error(data.error)
       const filled: Record<Day, Exercise[]> = { ...DEFAULT_WORKOUTS }
       for (const day of DAYS) {
-        filled[day] = (data.workouts?.[day] ?? []).map((ex: { name: string; detail: string; category?: string }) => ({
+        filled[day] = (data.workouts?.[day] ?? []).map((ex: { name: string; detail: string; category?: string; phase?: string }) => ({
           id: uid(), name: ex.name, detail: ex.detail,
           category: (['strength','cardio','yoga'].includes(ex.category ?? '') ? ex.category : 'strength') as WorkoutCategory,
+          phase: (['warm_up','workout','cool_down'].includes(ex.phase ?? '') ? ex.phase : 'workout') as WorkoutPhase,
         }))
       }
       setWorkouts(filled)
       setWorkoutDone({})
-    } catch { /* API key not set yet — silently skip */ }
+    } catch { /* API key not set yet */ }
     setGenerating(false)
   }
 
@@ -1115,18 +1072,12 @@ export default function MovePage() {
         <TopNav />
         <main className="page-main">
 
-          {/* Greeting */}
           <div style={{ marginBottom: 22 }}>
-            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>
-              move
-            </div>
+            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>move</div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
-              body &amp; <em style={{ color: '#6a9a68' }}>habits</em>
+              body &amp; <em style={{ color: 'var(--sage-d)' }}>habits</em>
             </div>
           </div>
-
-          {/* Affirmation */}
-          <AffirmationCard />
 
           {/* ── Habits ── */}
           <SectionHeader
@@ -1138,14 +1089,7 @@ export default function MovePage() {
               </div>
             }
           />
-          <HabitsSection
-            habits={habits}
-            editing={habitsEditing}
-            loading={habitsLoading}
-            onToggle={toggleHabit}
-            onEdit={openHabitModal}
-            onDelete={deleteHabit}
-          />
+          <HabitsSection habits={habits} editing={habitsEditing} loading={habitsLoading} onToggle={toggleHabit} onEdit={openHabitModal} onDelete={deleteHabit} onReorder={reorderHabits} />
           <DashedAddBtn label="+ add habit" onClick={() => openHabitModal()} />
 
           {/* ── Weekly workouts ── */}
@@ -1162,8 +1106,7 @@ export default function MovePage() {
                     borderRadius: 8, padding: '3px 9px',
                     fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase',
                     color: generating ? 'var(--rose)' : 'var(--soft)',
-                    cursor: generating ? 'not-allowed' : 'pointer',
-                    fontFamily: 'DM Sans, sans-serif',
+                    cursor: generating ? 'not-allowed' : 'pointer', fontFamily: 'DM Sans, sans-serif',
                   }}
                 >
                   {generating ? 'generating...' : 'generate ✦'}
@@ -1172,6 +1115,7 @@ export default function MovePage() {
               </div>
             }
           />
+
           {generating ? (
             <div style={{ background: 'linear-gradient(135deg, rgba(168,184,208,0.15), rgba(196,120,128,0.08))', borderRadius: 20, padding: '32px 20px', textAlign: 'center', marginBottom: 10 }}>
               <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
@@ -1183,14 +1127,8 @@ export default function MovePage() {
           ) : (
             <>
               <WorkoutSection
-                workouts={workouts}
-                workoutDone={workoutDone}
-                activeDay={activeDay}
-                editing={workoutEditing}
-                onSelectDay={setActiveDay}
-                onToggleDone={toggleWorkoutDone}
-                onEdit={openExModal}
-                onDelete={deleteExercise}
+                workouts={workouts} workoutDone={workoutDone} activeDay={activeDay} editing={workoutEditing}
+                onSelectDay={setActiveDay} onToggleDone={toggleWorkoutDone} onEdit={openExModal} onDelete={deleteExercise}
               />
               <DashedAddBtn label="+ add exercise" onClick={() => openExModal()} />
             </>
@@ -1198,11 +1136,7 @@ export default function MovePage() {
 
           {/* ── Body awareness ── */}
           <SectionHeader title="body awareness" />
-          <CycleSection
-            lastPeriodDate={lastPeriodDate}
-            cycleLength={cycleLength}
-            onSetup={openCycleModal}
-          />
+          <CycleSection lastPeriodDate={lastPeriodDate} cycleLength={cycleLength} onSetup={openCycleModal} />
 
         </main>
         <BottomNav />
@@ -1210,12 +1144,7 @@ export default function MovePage() {
 
       {/* ── Habit modal ── */}
       {habitModal && (
-        <BottomModal
-          title={habitModal.habit ? 'edit habit' : 'new habit'}
-          onClose={() => setHabitModal(null)}
-          onSave={saveHabit}
-          saveDisabled={!habitName.trim()}
-        >
+        <BottomModal title={habitModal.habit ? 'edit habit' : 'new habit'} onClose={() => setHabitModal(null)} onSave={saveHabit} saveDisabled={!habitName.trim()}>
           <ModalField label="icon">
             <IconPicker selected={habitIcon} onSelect={setHabitIcon} />
           </ModalField>
@@ -1234,36 +1163,67 @@ export default function MovePage() {
 
       {/* ── Exercise modal ── */}
       {exModal && (
-        <BottomModal
-          title={exModal.exercise ? 'edit exercise' : 'add exercise'}
-          onClose={() => setExModal(null)}
-          onSave={saveExercise}
-          saveDisabled={!exName.trim()}
-        >
+        <BottomModal title={exModal.exercise ? 'edit exercise' : 'add exercise'} onClose={() => setExModal(null)} onSave={saveExercise} saveDisabled={!exName.trim()}>
+          {/* Day picker */}
+          <ModalField label="day">
+            <div style={{ display: 'flex', gap: 4 }}>
+              {DAYS.map(d => (
+                <button key={d} type="button" onClick={() => setExDay(d)} style={{
+                  flex: 1, padding: '7px 2px', borderRadius: 10,
+                  border: `1.5px solid ${exDay === d ? 'var(--rose)' : 'var(--line)'}`,
+                  background: exDay === d ? 'rgba(238,200,200,0.4)' : 'var(--field)',
+                  fontSize: 10, fontWeight: exDay === d ? 700 : 500,
+                  color: exDay === d ? 'var(--plum)' : 'var(--soft)',
+                  cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
+                }}>
+                  {d}
+                </button>
+              ))}
+            </div>
+          </ModalField>
+
+          {/* Phase picker */}
+          <ModalField label="phase">
+            <div style={{ display: 'flex', gap: 6 }}>
+              {(['warm_up', 'workout', 'cool_down'] as WorkoutPhase[]).map(p => (
+                <button key={p} type="button" onClick={() => setExPhase(p)} style={{
+                  flex: 1, padding: '7px 4px', borderRadius: 10,
+                  border: `1.5px solid ${exPhase === p ? 'var(--rose)' : 'var(--line)'}`,
+                  background: exPhase === p ? 'rgba(238,200,200,0.3)' : 'var(--field)',
+                  fontSize: 10, fontWeight: exPhase === p ? 700 : 500,
+                  color: exPhase === p ? 'var(--plum)' : 'var(--soft)',
+                  cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
+                }}>
+                  {PHASE_LABEL[p]}
+                </button>
+              ))}
+            </div>
+          </ModalField>
+
+          {/* Category */}
           <ModalField label="category">
             <div style={{ display: 'flex', gap: 8 }}>
               {(Object.keys(CATEGORY_STYLE) as WorkoutCategory[]).map(cat => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setExCategory(cat)}
-                  style={{
-                    flex: 1, padding: '9px 4px', borderRadius: 12, cursor: 'pointer',
-                    border: `1.5px solid ${exCategory === cat ? CATEGORY_STYLE[cat].color : 'var(--line)'}`,
-                    background: exCategory === cat ? CATEGORY_STYLE[cat].bg : 'var(--field)',
-                    fontSize: 10, fontWeight: 600,
-                    color: exCategory === cat ? CATEGORY_STYLE[cat].color : 'var(--soft)',
-                    fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
-                  }}
-                >
+                <button key={cat} type="button" onClick={() => setExCategory(cat)} style={{
+                  flex: 1, padding: '9px 4px', borderRadius: 12, cursor: 'pointer',
+                  border: `1.5px solid ${exCategory === cat ? CATEGORY_STYLE[cat].color : 'var(--line)'}`,
+                  background: exCategory === cat ? CATEGORY_STYLE[cat].bg : 'var(--field)',
+                  fontSize: 10, fontWeight: 600,
+                  color: exCategory === cat ? CATEGORY_STYLE[cat].color : 'var(--soft)',
+                  fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
+                }}>
                   {CATEGORY_STYLE[cat].label}
                 </button>
               ))}
             </div>
           </ModalField>
+
+          {/* Name */}
           <ModalField label="exercise">
             <input style={fieldStyle} value={exName} onChange={e => setExName(e.target.value)} placeholder="e.g. squats" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
           </ModalField>
+
+          {/* Sets/reps or duration */}
           {exCategory === 'strength' ? (
             <div style={{ display: 'flex', gap: 10 }}>
               <ModalField label="sets">
@@ -1303,13 +1263,7 @@ export default function MovePage() {
 
       {/* ── Cycle setup modal ── */}
       {cycleModalOpen && (
-        <BottomModal
-          title="cycle tracker"
-          onClose={() => setCycleModalOpen(false)}
-          onSave={saveCycle}
-          saveDisabled={!cycleDateDraft}
-          saveLabel="save"
-        >
+        <BottomModal title="cycle tracker" onClose={() => setCycleModalOpen(false)} onSave={saveCycle} saveDisabled={!cycleDateDraft} saveLabel="save">
           <ModalField label="last period started">
             <input
               type="date"
@@ -1339,40 +1293,18 @@ export default function MovePage() {
 
       {/* ── Body stats + workout generator modal ── */}
       {statsModalOpen && (
-        <BottomModal
-          title="generate my workouts"
-          onClose={() => setStatsModalOpen(false)}
-          onSave={saveStatsAndGenerate}
-          saveLabel="generate ✦"
-          saveDisabled={!statsDraft.goal || !statsDraft.equipment}
-        >
+        <BottomModal title="generate my workouts" onClose={() => setStatsModalOpen(false)} onSave={saveStatsAndGenerate} saveLabel="generate ✦" saveDisabled={!statsDraft.goal || !statsDraft.equipment}>
           <ModalField label="fitness level">
-            <PillSelect
-              options={['beginner', 'intermediate', 'advanced'] as const}
-              value={statsDraft.level}
-              onChange={v => setStatsDraft(s => ({ ...s, level: v }))}
-            />
+            <PillSelect options={['beginner', 'intermediate', 'advanced'] as const} value={statsDraft.level} onChange={v => setStatsDraft(s => ({ ...s, level: v }))} />
           </ModalField>
           <ModalField label="primary goal">
-            <PillSelect
-              options={['build strength', 'lose weight', 'improve endurance', 'stay active'] as const}
-              value={statsDraft.goal as 'build strength' | 'lose weight' | 'improve endurance' | 'stay active'}
-              onChange={v => setStatsDraft(s => ({ ...s, goal: v }))}
-            />
+            <PillSelect options={['build strength', 'lose weight', 'improve endurance', 'stay active'] as const} value={statsDraft.goal as 'build strength' | 'lose weight' | 'improve endurance' | 'stay active'} onChange={v => setStatsDraft(s => ({ ...s, goal: v }))} />
           </ModalField>
           <ModalField label="equipment available">
-            <PillSelect
-              options={['full gym', 'home gym', 'bodyweight only'] as const}
-              value={statsDraft.equipment as 'full gym' | 'home gym' | 'bodyweight only'}
-              onChange={v => setStatsDraft(s => ({ ...s, equipment: v }))}
-            />
+            <PillSelect options={['full gym', 'home gym', 'bodyweight only'] as const} value={statsDraft.equipment as 'full gym' | 'home gym' | 'bodyweight only'} onChange={v => setStatsDraft(s => ({ ...s, equipment: v }))} />
           </ModalField>
           <ModalField label="days per week">
-            <PillSelect
-              options={['3', '4', '5', '6'] as const}
-              value={String(statsDraft.daysPerWeek) as '3' | '4' | '5' | '6'}
-              onChange={v => setStatsDraft(s => ({ ...s, daysPerWeek: Number(v) }))}
-            />
+            <PillSelect options={['3', '4', '5', '6'] as const} value={String(statsDraft.daysPerWeek) as '3' | '4' | '5' | '6'} onChange={v => setStatsDraft(s => ({ ...s, daysPerWeek: Number(v) }))} />
           </ModalField>
           <ModalField label="height (optional)">
             <input style={fieldStyle} value={statsDraft.height} onChange={e => setStatsDraft(s => ({ ...s, height: e.target.value }))} placeholder="e.g. 5ft 8in or 172 cm" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
@@ -1385,6 +1317,7 @@ export default function MovePage() {
           </ModalField>
         </BottomModal>
       )}
+
       <Toast message={toast} />
     </>
   )
