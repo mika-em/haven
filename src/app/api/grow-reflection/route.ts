@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 const client = new Anthropic()
 
 const SYSTEM = `You are a warm, insightful growth coach for Haven, a personal wellness app.
-The user shares their recent wins, what they're currently learning, and their monthly intentions.
+The user shares their recent wins, what they're currently learning, and their intentions for the weeks ahead.
 
 Write a 2–3 short paragraph reflection. Be:
 - Specific to what they shared — reference their actual wins and topics

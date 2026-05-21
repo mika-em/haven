@@ -243,6 +243,19 @@ alter table user_settings add column if not exists evening_routine jsonb   defau
 alter table user_settings add column if not exists evening_cutoff  integer default 1290;
 alter table user_settings add column if not exists onboarded       boolean default false;
 
+-- EVENING REFLECTIONS
+create table if not exists evening_reflections (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  date date not null default current_date,
+  went_well text not null default '',
+  improve text not null default '',
+  gratitudes jsonb not null default '[]',
+  created_at timestamptz default now()
+);
+alter table evening_reflections enable row level security;
+create policy "Users manage own evening reflections" on evening_reflections for all using (auth.uid() = user_id);
+
 -- PUSH SUBSCRIPTIONS (web push notifications — one row per user)
 create table if not exists push_subscriptions (
   user_id    uuid references auth.users(id) on delete cascade not null primary key,
@@ -255,3 +268,9 @@ create table if not exists push_subscriptions (
 
 alter table push_subscriptions enable row level security;
 create policy "Users manage own push subscriptions" on push_subscriptions for all using (auth.uid() = user_id);
+
+-- MIGRATIONS — check-in body scan + highlight fields
+alter table check_ins add column if not exists body_feel      text;
+alter table check_ins add column if not exists body_locations jsonb not null default '[]';
+alter table check_ins add column if not exists body_feel_after text;
+alter table check_ins add column if not exists highlight       text not null default '';

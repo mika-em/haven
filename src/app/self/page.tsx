@@ -12,7 +12,7 @@ import BottomModal from '@/components/ui/BottomModal'
 import WheelChart from '@/components/ui/WheelChart'
 import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
 import {
-  type MoodId, type SleepQ, type WheelArea,
+  type MoodId, type SleepQ, type WheelArea, type BodyFeel,
   type CheckIn, type WheelEntry, type Thought,
   MOOD_STYLE, WHEEL_AREAS, DEFAULT_WHEEL_SCORES, SLEEP_LABELS, wheelAverage, WHEEL_PROMPTS,
 } from '@/lib/self'
@@ -118,6 +118,254 @@ const fieldStyle: React.CSSProperties = {
   borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
   fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
   WebkitAppearance: 'none', appearance: 'none',
+}
+
+// ── Body scan check-in (EMDR-inspired somatic awareness flow) ─────────────────
+
+const BODY_LOCATIONS = ['shoulders', 'chest', 'stomach', 'jaw', 'head', 'upper back', 'lower back', 'hands', 'throat', 'legs']
+const BREATH_SCAN_PHASES = [
+  { label: 'breathe in', dur: 4 },
+  { label: 'hold',       dur: 4 },
+  { label: 'breathe out', dur: 4 },
+  { label: 'hold',        dur: 2 },
+]
+
+function BreathGuide({ onDone }: { onDone: () => void }) {
+  const [phase,   setPhase]   = useState(0)
+  const [count,   setCount]   = useState(BREATH_SCAN_PHASES[0].dur)
+  const [round,   setRound]   = useState(0)
+  const ROUNDS = 3
+
+  useEffect(() => {
+    const tick = setInterval(() => {
+      setCount(prev => {
+        if (prev > 1) return prev - 1
+        setPhase(ph => {
+          const next = (ph + 1) % BREATH_SCAN_PHASES.length
+          if (next === 0) {
+            setRound(r => {
+              if (r + 1 >= ROUNDS) { clearInterval(tick); setTimeout(onDone, 400); return r + 1 }
+              return r + 1
+            })
+          }
+          setCount(BREATH_SCAN_PHASES[next].dur)
+          return next
+        })
+        return BREATH_SCAN_PHASES[(phase + 1) % BREATH_SCAN_PHASES.length].dur
+      })
+    }, 1000)
+    return () => clearInterval(tick)
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isExpanding = phase === 0 || phase === 1
+  const progress = round / ROUNDS
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 0 8px', gap: 16 }}>
+      <div style={{ position: 'relative', width: 110, height: 110 }}>
+        <div style={{
+          position: 'absolute', inset: 0, borderRadius: '50%',
+          background: 'rgba(196,120,128,0.08)',
+          transform: isExpanding ? 'scale(1)' : 'scale(0.72)',
+          transition: `transform ${isExpanding ? 4 : 4}s ease-in-out`,
+        }} />
+        <div style={{
+          position: 'absolute', inset: '16px',
+          borderRadius: '50%',
+          background: 'linear-gradient(135deg, rgba(238,200,200,0.5), rgba(168,184,208,0.3))',
+          backdropFilter: 'blur(4px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          flexDirection: 'column', gap: 2,
+        }}>
+          <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--rose)', lineHeight: 1 }}>{count}</span>
+        </div>
+      </div>
+      <div style={{ textAlign: 'center' }}>
+        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: 'var(--mauve)', marginBottom: 4 }}>{BREATH_SCAN_PHASES[phase].label}</div>
+        <div style={{ display: 'flex', gap: 4, justifyContent: 'center', marginTop: 6 }}>
+          {Array.from({ length: ROUNDS }).map((_, i) => (
+            <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < round ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
+          ))}
+        </div>
+      </div>
+      <button onClick={onDone} style={{ background: 'none', border: 'none', fontSize: 11, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: 0.7 }}>skip</button>
+    </div>
+  )
+}
+
+function BodyScanCheckIn({
+  todayCI, ciMood, setCiMood, ciEnergy, setCiEnergy, ciSleep, setCiSleep,
+  ciGratitudes, setCiGratitudes, ciNote, setCiNote,
+  ciBodyFeel, setCiBodyFeel, ciBodyLocations, setCiBodyLocations,
+  ciBodyFeelAfter, setCiBodyFeelAfter, ciHighlight, setCiHighlight,
+  onClose, onSave,
+}: {
+  todayCI: boolean
+  ciMood: MoodId; setCiMood: (v: MoodId) => void
+  ciEnergy: number; setCiEnergy: (v: number) => void
+  ciSleep: SleepQ; setCiSleep: (v: SleepQ) => void
+  ciGratitudes: string[]; setCiGratitudes: (v: string[]) => void
+  ciNote: string; setCiNote: (v: string) => void
+  ciBodyFeel: BodyFeel; setCiBodyFeel: (v: BodyFeel) => void
+  ciBodyLocations: string[]; setCiBodyLocations: (v: string[]) => void
+  ciBodyFeelAfter: BodyFeel | null; setCiBodyFeelAfter: (v: BodyFeel | null) => void
+  ciHighlight: string; setCiHighlight: (v: string) => void
+  onClose: () => void; onSave: () => void
+}) {
+  const [breathStep, setBreathStep] = useState<'idle' | 'breathing' | 'rerate'>('idle')
+
+  function toggleLocation(loc: string) {
+    setCiBodyLocations(
+      ciBodyLocations.includes(loc)
+        ? ciBodyLocations.filter(l => l !== loc)
+        : [...ciBodyLocations, loc]
+    )
+  }
+
+  return (
+    <BottomModal title={todayCI ? 'edit check-in' : "today's check-in"} onClose={onClose} onSave={onSave}>
+      <ModalField label="mood">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {(Object.entries(MOOD_STYLE) as [MoodId, typeof MOOD_STYLE[MoodId]][]).map(([id, ms]) => (
+            <button key={id} type="button" onClick={() => setCiMood(id)} style={{ padding: '7px 14px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${id === ciMood ? ms.color : 'var(--line)'}`, background: id === ciMood ? ms.bg : 'var(--field)', fontSize: 12, fontWeight: 500, color: id === ciMood ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+              {ms.label}
+            </button>
+          ))}
+        </div>
+      </ModalField>
+
+      <ModalField label="energy level">
+        <div style={{ display: 'flex', gap: 7 }}>
+          {[1,2,3,4,5].map(n => (
+            <button key={n} type="button" onClick={() => setCiEnergy(n)} style={{ width: 36, height: 36, borderRadius: '50%', cursor: 'pointer', border: `1.5px solid ${n <= ciEnergy ? 'var(--rose)' : 'var(--line)'}`, background: n <= ciEnergy ? 'rgba(196,120,128,0.18)' : 'var(--field)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 700, color: n <= ciEnergy ? 'var(--rose)' : 'var(--soft)', transition: 'all 0.15s' }}>
+              {n}
+            </button>
+          ))}
+        </div>
+      </ModalField>
+
+      <ModalField label="sleep last night">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {(['great', 'good', 'okay', 'poor'] as SleepQ[]).map(s => (
+            <button key={s} type="button" onClick={() => setCiSleep(s)} style={{ padding: '7px 13px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${s === ciSleep ? 'var(--rose)' : 'var(--line)'}`, background: s === ciSleep ? 'rgba(238,200,200,0.4)' : 'var(--field)', fontSize: 11, fontWeight: 500, color: s === ciSleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+              {SLEEP_LABELS[s]}
+            </button>
+          ))}
+        </div>
+      </ModalField>
+
+      {/* ── Body scan ── */}
+      <ModalField label="body scan">
+        <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8, lineHeight: 1.5 }}>
+          how does your body feel right now?
+        </div>
+        <div style={{ display: 'flex', gap: 6, marginBottom: ciBodyFeel === 'tense' ? 14 : 0 }}>
+          {(['tense', 'neutral', 'relaxed'] as BodyFeel[]).map(bf => {
+            const colors: Record<BodyFeel, { border: string; bg: string; text: string }> = {
+              tense:   { border: 'rgba(196,120,128,0.7)', bg: 'rgba(238,200,200,0.4)',    text: 'var(--plum)' },
+              neutral: { border: 'rgba(168,184,208,0.6)', bg: 'rgba(168,184,208,0.2)',    text: 'var(--plum)' },
+              relaxed: { border: 'rgba(120,168,112,0.6)', bg: 'rgba(168,187,160,0.25)',   text: 'var(--plum)' },
+            }
+            const c = colors[bf]
+            const sel = bf === ciBodyFeel
+            return (
+              <button key={bf} type="button" onClick={() => { setCiBodyFeel(bf); if (bf !== 'tense') { setCiBodyLocations([]); setBreathStep('idle'); setCiBodyFeelAfter(null) } }}
+                style={{ flex: 1, padding: '8px 6px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${sel ? c.border : 'var(--line)'}`, background: sel ? c.bg : 'var(--field)', fontSize: 12, fontWeight: 500, color: sel ? c.text : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                {bf}
+              </button>
+            )
+          })}
+        </div>
+
+        {ciBodyFeel === 'tense' && (
+          <>
+            {breathStep === 'idle' && (
+              <>
+                <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>where are you feeling it?</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                  {BODY_LOCATIONS.map(loc => {
+                    const sel = ciBodyLocations.includes(loc)
+                    return (
+                      <button key={loc} type="button" onClick={() => toggleLocation(loc)}
+                        style={{ padding: '5px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${sel ? 'rgba(196,120,128,0.7)' : 'var(--line)'}`, background: sel ? 'rgba(238,200,200,0.35)' : 'var(--field)', fontSize: 11, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                        {loc}
+                      </button>
+                    )
+                  })}
+                </div>
+                <button type="button" onClick={() => setBreathStep('breathing')}
+                  style={{ width: '100%', padding: '10px', borderRadius: 12, border: '1px solid rgba(196,120,128,0.3)', background: 'rgba(238,200,200,0.15)', color: 'var(--rose)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10z"/><path d="M12 8v4l3 3"/></svg>
+                  take a breath with me
+                </button>
+              </>
+            )}
+
+            {breathStep === 'breathing' && (
+              <BreathGuide onDone={() => setBreathStep('rerate')} />
+            )}
+
+            {breathStep === 'rerate' && (
+              <div style={{ background: 'rgba(168,187,160,0.1)', borderRadius: 12, padding: '12px 14px' }}>
+                <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>nice work — how does your body feel now?</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {(['tense', 'neutral', 'relaxed'] as BodyFeel[]).map(bf => {
+                    const colors: Record<BodyFeel, { border: string; bg: string }> = {
+                      tense:   { border: 'rgba(196,120,128,0.7)', bg: 'rgba(238,200,200,0.4)' },
+                      neutral: { border: 'rgba(168,184,208,0.6)', bg: 'rgba(168,184,208,0.2)' },
+                      relaxed: { border: 'rgba(120,168,112,0.6)', bg: 'rgba(168,187,160,0.25)' },
+                    }
+                    const c = colors[bf]; const sel = bf === ciBodyFeelAfter
+                    return (
+                      <button key={bf} type="button" onClick={() => setCiBodyFeelAfter(bf)}
+                        style={{ flex: 1, padding: '8px 6px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${sel ? c.border : 'var(--line)'}`, background: sel ? c.bg : 'var(--field)', fontSize: 12, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                        {bf}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </ModalField>
+
+      <ModalField label="highlight of the day">
+        <input
+          value={ciHighlight}
+          onChange={e => setCiHighlight(e.target.value)}
+          placeholder="one good thing that happened..."
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next"
+          style={fieldStyle}
+        />
+      </ModalField>
+
+      <ModalField label="3 things you're grateful for (optional)">
+        {[0, 1, 2].map(i => (
+          <input
+            key={i}
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            enterKeyHint={i < 2 ? 'next' : 'done'}
+            style={{ ...fieldStyle, marginBottom: i < 2 ? 8 : 0 }}
+            value={ciGratitudes[i]}
+            onChange={e => { const g = [...ciGratitudes]; g[i] = e.target.value; setCiGratitudes(g) }}
+            placeholder={`${i + 1}.`}
+          />
+        ))}
+      </ModalField>
+
+      <ModalField label="note (optional)">
+        <textarea
+          style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties}
+          value={ciNote}
+          onChange={e => setCiNote(e.target.value)}
+          placeholder="how are you really feeling..."
+          autoCapitalize="none" enterKeyHint="done"
+          rows={3}
+        />
+      </ModalField>
+    </BottomModal>
+  )
 }
 
 // ── Guided wheel check-in flow ────────────────────────────────────────────────
@@ -420,12 +668,21 @@ function BreathingCard() {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-type SelfModal = 'check-in'
+type SelfModal = 'check-in' | 'evening'
+
+interface EveningReflection {
+  id: string
+  date: string
+  wentWell: string
+  improve: string
+  gratitudes: string[]
+}
 
 export default function SelfPage() {
-  const [checkIns,     setCheckIns]     = useState<CheckIn[]>([])
-  const [wheelEntries, setWheelEntries] = useState<WheelEntry[]>([])
-  const [thoughts,     setThoughts]     = useState<Thought[]>([])
+  const [checkIns,            setCheckIns]            = useState<CheckIn[]>([])
+  const [wheelEntries,        setWheelEntries]        = useState<WheelEntry[]>([])
+  const [thoughts,            setThoughts]            = useState<Thought[]>([])
+  const [eveningReflections,  setEveningReflections]  = useState<EveningReflection[]>([])
   const [loaded,       setLoaded]       = useState(false)
   const { toast, showToast } = useToast()
 
@@ -436,7 +693,14 @@ export default function SelfPage() {
   const [ciSleep,       setCiSleep]       = useState<SleepQ>('good')
   const [ciNote,        setCiNote]        = useState('')
   const [ciGratitudes,  setCiGratitudes]  = useState(['', '', ''])
+  const [ciBodyFeel,    setCiBodyFeel]    = useState<BodyFeel>('neutral')
+  const [ciHighlight,   setCiHighlight]   = useState('')
   const [wheelCheckinOpen, setWheelCheckinOpen] = useState(false)
+
+  // Evening reflection form state
+  const [erWentWell,   setErWentWell]   = useState('')
+  const [erImprove,    setErImprove]    = useState('')
+  const [erGratitudes, setErGratitudes] = useState(['', '', ''])
 
   // Brain dump (per-day)
   const [brainDumps,       setBrainDumps]       = useState<Record<string, string>>({})
@@ -460,16 +724,21 @@ export default function SelfPage() {
         const { data: { user } } = await sb.auth.getUser()
         if (user) {
           sbRef.current = sb; userIdRef.current = user.id
-          const [{ data: ciData }, { data: weData }, { data: thData }, { data: bnData }] = await Promise.all([
+          const [{ data: ciData }, { data: weData }, { data: thData }, { data: bnData }, { data: erData }] = await Promise.all([
             sb.from('check_ins').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
             sb.from('wheel_entries').select('*').eq('user_id', user.id).order('date'),
             sb.from('thoughts').select('*').eq('user_id', user.id).order('created_at'),
             sb.from('daily_notes').select('date, content').eq('user_id', user.id),
+            sb.from('evening_reflections').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
           ])
           if (ciData) setCheckIns(ciData.map((r: Record<string, unknown>) => ({
             id: r.id as string, date: r.date as string, mood: r.mood as MoodId,
             energy: r.energy as number, sleep: r.sleep as SleepQ,
             note: (r.note as string) ?? '', gratitudes: (r.gratitudes as string[]) ?? [],
+            bodyFeel: r.body_feel as BodyFeel | undefined,
+            bodyLocations: (r.body_locations as string[]) ?? [],
+            bodyFeelAfter: r.body_feel_after as BodyFeel | undefined,
+            highlight: (r.highlight as string) || undefined,
           })))
           if (weData) setWheelEntries(weData.map((r: Record<string, unknown>) => ({
             id: r.id as string, date: r.date as string,
@@ -485,6 +754,12 @@ export default function SelfPage() {
             ;(bnData as { date: string; content: string }[]).forEach(r => { dumps[r.date] = r.content })
             setBrainDumps(dumps)
           }
+          if (erData) setEveningReflections((erData as Record<string, unknown>[]).map(r => ({
+            id: r.id as string, date: r.date as string,
+            wentWell: (r.went_well as string) ?? '',
+            improve: (r.improve as string) ?? '',
+            gratitudes: (r.gratitudes as string[]) ?? [],
+          })))
           setLoaded(true)
           return
         }
@@ -508,6 +783,7 @@ export default function SelfPage() {
   // ── Derived ───────────────────────────────────────────────────────────────
   const t        = todayStr()
   const todayCI  = checkIns.find(c => c.date === t) ?? null
+  const todayER  = eveningReflections.find(r => r.date === t) ?? null
   const ciByDate = Object.fromEntries(checkIns.map(c => [c.date, c]))
   const last7    = getLast7Days()
   const latestWheel = wheelEntries.length > 0 ? wheelEntries[wheelEntries.length - 1] : null
@@ -523,11 +799,20 @@ export default function SelfPage() {
       setCiMood(todayCI.mood); setCiEnergy(todayCI.energy); setCiSleep(todayCI.sleep)
       setCiNote(todayCI.note)
       setCiGratitudes([...todayCI.gratitudes, '', '', ''].slice(0, 3))
+      setCiBodyFeel(todayCI.bodyFeel ?? 'neutral')
+      setCiBodyLocations(todayCI.bodyLocations ?? [])
+      setCiBodyFeelAfter(todayCI.bodyFeelAfter ?? null)
+      setCiHighlight(todayCI.highlight ?? '')
     } else {
-      setCiMood('good'); setCiEnergy(3); setCiSleep('good'); setCiNote(''); setCiGratitudes(['', '', ''])
+      setCiMood('good'); setCiEnergy(3); setCiSleep('good'); setCiNote('')
+      setCiGratitudes(['', '', '']); setCiBodyFeel('neutral')
+      setCiBodyLocations([]); setCiBodyFeelAfter(null); setCiHighlight('')
     }
     setModal('check-in')
   }
+
+  const [ciBodyLocations, setCiBodyLocations] = useState<string[]>([])
+  const [ciBodyFeelAfter, setCiBodyFeelAfter] = useState<BodyFeel | null>(null)
 
   async function saveCheckIn() {
     const entry: CheckIn = {
@@ -535,6 +820,10 @@ export default function SelfPage() {
       mood: ciMood, energy: ciEnergy, sleep: ciSleep,
       note: ciNote.trim(),
       gratitudes: ciGratitudes.map(g => g.trim()).filter(Boolean),
+      bodyFeel: ciBodyFeel,
+      bodyLocations: ciBodyLocations.length ? ciBodyLocations : undefined,
+      bodyFeelAfter: ciBodyFeelAfter ?? undefined,
+      highlight: ciHighlight.trim() || undefined,
     }
     setCheckIns(prev => [...prev.filter(c => c.date !== t), entry])
     setModal(null)
@@ -543,21 +832,53 @@ export default function SelfPage() {
         id: entry.id, user_id: userIdRef.current, date: entry.date,
         mood: entry.mood, energy: entry.energy, sleep: entry.sleep,
         note: entry.note, gratitudes: entry.gratitudes,
-      }, { onConflict: 'user_id,date' })
+        body_feel: entry.bodyFeel ?? null,
+        body_locations: entry.bodyLocations ?? [],
+        body_feel_after: entry.bodyFeelAfter ?? null,
+        highlight: entry.highlight ?? '',
+      })
       if (error) showToast('couldn\'t save check-in — try again')
+    }
+  }
+
+  // ── Evening reflection ────────────────────────────────────────────────────
+  function openEveningReflection() {
+    setErWentWell(todayER?.wentWell ?? '')
+    setErImprove(todayER?.improve ?? '')
+    setErGratitudes(todayER ? [...todayER.gratitudes, '', '', ''].slice(0, 3) : ['', '', ''])
+    setModal('evening')
+  }
+
+  async function saveEveningReflection() {
+    const entry: EveningReflection = {
+      id: todayER?.id ?? uid(), date: t,
+      wentWell: erWentWell.trim(),
+      improve:  erImprove.trim(),
+      gratitudes: erGratitudes.map(g => g.trim()).filter(Boolean),
+    }
+    setEveningReflections(prev => [...prev.filter(r => r.date !== t), entry])
+    setModal(null)
+    if (sbRef.current && userIdRef.current) {
+      const { error } = await sbRef.current.from('evening_reflections').upsert({
+        id: entry.id, user_id: userIdRef.current, date: entry.date,
+        went_well: entry.wentWell, improve: entry.improve, gratitudes: entry.gratitudes,
+      })
+      if (error) showToast('couldn\'t save — try again')
     }
   }
 
   // ── Wheel check-in ────────────────────────────────────────────────────────
   async function handleWheelComplete(scores: Record<WheelArea, number>, notes: Record<WheelArea, string>) {
-    const entry: WheelEntry = { id: uid(), date: t, scores, notes }
+    // Reuse existing entry id so subsequent edits update rather than insert
+    const existingWE = wheelEntries.find(e => e.date === t)
+    const entry: WheelEntry = { id: existingWE?.id ?? uid(), date: t, scores, notes }
     setWheelEntries(prev => [...prev.filter(e => e.date !== t), entry])
     setWheelCheckinOpen(false)
     if (sbRef.current && userIdRef.current) {
       const { error } = await sbRef.current.from('wheel_entries').upsert({
         id: entry.id, user_id: userIdRef.current, date: entry.date,
         scores: entry.scores, notes: entry.notes ?? {},
-      }, { onConflict: 'user_id,date' })
+      })
       if (error) showToast('couldn\'t save — try again')
     }
   }
@@ -639,6 +960,11 @@ export default function SelfPage() {
                     ))}
                   </div>
                   <span style={{ fontSize: 10, color: 'var(--soft)' }}>{SLEEP_LABELS[todayCI.sleep]} sleep</span>
+                  {todayCI.bodyFeel && (
+                    <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: todayCI.bodyFeel === 'tense' ? 'var(--rose)' : todayCI.bodyFeel === 'relaxed' ? 'var(--sage-d)' : 'var(--soft)', opacity: 0.85 }}>
+                      {todayCI.bodyFeelAfter ? `${todayCI.bodyFeel} → ${todayCI.bodyFeelAfter}` : todayCI.bodyFeel} body
+                    </span>
+                  )}
                 </div>
                 <button onClick={openCheckIn} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -657,8 +983,15 @@ export default function SelfPage() {
                 </div>
               )}
 
+              {todayCI.highlight && (
+                <div style={{ marginBottom: todayCI.note ? 10 : 0, borderTop: todayCI.gratitudes.length > 0 ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: todayCI.gratitudes.length > 0 ? 10 : 0 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 4 }}>highlight</div>
+                  <p style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4, margin: 0 }}>{todayCI.highlight}</p>
+                </div>
+              )}
+
               {todayCI.note && (
-                <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.55, fontStyle: 'italic', margin: 0, borderTop: todayCI.gratitudes.length > 0 ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: todayCI.gratitudes.length > 0 ? 10 : 0 }}>
+                <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.55, fontStyle: 'italic', margin: 0, borderTop: (todayCI.gratitudes.length > 0 || todayCI.highlight) ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: (todayCI.gratitudes.length > 0 || todayCI.highlight) ? 10 : 0 }}>
                   {todayCI.note}
                 </p>
               )}
@@ -670,6 +1003,50 @@ export default function SelfPage() {
               </p>
               <button onClick={openCheckIn} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                 start check-in
+              </button>
+            </div>
+          )}
+
+          {/* ── Evening reflection ── */}
+          <SectionHeader
+            title="evening reflection"
+            action={todayER ? (
+              <button onClick={openEveningReflection} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+            ) : null}
+          />
+          {todayER ? (
+            <div style={{ background: 'linear-gradient(135deg, rgba(138,88,104,0.07), rgba(168,184,208,0.06))', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 5 }}>what went well</div>
+                  <p style={{ fontSize: 13, color: 'var(--plum)', margin: 0, lineHeight: 1.5 }}>{todayER.wentWell || '—'}</p>
+                </div>
+                <div>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 5 }}>could be better</div>
+                  <p style={{ fontSize: 13, color: 'var(--plum)', margin: 0, lineHeight: 1.5 }}>{todayER.improve || '—'}</p>
+                </div>
+                {todayER.gratitudes.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 5 }}>grateful for</div>
+                    {todayER.gratitudes.map((g, i) => (
+                      <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', marginBottom: 3 }}>
+                        <div style={{ width: 4, height: 4, borderRadius: '50%', background: 'var(--mauve)', flexShrink: 0, marginTop: 7, opacity: 0.6 }} />
+                        <span style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4 }}>{g}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '22px 18px', marginBottom: 10, textAlign: 'center' }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: '0 0 14px', lineHeight: 1.5 }}>
+                take a moment to close out the day
+              </p>
+              <button onClick={openEveningReflection} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(138,88,104,0.2), rgba(168,184,208,0.2))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                reflect on today
               </button>
             </div>
           )}
@@ -907,60 +1284,56 @@ export default function SelfPage() {
 
       {/* ── Check-in modal ── */}
       {modal === 'check-in' && (
-        <BottomModal title={todayCI ? 'edit check-in' : "today's check-in"} onClose={() => setModal(null)} onSave={saveCheckIn}>
-          <ModalField label="mood">
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(Object.entries(MOOD_STYLE) as [MoodId, typeof MOOD_STYLE[MoodId]][]).map(([id, ms]) => (
-                <button key={id} type="button" onClick={() => setCiMood(id)} style={{ padding: '7px 14px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${id === ciMood ? ms.color : 'var(--line)'}`, background: id === ciMood ? ms.bg : 'var(--field)', fontSize: 12, fontWeight: 500, color: id === ciMood ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-                  {ms.label}
-                </button>
-              ))}
-            </div>
-          </ModalField>
+        <BodyScanCheckIn
+          todayCI={!!todayCI}
+          ciMood={ciMood} setCiMood={setCiMood}
+          ciEnergy={ciEnergy} setCiEnergy={setCiEnergy}
+          ciSleep={ciSleep} setCiSleep={setCiSleep}
+          ciGratitudes={ciGratitudes} setCiGratitudes={setCiGratitudes}
+          ciNote={ciNote} setCiNote={setCiNote}
+          ciBodyFeel={ciBodyFeel} setCiBodyFeel={setCiBodyFeel}
+          ciBodyLocations={ciBodyLocations} setCiBodyLocations={setCiBodyLocations}
+          ciBodyFeelAfter={ciBodyFeelAfter} setCiBodyFeelAfter={setCiBodyFeelAfter}
+          ciHighlight={ciHighlight} setCiHighlight={setCiHighlight}
+          onClose={() => setModal(null)}
+          onSave={saveCheckIn}
+        />
+      )}
 
-          <ModalField label="energy level">
-            <div style={{ display: 'flex', gap: 7 }}>
-              {[1,2,3,4,5].map(n => (
-                <button key={n} type="button" onClick={() => setCiEnergy(n)} style={{ width: 36, height: 36, borderRadius: '50%', cursor: 'pointer', border: `1.5px solid ${n <= ciEnergy ? 'var(--rose)' : 'var(--line)'}`, background: n <= ciEnergy ? 'rgba(196,120,128,0.18)' : 'var(--field)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 700, color: n <= ciEnergy ? 'var(--rose)' : 'var(--soft)', transition: 'all 0.15s' }}>
-                  {n}
-                </button>
-              ))}
-            </div>
+      {/* ── Evening reflection modal ── */}
+      {modal === 'evening' && (
+        <BottomModal title={todayER ? 'edit reflection' : 'evening reflection'} onClose={() => setModal(null)} onSave={saveEveningReflection}>
+          <ModalField label="what went well today?">
+            <textarea
+              value={erWentWell}
+              onChange={e => setErWentWell(e.target.value)}
+              placeholder="something you're proud of, a good moment, progress made..."
+              autoFocus autoCapitalize="sentences" enterKeyHint="next"
+              rows={3}
+              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
+            />
           </ModalField>
-
-          <ModalField label="sleep last night">
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(['great', 'good', 'okay', 'poor'] as SleepQ[]).map(s => (
-                <button key={s} type="button" onClick={() => setCiSleep(s)} style={{ padding: '7px 13px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${s === ciSleep ? 'var(--rose)' : 'var(--line)'}`, background: s === ciSleep ? 'rgba(238,200,200,0.4)' : 'var(--field)', fontSize: 11, fontWeight: 500, color: s === ciSleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-                  {SLEEP_LABELS[s]}
-                </button>
-              ))}
-            </div>
+          <ModalField label="what could have gone better?">
+            <textarea
+              value={erImprove}
+              onChange={e => setErImprove(e.target.value)}
+              placeholder="no judgement — just honest reflection..."
+              autoCapitalize="sentences" enterKeyHint="next"
+              rows={3}
+              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
+            />
           </ModalField>
-
-          <ModalField label="3 things you're grateful for (optional)">
-            {[0, 1, 2].map(i => (
+          <ModalField label="3 things you're grateful for">
+            {erGratitudes.map((g, i) => (
               <input
                 key={i}
-                autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                enterKeyHint={i < 2 ? 'next' : 'done'}
-                style={{ ...fieldStyle, marginBottom: i < 2 ? 8 : 0 }}
-                value={ciGratitudes[i]}
-                onChange={e => { const g = [...ciGratitudes]; g[i] = e.target.value; setCiGratitudes(g) }}
-                placeholder={`${i + 1}.`}
+                value={g}
+                onChange={e => { const next = [...erGratitudes]; next[i] = e.target.value; setErGratitudes(next) }}
+                placeholder={`grateful for ${i + 1}...`}
+                autoCapitalize="sentences" enterKeyHint={i < 2 ? 'next' : 'done'}
+                style={{ ...{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }, marginBottom: i < 2 ? 8 : 0 } as React.CSSProperties}
               />
             ))}
-          </ModalField>
-
-          <ModalField label="note (optional)">
-            <textarea
-              style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties}
-              value={ciNote}
-              onChange={e => setCiNote(e.target.value)}
-              placeholder="how are you really feeling..."
-              autoCapitalize="none" enterKeyHint="done"
-              rows={3}
-            />
           </ModalField>
         </BottomModal>
       )}

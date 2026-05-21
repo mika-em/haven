@@ -2,6 +2,7 @@
 
 export type MoodId    = 'great' | 'good' | 'okay' | 'low' | 'rough'
 export type SleepQ    = 'great' | 'good' | 'okay' | 'poor'
+export type BodyFeel  = 'tense' | 'neutral' | 'relaxed'
 export type WheelArea =
   | 'physical_health' | 'mental_health' | 'friends_family' | 'romance'
   | 'career' | 'finances' | 'personal_growth' | 'purpose'
@@ -14,6 +15,10 @@ export interface CheckIn {
   sleep: SleepQ
   note: string
   gratitudes: string[]
+  bodyFeel?: BodyFeel
+  bodyLocations?: string[]  // where in the body tension is felt
+  bodyFeelAfter?: BodyFeel  // re-rated after breathing
+  highlight?: string
 }
 
 export interface WheelEntry {

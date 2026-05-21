@@ -143,10 +143,7 @@ const fieldStyle: React.CSSProperties = {
 
 // ── Habits section ────────────────────────────────────────────────────────────
 
-function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
-  h: Habit; editing: boolean
-  onToggle: () => void; onEdit: () => void; onDelete: () => void
-}) {
+function HabitRow({ h, onToggle }: { h: Habit; onToggle: () => void }) {
   const ic = ICONS[h.iconIdx] ?? ICONS[0]
   const { sparkleKey, trigger } = useSparkle()
   const [popping, setPopping] = useState(false)
@@ -168,81 +165,42 @@ function HabitCard({ h, editing, onToggle, onEdit, onDelete }: {
 
   return (
     <div
-      onClick={editing ? undefined : handleToggle}
+      onClick={handleToggle}
       style={{
-        background: h.done
-          ? 'linear-gradient(135deg, rgba(168,187,160,0.25), rgba(168,187,160,0.12))'
-          : 'var(--glass)',
+        display: 'flex', alignItems: 'center', gap: 12,
+        background: h.done ? 'rgba(168,187,160,0.14)' : 'var(--glass)',
         backdropFilter: 'blur(12px)',
-        border: h.done ? '1px solid rgba(168,187,160,0.45)' : 'none',
-        borderRadius: 16, padding: 14,
-        cursor: editing ? 'default' : 'pointer',
-        transition: 'all 0.2s',
-        boxShadow: '0 1px 8px rgba(196,120,128,0.05)',
-        position: 'relative', userSelect: 'none',
+        borderRadius: 14, padding: '11px 14px',
+        cursor: 'pointer', transition: 'background 0.2s',
+        userSelect: 'none',
       }}
     >
-      {editing && (
-        <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
-          <button
-            onClick={(e) => { e.stopPropagation(); onEdit() }}
-            style={{
-              width: 22, height: 22, borderRadius: 7, border: 'none',
-              background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)',
-              fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-            </svg>
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onDelete() }}
-            style={{
-              width: 22, height: 22, borderRadius: 7, border: 'none',
-              background: 'rgba(196,120,128,0.15)', color: 'var(--rose)',
-              fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        </div>
-      )}
-
-      <div style={{
-        width: 28, height: 28, borderRadius: '50%',
-        background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        marginBottom: 8,
-      }}>
-        <svg
-          viewBox="0 0 24 24" width={13} height={13}
-          fill="none" stroke={ic.stroke} strokeWidth="1.8"
-          strokeLinecap="round" strokeLinejoin="round"
-          dangerouslySetInnerHTML={{ __html: ic.path }}
-        />
+      <div style={{ width: 32, height: 32, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
       </div>
 
-      <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--plum)', marginBottom: 3 }}>{h.name}</div>
-      <div style={{ fontSize: 10, color: 'var(--soft)' }}>
-        streak <strong style={{ color: 'var(--gold)' }}>{h.streak} days</strong>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', textDecoration: h.done ? 'line-through' : 'none', textDecorationColor: 'rgba(168,187,160,0.6)', opacity: h.done ? 0.6 : 1 }}>{h.name}</div>
+        {h.streak > 0 && (
+          <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>
+            <strong style={{ color: 'var(--gold)' }}>{h.streak}</strong> day streak
+          </div>
+        )}
       </div>
 
-      <div style={{ position: 'relative', width: 16, height: 16, marginTop: 8 }}>
-        <div className={popping ? 'check-pop' : ''} style={{
-          width: 16, height: 16, borderRadius: '50%',
-          border: `1.5px solid ${h.done ? 'var(--sage-d)' : 'var(--line)'}`,
-          background: h.done ? 'var(--sage)' : 'transparent',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          {h.done && (
-            <svg viewBox="0 0 12 12" width={8} height={8} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
-              <polyline points="2,6 5,9 10,3" />
-            </svg>
-          )}
-        </div>
+      <div style={{ position: 'relative', flexShrink: 0 }}>
+        <motion.div className={popping ? 'check-pop' : ''} whileTap={{ scale: 0.85 }}
+          animate={{ background: h.done ? 'var(--sage)' : 'transparent', borderColor: h.done ? 'var(--sage-d)' : 'var(--line)' } as Record<string, string>}
+          style={{ width: 22, height: 22, borderRadius: '50%', border: '1.5px solid', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <AnimatePresence>
+            {h.done && (
+              <motion.svg key="ck" viewBox="0 0 12 12" width={10} height={10} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"
+                initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }}>
+                <polyline points="2,6 5,9 10,3" />
+              </motion.svg>
+            )}
+          </AnimatePresence>
+        </motion.div>
         <SparkleParticles sparkleKey={sparkleKey} />
       </div>
     </div>
@@ -291,13 +249,15 @@ function HabitsSection({
 }) {
   if (loading) {
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
         {[0, 1, 2, 3].map(i => (
-          <div key={i} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: 14 }}>
-            <Skeleton width={28} height={28} borderRadius="50%" style={{ marginBottom: 8 }} />
-            <Skeleton width="70%" height={12} borderRadius={5} style={{ marginBottom: 5 }} />
-            <Skeleton width="50%" height={10} borderRadius={4} style={{ marginBottom: 8 }} />
-            <Skeleton width={16} height={16} borderRadius="50%" />
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '11px 14px' }}>
+            <Skeleton width={32} height={32} borderRadius="50%" />
+            <div style={{ flex: 1 }}>
+              <Skeleton width="55%" height={13} borderRadius={5} style={{ marginBottom: 5 }} />
+              <Skeleton width="35%" height={10} borderRadius={4} />
+            </div>
+            <Skeleton width={22} height={22} borderRadius="50%" />
           </div>
         ))}
       </div>
@@ -326,16 +286,9 @@ function HabitsSection({
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
       {habits.map(h => (
-        <HabitCard
-          key={h.id}
-          h={h}
-          editing={editing}
-          onToggle={() => onToggle(h.id)}
-          onEdit={() => onEdit(h)}
-          onDelete={() => onDelete(h.id)}
-        />
+        <HabitRow key={h.id} h={h} onToggle={() => onToggle(h.id)} />
       ))}
     </div>
   )
