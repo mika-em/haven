@@ -65,12 +65,12 @@ const CYCLE_PHASES: { label: string; note: string; Icon: LucideIcon }[] = [
 ]
 
 const DEFAULT_HABITS: Habit[] = [
-  { id: 'h1', iconIdx: 6,  name: 'hydrate',     streak: 3, done: false },
-  { id: 'h2', iconIdx: 4,  name: 'move',         streak: 5, done: false },
-  { id: 'h3', iconIdx: 3,  name: 'skincare',     streak: 7, done: false },
+  { id: 'h1', iconIdx: 4,  name: 'hydrate',     streak: 3, done: false },
+  { id: 'h2', iconIdx: 5,  name: 'move',         streak: 5, done: false },
+  { id: 'h3', iconIdx: 2,  name: 'skincare',     streak: 7, done: false },
   { id: 'h4', iconIdx: 0,  name: 'sleep by 10', streak: 0, done: false },
-  { id: 'h5', iconIdx: 1,  name: 'gratitude',    streak: 4, done: false },
-  { id: 'h6', iconIdx: 7,  name: 'stillness',    streak: 2, done: false },
+  { id: 'h5', iconIdx: 15, name: 'gratitude',    streak: 4, done: false },
+  { id: 'h6', iconIdx: 3,  name: 'stillness',    streak: 2, done: false },
 ]
 
 const DEFAULT_WORKOUTS: Record<Day, Exercise[]> = {

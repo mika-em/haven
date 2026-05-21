@@ -154,8 +154,8 @@ const POM_MODES = [
 ] as const
 
 const DEFAULT_LEARN: GrowItem[] = [
-  { id: 'l1', iconIdx: 12, label: 'Next.js',       note: 'building Haven — app router, Supabase, Tailwind', stage: 'practicing', category: 'work' },
-  { id: 'l2', iconIdx: 4,  label: 'Groovy & Java',  note: 'integration patterns, ETL, connector code',       stage: 'learning',   category: 'work' },
+  { id: 'l1', iconIdx: 22, label: 'Next.js',       note: 'building Haven — app router, Supabase, Tailwind', stage: 'practicing', category: 'work' },
+  { id: 'l2', iconIdx: 5,  label: 'Groovy & Java',  note: 'integration patterns, ETL, connector code',       stage: 'learning',   category: 'work' },
 ]
 
 const DEFAULT_WINS: Win[] = [
@@ -164,8 +164,8 @@ const DEFAULT_WINS: Win[] = [
 ]
 
 const DEFAULT_INTENTS: GrowItem[] = [
-  { id: 'i1', iconIdx: 3, label: 'take care of myself first', note: 'rest, eat well, move — these come before everything else', milestones: [] },
-  { id: 'i2', iconIdx: 2, label: 'keep building',             note: 'Haven, Next.js, growing as a developer — one step at a time', milestones: [] },
+  { id: 'i1', iconIdx: 2, label: 'take care of myself first', note: 'rest, eat well, move — these come before everything else', milestones: [] },
+  { id: 'i2', iconIdx: 1, label: 'keep building',             note: 'Haven, Next.js, growing as a developer — one step at a time', milestones: [] },
 ]
 
 // ── localStorage helpers ──────────────────────────────────────────────────────
