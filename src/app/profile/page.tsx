@@ -82,7 +82,7 @@ function fmtDate(dateStr: string): string {
   return `${days[d.getDay()]} ${months[d.getMonth()]} ${d.getDate()}`
 }
 
-const ENERGY_ICON: Record<string, string> = { high: '☀️', medium: '⭐', low: '🌙' }
+const ENERGY_LABEL: Record<string, string> = { high: 'high', medium: 'mid', low: 'low' }
 
 // ── Section divider ───────────────────────────────────────────────────────────
 function SectionLabel({ eyebrow, title, accent }: { eyebrow: string; title: React.ReactNode; accent?: string }) {
@@ -255,12 +255,12 @@ function DayCard({ entry }: { entry: DayEntry }) {
     <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: entry.intention ? 5 : 0 }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', flex: 1 }}>{fmtDate(entry.date)}</span>
-        {entry.energy && <span style={{ fontSize: 13 }}>{ENERGY_ICON[entry.energy] ?? ''}</span>}
+        {entry.energy && <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.8 }}>{ENERGY_LABEL[entry.energy] ?? entry.energy}</span>}
         {entry.morningDone && (
-          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(168,187,160,0.3)', color: '#487850', padding: '2px 7px', borderRadius: 6 }}>am ✓</span>
+          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(238,200,200,0.3)', color: 'var(--rose)', padding: '2px 7px', borderRadius: 6 }}>am ✓</span>
         )}
         {entry.eveningDone && (
-          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(168,148,208,0.2)', color: '#7858a8', padding: '2px 7px', borderRadius: 6 }}>pm ✓</span>
+          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(168,184,208,0.25)', color: 'var(--mauve)', padding: '2px 7px', borderRadius: 6 }}>pm ✓</span>
         )}
         {entry.tasksTotal > 0 && (
           <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, flexShrink: 0 }}>{entry.tasksDone}/{entry.tasksTotal}</span>
@@ -273,7 +273,7 @@ function DayCard({ entry }: { entry: DayEntry }) {
       )}
       {entry.tasksTotal > 0 && (
         <div style={{ marginTop: 7, height: 2, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden' }}>
-          <div style={{ height: '100%', borderRadius: 2, background: pct === 100 ? 'var(--sage)' : 'linear-gradient(90deg,var(--blush),var(--rose))', width: `${pct}%`, transition: 'width 0.3s' }} />
+          <div style={{ height: '100%', borderRadius: 2, background: 'linear-gradient(90deg,var(--blush),var(--rose))', width: `${pct}%`, transition: 'width 0.3s' }} />
         </div>
       )}
     </div>
@@ -409,7 +409,7 @@ function ProfilePageContent() {
                          (secs.find(s => s.id === 'evening')?.cards ?? []).length > 0,
           }
         })
-        .filter(e => e.tasksTotal > 0 || e.energy || e.intention))
+        .filter(e => e.tasksDone > 0 || e.energy || e.intention))
     }
     setHistoryReady(true)
   }

@@ -516,11 +516,11 @@ function Modal({ modal, onClose, onSaveCard }: {
 // ── Morning setup flow (5 steps: wake → sleep → intention → priorities → affirmation) ──
 
 type MorningSleep = 'great' | 'good' | 'okay' | 'poor'
-const SLEEP_OPTS: { id: MorningSleep; label: string; moon: string }[] = [
-  { id: 'great', label: 'great sleep',  moon: '🌕' },
-  { id: 'good',  label: 'good sleep',   moon: '🌔' },
-  { id: 'okay',  label: 'okay sleep',   moon: '🌓' },
-  { id: 'poor',  label: 'rough night',  moon: '🌑' },
+const SLEEP_OPTS: { id: MorningSleep; label: string; dots: number }[] = [
+  { id: 'great', label: 'great sleep',  dots: 4 },
+  { id: 'good',  label: 'good sleep',   dots: 3 },
+  { id: 'okay',  label: 'okay sleep',   dots: 2 },
+  { id: 'poor',  label: 'rough night',  dots: 1 },
 ]
 
 function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
@@ -614,10 +614,14 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               how was your sleep last night?
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-              {SLEEP_OPTS.map(({ id, label, moon }) => (
+              {SLEEP_OPTS.map(({ id, label, dots }) => (
                 <button key={id} onClick={() => setSleep(id)}
                   style={{ padding: '13px 18px', borderRadius: 14, border: `1.5px solid ${id === sleep ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.15)'}`, background: id === sleep ? 'rgba(238,200,200,0.3)' : 'var(--glass)', fontSize: 15, color: id === sleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === sleep ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ fontSize: 22 }}>{moon}</span>
+                  <span style={{ display: 'flex', gap: 3 }}>
+                    {[1,2,3,4].map(n => (
+                      <span key={n} style={{ width: 7, height: 7, borderRadius: '50%', background: n <= dots ? (id === sleep ? 'var(--rose)' : 'rgba(196,120,128,0.5)') : 'rgba(196,120,128,0.15)', display: 'inline-block', transition: 'background 0.15s' }} />
+                    ))}
+                  </span>
                   <span>{label}</span>
                 </button>
               ))}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { Moon, Target, Zap, Activity, Users } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import TopNav from '@/components/layout/TopNav'
@@ -119,7 +120,13 @@ function BreathGuide({ onDone }: { onDone: () => void }) {
   const [phase,   setPhase]   = useState(0)
   const [count,   setCount]   = useState(BREATH_SCAN_PHASES[0].dur)
   const [round,   setRound]   = useState(0)
-  const ROUNDS = 3
+  const [started, setStarted] = useState(false)
+  const ROUNDS = 2
+
+  useEffect(() => {
+    const t = setTimeout(() => setStarted(true), 60)
+    return () => clearTimeout(t)
+  }, [])
 
   useEffect(() => {
     const tick = setInterval(() => {
@@ -143,36 +150,30 @@ function BreathGuide({ onDone }: { onDone: () => void }) {
   }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isExpanding = phase === 0 || phase === 1
-  const progress = round / ROUNDS
+  const dur = `${BREATH_SCAN_PHASES[phase].dur}s`
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 0 8px', gap: 16 }}>
-      <div style={{ position: 'relative', width: 110, height: 110 }}>
-        <div style={{
-          position: 'absolute', inset: 0, borderRadius: '50%',
-          background: 'rgba(196,120,128,0.08)',
-          transform: isExpanding ? 'scale(1)' : 'scale(0.72)',
-          transition: `transform ${isExpanding ? 4 : 4}s ease-in-out`,
-        }} />
-        <div style={{
-          position: 'absolute', inset: '16px',
-          borderRadius: '50%',
-          background: 'linear-gradient(135deg, rgba(238,200,200,0.5), rgba(168,184,208,0.3))',
-          backdropFilter: 'blur(4px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          flexDirection: 'column', gap: 2,
-        }}>
-          <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--rose)', lineHeight: 1 }}>{count}</span>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+      <div style={{
+        width: 84, height: 84, borderRadius: '50%', margin: '32px auto 48px',
+        border: `1.5px solid rgba(196,120,128,${isExpanding ? 0.35 : 0.22})`,
+        background: isExpanding ? 'rgba(238,200,200,0.22)' : 'transparent',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
+        transform: (started && isExpanding) ? 'scale(1.5)' : 'scale(1)',
+        transition: started ? `all ${dur} ease-in-out` : 'none',
+      }}>
+        <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 11, color: 'var(--mauve)', lineHeight: 1, opacity: 0.85 }}>
+          {BREATH_SCAN_PHASES[phase].label}
+        </span>
+        <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 22, color: 'var(--mauve)', lineHeight: 1 }}>{count}</span>
       </div>
-      <div style={{ textAlign: 'center' }}>
-        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: 'var(--mauve)', marginBottom: 4 }}>{BREATH_SCAN_PHASES[phase].label}</div>
-        <div style={{ display: 'flex', gap: 4, justifyContent: 'center', marginTop: 6 }}>
-          {Array.from({ length: ROUNDS }).map((_, i) => (
-            <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < round ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
-          ))}
-        </div>
+
+      <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+        {Array.from({ length: ROUNDS }).map((_, i) => (
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < round ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
+        ))}
       </div>
+
       <button onClick={onDone} style={{ background: 'none', border: 'none', fontSize: 11, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: 0.7 }}>skip</button>
     </div>
   )
@@ -199,12 +200,14 @@ const flowSkip: React.CSSProperties = {
   textAlign: 'center',
 }
 
+const MOOD_ORDER: MoodId[] = ['rough', 'low', 'okay', 'good', 'great']
+
 type NeedOpt = 'rest' | 'focus' | 'movement' | 'connection'
-const NEED_OPTS: { id: NeedOpt; label: string; emoji: string }[] = [
-  { id: 'rest',       label: 'rest',       emoji: '🌙' },
-  { id: 'focus',      label: 'focus',      emoji: '🎯' },
-  { id: 'movement',   label: 'movement',   emoji: '🌿' },
-  { id: 'connection', label: 'connection', emoji: '🤝' },
+const NEED_OPTS: { id: NeedOpt; label: string; Icon: React.FC<{ size: number; color: string; strokeWidth: number }> }[] = [
+  { id: 'rest',       label: 'rest',       Icon: Moon as React.FC<{ size: number; color: string; strokeWidth: number }> },
+  { id: 'focus',      label: 'focus',      Icon: Target as React.FC<{ size: number; color: string; strokeWidth: number }> },
+  { id: 'movement',   label: 'movement',   Icon: Activity as React.FC<{ size: number; color: string; strokeWidth: number }> },
+  { id: 'connection', label: 'connection', Icon: Users as React.FC<{ size: number; color: string; strokeWidth: number }> },
 ]
 
 function DailyCheckInFlow({
@@ -224,7 +227,7 @@ function DailyCheckInFlow({
   const [bodyFeel,      setBodyFeel]      = useState<BodyFeel>(existing?.bodyFeel ?? 'neutral')
   const [bodyLocations, setBodyLocations] = useState<string[]>(existing?.bodyLocations ?? [])
   const [bodyFeelAfter, setBodyFeelAfter] = useState<BodyFeel | null>(existing?.bodyFeelAfter ?? null)
-  const [breathSub,     setBreathSub]     = useState<'idle' | 'breathing' | 'rerate'>('idle')
+  const [breathSub,     setBreathSub]     = useState<'feel' | 'locations' | 'breathing' | 'rerate'>('feel')
   const [highlight,     setHighlight]     = useState(existing?.highlight ?? '')
   const [smile,         setSmile]         = useState(existing?.smile ?? '')
   const [need,          setNeed]          = useState<NeedOpt | null>((existing?.need ?? null) as NeedOpt | null)
@@ -235,7 +238,11 @@ function DailyCheckInFlow({
   function next() { setStep(s => s + 1) }
   function back() {
     if (step === 1) { onCancel(); return }
-    if (step === 3 && breathSub !== 'idle') { setBreathSub('idle'); return }
+    if (step === 3) {
+      if (breathSub === 'rerate') { setBreathSub('breathing'); return }
+      if (breathSub === 'breathing') { setBreathSub('locations'); return }
+      if (breathSub === 'locations') { setBreathSub('feel'); return }
+    }
     setStep(s => s - 1)
   }
   function finish() {
@@ -284,14 +291,21 @@ function DailyCheckInFlow({
           <>
             <FlowH>how are you feeling?</FlowH>
             <FlowSub>check in with yourself honestly</FlowSub>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {(Object.entries(MOOD_STYLE) as [MoodId, typeof MOOD_STYLE[MoodId]][]).map(([id, ms]) => (
-                <button key={id} onClick={() => { setMood(id); next() }}
-                  style={{ padding: '14px 18px', borderRadius: 14, border: `1.5px solid ${id === mood ? ms.color : 'rgba(196,120,128,0.15)'}`, background: id === mood ? ms.bg : 'var(--glass)', fontSize: 15, color: id === mood ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === mood ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
-                  {ms.label}
-                </button>
-              ))}
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4, marginBottom: 32 }}>
+              {MOOD_ORDER.map(id => {
+                const ms = MOOD_STYLE[id]; const sel = id === mood
+                return (
+                  <button key={id} onClick={() => setMood(id)}
+                    style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 2px' }}>
+                    <div style={{ width: 46, height: 46, borderRadius: '50%', border: `2px solid ${sel ? ms.color : 'rgba(196,120,128,0.18)'}`, background: sel ? ms.bg : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+                      {sel && <div style={{ width: 13, height: 13, borderRadius: '50%', background: ms.color }} />}
+                    </div>
+                    <span style={{ fontSize: 9, fontWeight: sel ? 700 : 400, color: sel ? 'var(--plum)' : 'var(--soft)', letterSpacing: '0.3px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', textAlign: 'center', lineHeight: 1.2 }}>{ms.label}</span>
+                  </button>
+                )
+              })}
             </div>
+            <button onClick={next} style={flowPrimary}>continue</button>
           </>
         )}
 
@@ -299,58 +313,61 @@ function DailyCheckInFlow({
           <>
             <FlowH>energy level</FlowH>
             <FlowSub>how much energy do you have right now?</FlowSub>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 20 }}>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 32 }}>
               {[1, 2, 3, 4, 5].map(n => (
-                <button key={n} onClick={() => { setEnergy(n); next() }}
-                  style={{ width: 52, height: 52, borderRadius: '50%', border: `2px solid ${n <= energy ? 'var(--rose)' : 'rgba(196,120,128,0.2)'}`, background: n <= energy ? 'rgba(196,120,128,0.18)' : 'var(--glass)', fontFamily: 'DM Sans, sans-serif', fontSize: 16, fontWeight: 700, color: n <= energy ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
-                  {n}
+                <button key={n} onClick={() => setEnergy(n)}
+                  style={{ width: 44, height: 44, borderRadius: '50%', border: `1.5px solid ${n <= energy ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.18)'}`, background: n <= energy ? 'rgba(238,200,200,0.28)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+                  {n <= energy && <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--rose)' }} />}
                 </button>
               ))}
             </div>
+            <button onClick={next} style={flowPrimary}>continue</button>
           </>
         )}
 
         {step === 3 && (
           <>
-            <FlowH>body check</FlowH>
-            {breathSub === 'idle' && (
+            {breathSub === 'feel' && (
               <>
-                <FlowSub>where are you holding tension?</FlowSub>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                <FlowH>body check</FlowH>
+                <FlowSub>how does your body feel right now?</FlowSub>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 32 }}>
                   {(['tense', 'neutral', 'relaxed'] as BodyFeel[]).map(bf => {
                     const c = bfColors[bf]; const sel = bf === bodyFeel
                     return (
-                      <button key={bf} onClick={() => {
-                        setBodyFeel(bf)
-                        if (bf !== 'tense') { setBodyLocations([]); setBodyFeelAfter(null); next() }
-                      }}
+                      <button key={bf} onClick={() => setBodyFeel(bf)}
                         style={{ flex: 1, padding: '12px 6px', borderRadius: 12, border: `1.5px solid ${sel ? c.border : 'rgba(196,120,128,0.15)'}`, background: sel ? c.bg : 'var(--glass)', fontSize: 13, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
                         {bf}
                       </button>
                     )
                   })}
                 </div>
-                {bodyFeel === 'tense' && (
-                  <>
-                    <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>where are you feeling it?</div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-                      {BODY_LOCATIONS.map(loc => {
-                        const sel = bodyLocations.includes(loc)
-                        return (
-                          <button key={loc} onClick={() => toggleLoc(loc)}
-                            style={{ padding: '5px 11px', borderRadius: 8, border: `1.5px solid ${sel ? 'rgba(196,120,128,0.7)' : 'var(--line)'}`, background: sel ? 'rgba(238,200,200,0.35)' : 'var(--field)', fontSize: 11, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer' }}>
-                            {loc}
-                          </button>
-                        )
-                      })}
-                    </div>
-                    <button onClick={() => setBreathSub('breathing')}
-                      style={{ ...flowPrimary, background: 'rgba(238,200,200,0.35)', color: 'var(--rose)', border: '1px solid rgba(196,120,128,0.3)' }}>
-                      take a breath with me
-                    </button>
-                    <button onClick={next} style={flowSkip}>skip breathing</button>
-                  </>
-                )}
+                <button onClick={() => {
+                  if (bodyFeel === 'tense') { setBreathSub('locations') }
+                  else { setBodyLocations([]); setBodyFeelAfter(null); next() }
+                }} style={flowPrimary}>continue</button>
+              </>
+            )}
+            {breathSub === 'locations' && (
+              <>
+                <FlowH>where do you feel it?</FlowH>
+                <FlowSub>tap everything that&apos;s holding tension</FlowSub>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+                  {BODY_LOCATIONS.map(loc => {
+                    const sel = bodyLocations.includes(loc)
+                    return (
+                      <button key={loc} onClick={() => toggleLoc(loc)}
+                        style={{ padding: '5px 11px', borderRadius: 8, border: `1.5px solid ${sel ? 'rgba(196,120,128,0.7)' : 'var(--line)'}`, background: sel ? 'rgba(238,200,200,0.35)' : 'var(--field)', fontSize: 11, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer' }}>
+                        {loc}
+                      </button>
+                    )
+                  })}
+                </div>
+                <button onClick={() => setBreathSub('breathing')}
+                  style={{ ...flowPrimary, background: 'rgba(238,200,200,0.35)', color: 'var(--rose)', border: '1px solid rgba(196,120,128,0.3)' }}>
+                  take a breath with me
+                </button>
+                <button onClick={next} style={flowSkip}>skip breathing</button>
               </>
             )}
             {breathSub === 'breathing' && (
@@ -358,18 +375,30 @@ function DailyCheckInFlow({
             )}
             {breathSub === 'rerate' && (
               <>
-                <FlowSub>nice work — how does your body feel now?</FlowSub>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+                <FlowH>and now?</FlowH>
+                <FlowSub>after that breath — how does your body feel?</FlowSub>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 32 }}>
                   {(['tense', 'neutral', 'relaxed'] as BodyFeel[]).map(bf => {
                     const c = bfColors[bf]; const sel = bf === bodyFeelAfter
                     return (
-                      <button key={bf} onClick={() => { setBodyFeelAfter(bf); next() }}
+                      <button key={bf} onClick={() => setBodyFeelAfter(bf)}
                         style={{ flex: 1, padding: '12px 6px', borderRadius: 12, border: `1.5px solid ${sel ? c.border : 'rgba(196,120,128,0.15)'}`, background: sel ? c.bg : 'var(--glass)', fontSize: 13, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
                         {bf}
                       </button>
                     )
                   })}
                 </div>
+                {bodyFeelAfter === 'tense' ? (
+                  <>
+                    <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', textAlign: 'center', marginBottom: 18, lineHeight: 1.5 }}>
+                      still holding tension — want to try another round?
+                    </p>
+                    <button onClick={() => setBreathSub('breathing')} style={flowPrimary}>breathe again</button>
+                    <button onClick={next} style={flowSkip}>continue anyway</button>
+                  </>
+                ) : (
+                  <button onClick={next} style={flowPrimary}>continue</button>
+                )}
               </>
             )}
           </>
@@ -407,17 +436,17 @@ function DailyCheckInFlow({
           <>
             <FlowH>what do you need?</FlowH>
             <FlowSub>what would support you most right now?</FlowSub>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {NEED_OPTS.map(({ id, label, emoji }) => (
-                <button key={id} onClick={() => { setNeed(id); next() }}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 24 }}>
+              {NEED_OPTS.map(({ id, label, Icon }) => (
+                <button key={id} onClick={() => setNeed(id)}
                   style={{ padding: '14px 18px', borderRadius: 14, border: `1.5px solid ${id === need ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.15)'}`, background: id === need ? 'rgba(238,200,200,0.3)' : 'var(--glass)', fontSize: 15, color: id === need ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === need ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ fontSize: 20 }}>{emoji}</span> {label}
+                  <Icon size={18} color={id === need ? 'var(--mauve)' : 'rgba(138,88,104,0.45)'} strokeWidth={1.8} />
+                  {label}
                 </button>
               ))}
             </div>
-            <div style={{ marginTop: 14 }}>
-              <button onClick={next} style={flowSkip}>skip</button>
-            </div>
+            <button onClick={next} style={flowPrimary}>continue</button>
+            <button onClick={next} style={flowSkip}>skip</button>
           </>
         )}
 
@@ -985,7 +1014,7 @@ export default function SelfPage() {
       showToast('the day is still unfolding ✦  come back this evening')
       return
     }
-    openEveningReflection()
+    setModal('evening')
   }
 
   async function saveCheckIn(data: {
