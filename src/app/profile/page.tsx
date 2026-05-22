@@ -84,6 +84,107 @@ function fmtDate(dateStr: string): string {
 
 const ENERGY_LABEL: Record<string, string> = { high: 'high', medium: 'mid', low: 'low' }
 
+// ── Mood / Energy chart ───────────────────────────────────────────────────────
+
+const MOOD_VAL: Record<string, number> = { rough: 1, low: 2, okay: 3, good: 4, great: 5 }
+const ENERGY_VAL: Record<string, number> = { low: 1, medium: 2, high: 3 }
+
+function MoodEnergyChart({ data }: { data: { date: string; mood: string | null; energy: string | null }[] }) {
+  const [range, setRange] = useState<7 | 14 | 30>(14)
+
+  if (!data.length) return null
+
+  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - range + 1)
+  const cutoffStr = cutoff.toISOString().split('T')[0]
+  const slice = data.filter(d => d.date >= cutoffStr)
+  if (!slice.length) return null
+
+  const W = 320, H = 90, PAD = { l: 6, r: 6, t: 8, b: 20 }
+  const innerW = W - PAD.l - PAD.r
+  const innerH = H - PAD.t - PAD.b
+  const n = slice.length
+
+  function xPos(i: number) { return PAD.l + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW) }
+  function yMood(v: number | null) { return v == null ? null : PAD.t + innerH - ((v - 1) / 4) * innerH }
+  function yEnergy(v: number | null) { return v == null ? null : PAD.t + innerH - ((v - 1) / 2) * innerH }
+
+  function makePath(pts: { x: number; y: number }[]) {
+    if (!pts.length) return ''
+    return pts.reduce((acc, p, i) => {
+      if (i === 0) return `M${p.x},${p.y}`
+      const prev = pts[i - 1]
+      const mx = (prev.x + p.x) / 2
+      return `${acc} C${mx},${prev.y} ${mx},${p.y} ${p.x},${p.y}`
+    }, '')
+  }
+
+  const moodPts  = slice.map((d, i) => { const y = yMood(d.mood ? (MOOD_VAL[d.mood] ?? null) : null); return y != null ? { x: xPos(i), y } : null }).filter(Boolean) as { x: number; y: number }[]
+  const energyPts = slice.map((d, i) => { const y = yEnergy(d.energy ? (ENERGY_VAL[d.energy] ?? null) : null); return y != null ? { x: xPos(i), y } : null }).filter(Boolean) as { x: number; y: number }[]
+
+  const moodPath   = makePath(moodPts)
+  const energyPath = makePath(energyPts)
+
+  // x-axis date labels — show first, mid, last
+  const labelIdxs = n <= 3 ? slice.map((_, i) => i) : [0, Math.floor((n - 1) / 2), n - 1]
+  function shortDate(ds: string) {
+    const d = new Date(ds + 'T12:00:00')
+    return `${d.getMonth() + 1}/${d.getDate()}`
+  }
+
+  return (
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px 18px', marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>mood & energy</div>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {([7, 14, 30] as const).map(r => (
+            <button key={r} onClick={() => setRange(r)} style={{
+              padding: '3px 8px', borderRadius: 8, border: `1px solid ${range === r ? 'var(--rose)' : 'var(--line)'}`,
+              background: range === r ? 'rgba(196,120,128,0.12)' : 'transparent',
+              fontSize: 9, fontWeight: range === r ? 700 : 500, color: range === r ? 'var(--rose)' : 'var(--soft)',
+              cursor: 'pointer', fontFamily: 'DM Sans, sans-serif',
+            }}>{r}d</button>
+          ))}
+        </div>
+      </div>
+
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ overflow: 'visible' }}>
+        {/* Grid lines */}
+        {[0, 0.5, 1].map(f => (
+          <line key={f} x1={PAD.l} y1={PAD.t + innerH * (1 - f)} x2={W - PAD.r} y2={PAD.t + innerH * (1 - f)}
+            stroke="rgba(196,120,128,0.08)" strokeWidth={1} />
+        ))}
+
+        {/* Energy path */}
+        {energyPath && <path d={energyPath} fill="none" stroke="rgba(168,187,160,0.55)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
+        {energyPts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={2.5} fill="rgba(168,187,160,0.8)" />)}
+
+        {/* Mood path */}
+        {moodPath && <path d={moodPath} fill="none" stroke="rgba(196,120,128,0.7)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
+        {moodPts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={2.5} fill="var(--rose)" />)}
+
+        {/* Date labels */}
+        {labelIdxs.map(i => (
+          <text key={i} x={xPos(i)} y={H - 4} textAnchor="middle" fontSize={7.5} fill="rgba(138,88,104,0.45)" fontFamily="DM Sans, sans-serif">
+            {shortDate(slice[i].date)}
+          </text>
+        ))}
+      </svg>
+
+      {/* Legend */}
+      <div style={{ display: 'flex', gap: 14, marginTop: 8, justifyContent: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div style={{ width: 16, height: 2, borderRadius: 2, background: 'rgba(196,120,128,0.7)' }} />
+          <span style={{ fontSize: 9, color: 'var(--soft)' }}>mood</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div style={{ width: 16, height: 2, borderRadius: 2, background: 'rgba(168,187,160,0.55)' }} />
+          <span style={{ fontSize: 9, color: 'var(--soft)' }}>energy</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Section divider ───────────────────────────────────────────────────────────
 function SectionLabel({ eyebrow, title, accent }: { eyebrow: string; title: React.ReactNode; accent?: string }) {
   void accent
@@ -304,6 +405,7 @@ function ProfilePageContent() {
   const [eveningCutoff, setEveningCutoff] = useState(DEFAULT_EVENING_CUTOFF)
   const [habits,        setHabits]        = useState<Habit[]>([])
   const [dayLog,        setDayLog]        = useState<DayEntry[]>([])
+  const [moodData,      setMoodData]      = useState<{ date: string; mood: string | null; energy: string | null }[]>([])
   const [routineModal,  setRoutineModal]  = useState<RoutineModal>(null)
   const [habitModal,    setHabitModal]    = useState<HabitModal>(null)
   const [saved,         setSaved]         = useState(false)
@@ -384,6 +486,14 @@ function ProfilePageContent() {
       setHabits((habitsData as { id: string; name: string; icon: string; streak: number }[])
         .map(h => ({ id: h.id, name: h.name, iconIdx: parseInt(h.icon) || 0, streak: h.streak })))
     }
+
+    // Load mood/energy for chart (last 30 days)
+    const { data: ciData } = await sb.from('check_ins')
+      .select('date,mood,energy')
+      .eq('user_id', user.id)
+      .gte('date', (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })())
+      .order('date')
+    if (ciData) setMoodData(ciData as { date: string; mood: string | null; energy: string | null }[])
 
     // Load day log — past dates only, with at least some content
     const { data: schedules } = await sb.from('schedules')
@@ -735,6 +845,9 @@ function ProfilePageContent() {
               </div>
             </div>
           )}
+
+          {/* ── Mood / Energy chart ── */}
+          {moodData.length > 0 && <MoodEnergyChart data={moodData} />}
 
           {/* ── Day log history ── */}
           <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--periwinkle)' }}>day log</em></>} />

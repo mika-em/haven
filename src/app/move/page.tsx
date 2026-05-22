@@ -836,6 +836,80 @@ function calcStreak(habitId: string, completions: { habit_id: string; date: stri
   return streak
 }
 
+// ── Habit heatmap ─────────────────────────────────────────────────────────────
+
+function HabitHeatmap({ habits, completions }: { habits: Habit[]; completions: { habit_id: string; date: string }[] }) {
+  const WEEKS = 16
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const dayOfWeek = today.getDay()
+  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+  const monOfThisWeek = new Date(today); monOfThisWeek.setDate(today.getDate() + diffToMon)
+  const startDate = new Date(monOfThisWeek); startDate.setDate(monOfThisWeek.getDate() - (WEEKS - 1) * 7)
+
+  const habitIds = new Set(habits.map(h => h.id))
+  const byDate: Record<string, number> = {}
+  for (const c of completions) {
+    if (habitIds.has(c.habit_id)) byDate[c.date] = (byDate[c.date] ?? 0) + 1
+  }
+
+  const weeks: (string | null)[][] = []
+  const cur = new Date(startDate)
+  for (let w = 0; w < WEEKS; w++) {
+    const week: (string | null)[] = []
+    for (let d = 0; d < 7; d++) {
+      const ds = cur.toISOString().split('T')[0]
+      week.push(cur <= today ? ds : null)
+      cur.setDate(cur.getDate() + 1)
+    }
+    weeks.push(week)
+  }
+
+  const total = habits.length || 1
+  function cellBg(date: string | null): string {
+    if (!date) return 'transparent'
+    const n = byDate[date] ?? 0
+    if (n === 0) return 'rgba(196,120,128,0.08)'
+    const p = Math.min(1, n / total)
+    if (p <= 0.33) return 'rgba(196,120,128,0.22)'
+    if (p <= 0.66) return 'rgba(196,120,128,0.45)'
+    if (p < 1)     return 'rgba(196,120,128,0.68)'
+    return 'var(--rose)'
+  }
+
+  const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+  const CELL = 10, GAP = 3
+
+  return (
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px 18px', marginBottom: 10 }}>
+      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>habit history</div>
+      <div style={{ display: 'flex', gap: GAP, overflowX: 'auto' }}>
+        {/* Day labels */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: GAP, flexShrink: 0, paddingTop: 1, marginRight: 2 }}>
+          {DAY_LABELS.map((d, i) => (
+            <div key={i} style={{ width: CELL, height: CELL, fontSize: 7.5, color: 'var(--soft)', display: 'flex', alignItems: 'center', opacity: 0.6 }}>{d}</div>
+          ))}
+        </div>
+        {/* Week columns */}
+        {weeks.map((week, wi) => (
+          <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: GAP, flexShrink: 0 }}>
+            {week.map((date, di) => (
+              <div key={di} style={{ width: CELL, height: CELL, borderRadius: 2.5, background: cellBg(date), transition: 'background 0.2s' }} />
+            ))}
+          </div>
+        ))}
+      </div>
+      {/* Legend */}
+      <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginTop: 10 }}>
+        <span style={{ fontSize: 8.5, color: 'var(--soft)', opacity: 0.6, marginRight: 2 }}>less</span>
+        {[0.08, 0.22, 0.45, 0.68, 1].map((op, i) => (
+          <div key={i} style={{ width: CELL, height: CELL, borderRadius: 2.5, background: op < 1 ? `rgba(196,120,128,${op})` : 'var(--rose)' }} />
+        ))}
+        <span style={{ fontSize: 8.5, color: 'var(--soft)', opacity: 0.6, marginLeft: 2 }}>more</span>
+      </div>
+    </div>
+  )
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function MovePage() {
@@ -881,6 +955,7 @@ export default function MovePage() {
   const [generating, setGenerating]         = useState(false)
 
   // Supabase refs
+  const [completions, setCompletions] = useState<{ habit_id: string; date: string }[]>([])
   const sbRef          = useRef<SupabaseClient | null>(null)
   const userIdRef      = useRef<string | null>(null)
   const lsOnly         = useRef(false)
@@ -928,6 +1003,7 @@ export default function MovePage() {
 
           const allCompletions = (completions ?? []) as { habit_id: string; date: string }[]
           completionsRef.current = allCompletions
+          setCompletions(allCompletions)
 
           if (habitsData?.length) {
             const doneSet = new Set(allCompletions.filter(c => c.date === TODAY_DATE).map(c => c.habit_id))
@@ -1003,6 +1079,7 @@ export default function MovePage() {
       ? calcWeeklyStreak(id, completionsRef.current, h.targetCount)
       : calcStreak(id, completionsRef.current)
     const newWeeklyCount = calcWeeklyCount(id, completionsRef.current)
+    setCompletions([...completionsRef.current])
     setHabits(prev => prev.map(x => x.id === id ? { ...x, done: nowDone, streak: newStreak, weeklyCount: newWeeklyCount } : x))
     if (sbRef.current && userIdRef.current) {
       const sb = sbRef.current
@@ -1265,6 +1342,7 @@ export default function MovePage() {
           />
           <HabitsSection habits={habits} editing={habitsEditing} loading={habitsLoading} onToggle={toggleHabit} onEdit={openHabitModal} onDelete={deleteHabit} onReorder={reorderHabits} />
           <DashedAddBtn label="+ add habit" onClick={() => openHabitModal()} />
+          {!habitsLoading && habits.length > 0 && <HabitHeatmap habits={habits} completions={completions} />}
 
           {/* ── Weekly workouts ── */}
           <SectionHeader

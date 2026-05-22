@@ -287,3 +287,30 @@ alter table evening_reflections add column if not exists intention_tomorrow text
 -- MIGRATIONS — weekly habits
 alter table habits add column if not exists frequency    text    not null default 'daily';
 alter table habits add column if not exists target_count integer not null default 1;
+
+-- JOURNAL ENTRIES
+create table if not exists journal_entries (
+  id         uuid default gen_random_uuid() primary key,
+  user_id    uuid references auth.users(id) on delete cascade not null,
+  date       date not null,
+  content    text not null default '',
+  updated_at timestamptz default now(),
+  unique(user_id, date)
+);
+alter table journal_entries enable row level security;
+create policy "Users manage own journal entries" on journal_entries for all using (auth.uid() = user_id);
+
+-- WEEKLY REVIEWS
+create table if not exists weekly_reviews (
+  id         uuid default gen_random_uuid() primary key,
+  user_id    uuid references auth.users(id) on delete cascade not null,
+  week_start date not null,
+  went_well  text not null default '',
+  challenging text not null default '',
+  next_week  text not null default '',
+  rating     text,
+  created_at timestamptz default now(),
+  unique(user_id, week_start)
+);
+alter table weekly_reviews enable row level security;
+create policy "Users manage own weekly reviews" on weekly_reviews for all using (auth.uid() = user_id);

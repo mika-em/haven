@@ -27,6 +27,60 @@ const BREATH_PHASES = [
   { label: 'hold',   dur: 4, expand: false },
 ]
 
+interface BreathPhase { label: string; dur: number; expand: boolean }
+interface BreathPattern { id: string; useCase: string; label: string; tagline: string; note: string; phases: BreathPhase[] }
+
+const BREATH_PATTERNS: BreathPattern[] = [
+  {
+    id: 'box',
+    useCase: 'focus & calm',
+    label: 'box breathing',
+    tagline: '4 · 4 · 4 · 4',
+    note: 'balances the nervous system',
+    phases: [
+      { label: 'inhale', dur: 4, expand: true  },
+      { label: 'hold',   dur: 4, expand: true  },
+      { label: 'exhale', dur: 4, expand: false },
+      { label: 'hold',   dur: 4, expand: false },
+    ],
+  },
+  {
+    id: '478',
+    useCase: 'ease anxiety',
+    label: '4-7-8',
+    tagline: '4 · 7 · 8',
+    note: 'calms anxiety quickly',
+    phases: [
+      { label: 'inhale', dur: 4, expand: true  },
+      { label: 'hold',   dur: 7, expand: true  },
+      { label: 'exhale', dur: 8, expand: false },
+    ],
+  },
+  {
+    id: 'sigh',
+    useCase: 'instant relief',
+    label: 'physiological sigh',
+    tagline: 'inhale · sniff · long exhale',
+    note: 'fastest stress relief',
+    phases: [
+      { label: 'inhale', dur: 4, expand: true  },
+      { label: 'sniff',  dur: 1, expand: true  },
+      { label: 'exhale', dur: 8, expand: false },
+    ],
+  },
+  {
+    id: 'belly',
+    useCase: 'gentle reset',
+    label: 'belly breathing',
+    tagline: '4 · 6',
+    note: 'gentle daily reset',
+    phases: [
+      { label: 'inhale', dur: 4, expand: true  },
+      { label: 'exhale', dur: 6, expand: false },
+    ],
+  },
+]
+
 const STORAGE_KEY = 'haven_v4'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -823,12 +877,14 @@ const MOOD_CARD_BG: Record<MoodId, string> = {
 // ── Breathing card ────────────────────────────────────────────────────────────
 
 function BreathingCard() {
+  const [patternIdx, setPatternIdx] = useState(0)
   const [running, setRunning]       = useState(false)
   const [expand, setExpand]         = useState(false)
   const [phaseLabel, setPhaseLabel] = useState('')
   const [count, setCount]           = useState(0)
-  const runningRef = useRef(false)
-  const timerRef   = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const runningRef  = useRef(false)
+  const timerRef    = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const patternRef  = useRef(BREATH_PATTERNS[0])
 
   function clearTimer() {
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null }
@@ -841,57 +897,209 @@ function BreathingCard() {
 
   function runPhase(idx: number) {
     if (!runningRef.current) return
-    const ph = BREATH_PHASES[idx]
+    const phases = patternRef.current.phases
+    const ph = phases[idx]
     setExpand(ph.expand); setPhaseLabel(ph.label)
     let c = ph.dur; setCount(c)
     const tick = () => {
       if (!runningRef.current) return
       c--
       if (c > 0) { setCount(c); timerRef.current = setTimeout(tick, 1000) }
-      else { timerRef.current = setTimeout(() => runPhase((idx + 1) % 4), 200) }
+      else { timerRef.current = setTimeout(() => runPhase((idx + 1) % phases.length), 200) }
     }
     timerRef.current = setTimeout(tick, 1000)
   }
 
   function toggle() {
     if (running) { stop(); return }
+    patternRef.current = BREATH_PATTERNS[patternIdx]
     runningRef.current = true; setRunning(true); runPhase(0)
+  }
+
+  function selectPattern(i: number) {
+    if (running) stop()
+    setPatternIdx(i)
   }
 
   useEffect(() => () => clearTimer(), [])
 
+  const pattern = BREATH_PATTERNS[patternIdx]
+  const transDur = `${pattern.phases[0].dur}s`
+
   return (
-    <div style={{ background: 'var(--glass)', border: 'none', borderRadius: 20, padding: 20, marginBottom: 10, textAlign: 'center' }}>
-      <div
-        style={{
-          width: 76, height: 76, borderRadius: '50%', margin: '28px auto 44px',
+    <div style={{ background: 'var(--glass)', borderRadius: 20, padding: '18px 18px 20px', marginBottom: 10 }}>
+      {/* Pattern picker */}
+      <div style={{ display: 'flex', gap: 6, marginBottom: 18, overflowX: 'auto', paddingBottom: 2 }}>
+        {BREATH_PATTERNS.map((p, i) => (
+          <button key={p.id} onClick={() => selectPattern(i)} style={{
+            flexShrink: 0, padding: '7px 12px', borderRadius: 10,
+            border: `1.5px solid ${i === patternIdx ? 'var(--rose)' : 'var(--line)'}`,
+            background: i === patternIdx ? 'rgba(238,200,200,0.35)' : 'var(--field)',
+            cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
+            textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 1,
+          }}>
+            <span style={{ fontSize: 11, fontWeight: i === patternIdx ? 700 : 600, color: i === patternIdx ? 'var(--plum)' : 'var(--soft)', whiteSpace: 'nowrap' }}>{p.useCase}</span>
+            <span style={{ fontSize: 9, fontWeight: 400, color: i === patternIdx ? 'var(--mauve)' : 'rgba(138,88,104,0.4)', whiteSpace: 'nowrap' }}>{p.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Orb */}
+      <div style={{ textAlign: 'center' }}>
+        <div style={{
+          width: 76, height: 76, borderRadius: '50%', margin: '20px auto 40px',
           border: `1.5px solid ${expand ? 'rgba(196,120,128,0.35)' : 'rgba(196,120,128,0.22)'}`,
           background: expand ? 'rgba(238,200,200,0.22)' : 'transparent',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-          transform: expand ? 'scale(1.5)' : 'scale(1)', transition: 'all 4s ease',
-        }}
-      >
-        <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={expand ? 'var(--rose)' : 'var(--mauve)'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'stroke 4s ease' }}>
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
-        {running && count > 0 && (
-          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', lineHeight: 1 }}>{count}</span>
+          transform: expand ? 'scale(1.5)' : 'scale(1)', transition: running ? `all ${transDur} ease-in-out` : 'none',
+        }}>
+          <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={expand ? 'var(--rose)' : 'var(--mauve)'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transition: running ? `stroke ${transDur} ease` : 'none' }}>
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          {running && count > 0 && (
+            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', lineHeight: 1 }}>{count}</span>
+          )}
+        </div>
+
+        <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 4, minHeight: 16 }}>{running ? phaseLabel : ''}</div>
+        <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--mauve)', lineHeight: 1.8, marginBottom: 2 }}>
+          {pattern.tagline}
+        </p>
+        <p style={{ fontSize: 10, color: 'var(--soft)', marginBottom: 14 }}>{pattern.note}</p>
+        <button onClick={toggle} style={{ padding: '9px 22px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, rgba(238,200,200,0.6), rgba(168,184,208,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>
+          {running ? 'stop' : 'start'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ── Weekly review flow ────────────────────────────────────────────────────────
+
+const WEEK_RATINGS = [
+  { id: 'rough', label: '😔', text: 'rough' },
+  { id: 'low',   label: '😐', text: 'low'   },
+  { id: 'okay',  label: '🙂', text: 'okay'  },
+  { id: 'good',  label: '😊', text: 'good'  },
+  { id: 'great', label: '🌟', text: 'great' },
+] as const
+
+function WeeklyReviewFlow({
+  existing, onDone, onCancel,
+}: {
+  existing: WeeklyReview | null
+  onDone: (data: { wentWell: string; challenging: string; nextWeek: string; rating: string | null }) => void
+  onCancel: () => void
+}) {
+  const [step,        setStep]        = useState(1)
+  const [wentWell,    setWentWell]    = useState(existing?.wentWell ?? '')
+  const [challenging, setChallenging] = useState(existing?.challenging ?? '')
+  const [nextWeek,    setNextWeek]    = useState(existing?.nextWeek ?? '')
+  const [rating,      setRating]      = useState<string | null>(existing?.rating ?? null)
+  const TOTAL = 4
+
+  function next() { setStep(s => s + 1) }
+  function back() { if (step === 1) { onCancel(); return } setStep(s => s - 1) }
+  function finish() { onDone({ wentWell: wentWell.trim(), challenging: challenging.trim(), nextWeek: nextWeek.trim(), rating }) }
+
+  const FlowH = ({ children }: { children: React.ReactNode }) => (
+    <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>{children}</h1>
+  )
+  const FlowSub = ({ children }: { children: React.ReactNode }) => (
+    <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>{children}</p>
+  )
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 32px 32px', overflowY: 'auto', animation: 'fadeIn 0.4s ease both' }}>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 40 }}>
+        {Array.from({ length: TOTAL }).map((_, i) => (
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--mauve)' : 'rgba(138,88,104,0.2)', transition: 'background 0.3s' }} />
+        ))}
+      </div>
+      <button onClick={back}     style={{ position: 'absolute', top: 24, left: 24,  background: 'none', border: 'none', fontSize: 20, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>←</button>
+      <button onClick={onCancel} style={{ position: 'absolute', top: 24, right: 24, background: 'none', border: 'none', fontSize: 18, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>✕</button>
+
+      <div style={{ width: '100%', maxWidth: 320 }}>
+        {step === 1 && (
+          <>
+            <FlowH>how did the week go?</FlowH>
+            <FlowSub>a gut feeling is enough</FlowSub>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 28 }}>
+              {WEEK_RATINGS.map(r => (
+                <button key={r.id} onClick={() => setRating(r.id)} style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                  background: rating === r.id ? 'rgba(238,200,200,0.4)' : 'transparent',
+                  border: `1.5px solid ${rating === r.id ? 'var(--rose)' : 'transparent'}`,
+                  borderRadius: 12, padding: '8px 6px', cursor: 'pointer', transition: 'all 0.15s', minWidth: 44,
+                }}>
+                  <span style={{ fontSize: 22 }}>{r.label}</span>
+                  <span style={{ fontSize: 9, color: rating === r.id ? 'var(--plum)' : 'var(--soft)', fontWeight: rating === r.id ? 600 : 400, fontFamily: 'DM Sans, sans-serif' }}>{r.text}</span>
+                </button>
+              ))}
+            </div>
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <FlowH>what went well?</FlowH>
+            <FlowSub>wins, moments you&apos;re proud of, progress made</FlowSub>
+            <textarea value={wentWell} onChange={e => setWentWell(e.target.value)}
+              placeholder="this week I..." rows={5} autoFocus
+              autoCapitalize="sentences" enterKeyHint="next"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <FlowH>what was challenging?</FlowH>
+            <FlowSub>no judgement — honest reflection helps you grow</FlowSub>
+            <textarea value={challenging} onChange={e => setChallenging(e.target.value)}
+              placeholder="something that was hard..." rows={5} autoFocus
+              autoCapitalize="sentences" enterKeyHint="next"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <FlowH>focus for next week?</FlowH>
+            <FlowSub>one intention to carry forward</FlowSub>
+            <textarea value={nextWeek} onChange={e => setNextWeek(e.target.value)}
+              placeholder="next week I want to..." rows={5} autoFocus
+              autoCapitalize="sentences" enterKeyHint="done"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={finish} style={flowPrimary}>save reflection</button>
+            <button onClick={finish} style={flowSkip}>skip & save</button>
+          </>
         )}
       </div>
-      <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 6, minHeight: 16 }}>{phaseLabel}</div>
-      <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--mauve)', lineHeight: 2 }}>
-        inhale 4 · hold 4 · exhale 4 · hold 4
-      </p>
-      <button onClick={toggle} style={{ marginTop: 12, padding: '9px 22px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, rgba(238,200,200,0.6), rgba(168,184,208,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>
-        {running ? 'stop' : 'start'}
-      </button>
     </div>
   )
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-type SelfModal = 'check-in' | 'evening'
+type SelfModal = 'check-in' | 'evening' | 'weekly-review'
+
+interface WeeklyReview {
+  id: string
+  weekStart: string
+  wentWell: string
+  challenging: string
+  nextWeek: string
+  rating: string | null
+}
 
 interface EveningReflection {
   id: string
@@ -907,6 +1115,7 @@ export default function SelfPage() {
   const [wheelEntries,        setWheelEntries]        = useState<WheelEntry[]>([])
   const [thoughts,            setThoughts]            = useState<Thought[]>([])
   const [eveningReflections,  setEveningReflections]  = useState<EveningReflection[]>([])
+  const [weeklyReviews,       setWeeklyReviews]       = useState<WeeklyReview[]>([])
   const [loaded,       setLoaded]       = useState(false)
   const { toast, showToast } = useToast()
 
@@ -936,12 +1145,13 @@ export default function SelfPage() {
         const { data: { user } } = await sb.auth.getUser()
         if (user) {
           sbRef.current = sb; userIdRef.current = user.id
-          const [{ data: ciData }, { data: weData }, { data: thData }, { data: bnData }, { data: erData }] = await Promise.all([
+          const [{ data: ciData }, { data: weData }, { data: thData }, { data: bnData }, { data: erData }, { data: wrData }] = await Promise.all([
             sb.from('check_ins').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
             sb.from('wheel_entries').select('*').eq('user_id', user.id).order('date'),
             sb.from('thoughts').select('*').eq('user_id', user.id).order('created_at'),
             sb.from('daily_notes').select('date, content').eq('user_id', user.id),
             sb.from('evening_reflections').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
+            sb.from('weekly_reviews').select('*').eq('user_id', user.id).order('week_start', { ascending: false }).limit(26),
           ])
           if (ciData) setCheckIns(ciData.map((r: Record<string, unknown>) => ({
             id: r.id as string, date: r.date as string, mood: r.mood as MoodId,
@@ -975,6 +1185,13 @@ export default function SelfPage() {
             gratitudes: (r.gratitudes as string[]) ?? [],
             intentionTomorrow: (r.intention_tomorrow as string) || undefined,
           })))
+          if (wrData) setWeeklyReviews((wrData as Record<string, unknown>[]).map(r => ({
+            id: r.id as string, weekStart: r.week_start as string,
+            wentWell: (r.went_well as string) ?? '',
+            challenging: (r.challenging as string) ?? '',
+            nextWeek: (r.next_week as string) ?? '',
+            rating: (r.rating as string | null) ?? null,
+          })))
           setLoaded(true)
           return
         }
@@ -996,9 +1213,12 @@ export default function SelfPage() {
   useEffect(() => { if (lsOnly.current) writeKeys({ brainDumps })   }, [brainDumps])
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const t        = todayStr()
-  const todayCI  = checkIns.find(c => c.date === t) ?? null
-  const todayER  = eveningReflections.find(r => r.date === t) ?? null
+  const t             = todayStr()
+  const todayCI       = checkIns.find(c => c.date === t) ?? null
+  const todayER       = eveningReflections.find(r => r.date === t) ?? null
+  const thisWeekStart = getMondayOfWeek()
+  const thisWeekReview = weeklyReviews.find(r => r.weekStart === thisWeekStart) ?? null
+  const isSunday       = new Date().getDay() === 0
   const ciByDate = Object.fromEntries(checkIns.map(c => [c.date, c]))
   const last7    = getLast7Days()
   const latestWheel = wheelEntries.length > 0 ? wheelEntries[wheelEntries.length - 1] : null
@@ -1076,6 +1296,24 @@ export default function SelfPage() {
       }, { onConflict: 'user_id,date' }).select('id').single()
       if (error) showToast('couldn\'t save — try again')
       else if (saved?.id) setEveningReflections(prev => prev.map(r => r.date === t ? { ...r, id: saved.id as string } : r))
+    }
+  }
+
+  // ── Weekly review ─────────────────────────────────────────────────────────
+  async function saveWeeklyReview(data: { wentWell: string; challenging: string; nextWeek: string; rating: string | null }) {
+    const weekStart = getMondayOfWeek()
+    const existing  = weeklyReviews.find(r => r.weekStart === weekStart)
+    const entry: WeeklyReview = { id: existing?.id ?? uid(), weekStart, ...data }
+    setWeeklyReviews(prev => [...prev.filter(r => r.weekStart !== weekStart), entry].sort((a, b) => b.weekStart.localeCompare(a.weekStart)))
+    setModal(null)
+    if (sbRef.current && userIdRef.current) {
+      const { data: saved, error } = await sbRef.current.from('weekly_reviews').upsert({
+        user_id: userIdRef.current, week_start: weekStart,
+        went_well: data.wentWell, challenging: data.challenging,
+        next_week: data.nextWeek, rating: data.rating,
+      }, { onConflict: 'user_id,week_start' }).select('id').single()
+      if (error) showToast('couldn\'t save — try again')
+      else if (saved?.id) setWeeklyReviews(prev => prev.map(r => r.weekStart === weekStart ? { ...r, id: saved.id as string } : r))
     }
   }
 
@@ -1357,6 +1595,35 @@ export default function SelfPage() {
             </>
           )}
 
+          {/* ── Weekly review ── */}
+          {(isSunday || thisWeekReview) && (
+            <>
+              <SectionHeader title="weekly review" />
+              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+                {thisWeekReview ? (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                      <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '0.3px' }}>week of {thisWeekStart}</span>
+                      <button onClick={() => setModal('weekly-review')} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>edit</button>
+                    </div>
+                    {thisWeekReview.rating && <p style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>rated <strong style={{ color: 'var(--mauve)' }}>{thisWeekReview.rating}</strong></p>}
+                    {thisWeekReview.wentWell && <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--plum)', lineHeight: 1.5, marginBottom: 6 }}>{thisWeekReview.wentWell}</p>}
+                    {thisWeekReview.nextWeek && <p style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.5 }}>next week: <em style={{ color: 'var(--mauve)' }}>{thisWeekReview.nextWeek}</em></p>}
+                  </>
+                ) : (
+                  <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>
+                    <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', lineHeight: 1.6, marginBottom: 14 }}>
+                      take a moment to look<br />back at your week
+                    </p>
+                    <button onClick={() => setModal('weekly-review')} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(238,200,200,0.5), rgba(168,184,208,0.3))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                      start weekly review
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
           {/* ── Wheel of life — big picture before daily mental clutter ── */}
           <SectionHeader
             title="wheel of life"
@@ -1388,6 +1655,18 @@ export default function SelfPage() {
               </div>
             )}
           </div>
+
+          {/* ── Journal link ── */}
+          <Link href="/journal" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, textDecoration: 'none' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span style={{ fontSize: 18 }}>✦</span>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>journal</div>
+                <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>your private thoughts, day by day</div>
+              </div>
+            </div>
+            <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </Link>
 
           {/* ── Brain dump — daily mental clearing before thought parking ── */}
           <SectionHeader title="brain dump" />
@@ -1519,6 +1798,15 @@ export default function SelfPage() {
         <EveningReflectionFlow
           existing={todayER}
           onDone={saveEveningReflection}
+          onCancel={() => setModal(null)}
+        />
+      )}
+
+      {/* ── Weekly review flow ── */}
+      {modal === 'weekly-review' && (
+        <WeeklyReviewFlow
+          existing={thisWeekReview}
+          onDone={saveWeeklyReview}
           onCancel={() => setModal(null)}
         />
       )}

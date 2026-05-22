@@ -741,6 +741,169 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
   )
 }
 
+// ── Focus timer (Pomodoro) ────────────────────────────────────────────────────
+
+function FocusTimer() {
+  type Mode = 'work' | 'short' | 'long'
+  const DURATIONS: Record<Mode, number> = { work: 25 * 60, short: 5 * 60, long: 15 * 60 }
+
+  const [mode,       setMode]       = useState<Mode>('work')
+  const [remaining,  setRemaining]  = useState(DURATIONS.work)
+  const [running,    setRunning]    = useState(false)
+  const [pomodoros,  setPomodoros]  = useState(0)
+  const stateRef    = useRef({ mode: 'work' as Mode, remaining: DURATIONS.work, pomodoros: 0 })
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  function clearTick() {
+    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null }
+  }
+
+  function tick() {
+    const s = stateRef.current
+    const next = s.remaining - 1
+    if (next <= 0) {
+      clearTick(); setRunning(false); setRemaining(0)
+      if (s.mode === 'work') {
+        const np = s.pomodoros + 1
+        const nm: Mode = np % 4 === 0 ? 'long' : 'short'
+        stateRef.current = { mode: nm, remaining: DURATIONS[nm], pomodoros: np }
+        setPomodoros(np); setMode(nm); setRemaining(DURATIONS[nm])
+      } else {
+        stateRef.current = { ...s, mode: 'work', remaining: DURATIONS.work }
+        setMode('work'); setRemaining(DURATIONS.work)
+      }
+    } else {
+      stateRef.current.remaining = next; setRemaining(next)
+    }
+  }
+
+  function start() {
+    if (running) return
+    setRunning(true)
+    intervalRef.current = setInterval(tick, 1000)
+  }
+
+  function pause() { clearTick(); setRunning(false) }
+
+  function reset() {
+    clearTick()
+    stateRef.current = { mode: 'work', remaining: DURATIONS.work, pomodoros: 0 }
+    setMode('work'); setRemaining(DURATIONS.work); setPomodoros(0); setRunning(false)
+  }
+
+  function switchMode(m: Mode) {
+    clearTick()
+    stateRef.current = { ...stateRef.current, mode: m, remaining: DURATIONS[m] }
+    setMode(m); setRemaining(DURATIONS[m]); setRunning(false)
+  }
+
+  useEffect(() => () => clearTick(), [])
+
+  const total = DURATIONS[mode]
+  const pct   = total > 0 ? remaining / total : 0
+  const mins  = Math.floor(remaining / 60)
+  const secs  = remaining % 60
+  const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`
+  const radius = 44, circ = 2 * Math.PI * radius
+  const dashOffset = circ * (1 - pct)
+  const isWork = mode === 'work'
+  const color  = isWork ? 'var(--rose)' : 'var(--sage-d)'
+  const bg     = isWork ? 'rgba(196,120,128,0.12)' : 'rgba(168,187,160,0.2)'
+  const btnBg  = isWork
+    ? 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.5))'
+    : 'linear-gradient(135deg, rgba(168,187,160,0.4), rgba(168,187,160,0.7))'
+
+  return (
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 20px 20px', marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>focus timer</div>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < (pomodoros % 4 || (pomodoros > 0 && pomodoros % 4 === 0 ? 4 : 0)) ? color : 'rgba(196,120,128,0.15)', transition: 'background 0.3s' }} />
+          ))}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 5, marginBottom: 18 }}>
+        {(['work', 'short', 'long'] as Mode[]).map(m => (
+          <button key={m} onClick={() => switchMode(m)} style={{
+            flex: 1, padding: '5px 4px', borderRadius: 10,
+            border: `1.5px solid ${mode === m ? color : 'var(--line)'}`,
+            background: mode === m ? bg : 'var(--field)',
+            fontSize: 9.5, fontWeight: mode === m ? 700 : 500, color: mode === m ? color : 'var(--soft)',
+            cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
+          }}>
+            {m === 'work' ? '25 min' : m === 'short' ? '5 min' : '15 min'}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+        <div style={{ position: 'relative', width: 104, height: 104 }}>
+          <svg viewBox="0 0 104 104" width={104} height={104} style={{ transform: 'rotate(-90deg)' }}>
+            <circle cx={52} cy={52} r={radius} fill="none" stroke={`${color}22`} strokeWidth={4.5} />
+            <circle cx={52} cy={52} r={radius} fill="none" stroke={color} strokeWidth={4.5}
+              strokeDasharray={circ} strokeDashoffset={dashOffset} strokeLinecap="round"
+              style={{ transition: running ? 'stroke-dashoffset 1s linear' : 'none' }} />
+          </svg>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 26, fontWeight: 300, color: 'var(--plum)', letterSpacing: '-1px', lineHeight: 1 }}>{timeStr}</span>
+            <span style={{ fontSize: 9, color: 'var(--soft)', marginTop: 3, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase' }}>{isWork ? 'focus' : 'break'}</span>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <button onClick={running ? pause : start} style={{ padding: '8px 24px', borderRadius: 12, border: 'none', background: btnBg, color, fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+            {running ? 'pause' : 'start'}
+          </button>
+          <button onClick={reset} style={{ width: 36, height: 36, borderRadius: '50%', border: '1px solid var(--line)', background: 'transparent', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.6 }}>
+            <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Water tracker ─────────────────────────────────────────────────────────────
+
+function WaterTracker({ glasses, goal, onAdd, onRemove }: { glasses: number; goal: number; onAdd: () => void; onRemove: () => void }) {
+  const pct = Math.min(1, glasses / goal)
+  return (
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 20px', marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>water</div>
+        <span style={{ fontSize: 11, color: glasses >= goal ? 'rgba(80,140,180,0.7)' : 'var(--soft)', fontWeight: glasses >= goal ? 600 : 400 }}>
+          {glasses} / {goal} glasses{glasses >= goal ? ' ✦' : ''}
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 14 }}>
+        {Array.from({ length: goal }, (_, i) => (
+          <button key={i} onClick={i < glasses ? onRemove : onAdd} style={{
+            width: 30, height: 30, borderRadius: 8, border: 'none', cursor: 'pointer',
+            background: i < glasses ? 'rgba(100,160,210,0.35)' : 'rgba(100,160,210,0.08)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s',
+          }}>
+            <svg viewBox="0 0 24 24" width={13} height={13} fill={i < glasses ? 'rgba(60,130,190,0.75)' : 'rgba(60,130,190,0.18)'} stroke="none">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            </svg>
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <button onClick={onRemove} disabled={glasses === 0} style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid var(--line)', background: 'transparent', color: 'var(--soft)', cursor: glasses === 0 ? 'not-allowed' : 'pointer', opacity: glasses === 0 ? 0.3 : 1, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 300 }}>−</button>
+        <div style={{ flex: 1, height: 4, borderRadius: 4, background: 'rgba(100,160,210,0.12)', overflow: 'hidden' }}>
+          <div style={{ height: '100%', borderRadius: 4, background: 'rgba(80,140,200,0.45)', width: `${pct * 100}%`, transition: 'width 0.3s' }} />
+        </div>
+        <button onClick={onAdd} disabled={glasses >= goal} style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'rgba(100,160,210,0.35)', color: 'rgba(50,110,170,0.9)', cursor: glasses >= goal ? 'not-allowed' : 'pointer', opacity: glasses >= goal ? 0.4 : 1, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>+</button>
+      </div>
+    </div>
+  )
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function TodayPage() {
@@ -779,6 +942,10 @@ export default function TodayPage() {
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
   const [rescheduleDraft, setRescheduleDraft] = useState('')
+
+  // Water tracker
+  const WATER_GOAL = 8
+  const [waterGlasses, setWaterGlasses] = useState(0)
 
   // History navigation — viewDate drives all schedule reads/writes
   const [viewDate, setViewDate] = useState(TODAY)
@@ -824,6 +991,8 @@ export default function TodayPage() {
         }
         // Affirmation
         if (s[`affirmation_${TODAY}`]) setAffirmation(s[`affirmation_${TODAY}`])
+        // Water tracker
+        if (typeof s[`water_${TODAY}`] === 'number') setWaterGlasses(s[`water_${TODAY}`])
 
         // Yesterday's evening intention
         const cached = s.intentionTomorrow
@@ -1002,6 +1171,19 @@ export default function TodayPage() {
   }
   function togglePriority(idx: number) {
     setPriorities(p => p.map((pr, i) => i === idx ? { ...pr, done: !pr.done } : pr))
+  }
+
+  function addWater() {
+    if (waterGlasses >= WATER_GOAL) return
+    const next = waterGlasses + 1
+    setWaterGlasses(next)
+    try { const r = localStorage.getItem('haven_v4'); const s = r ? JSON.parse(r) : {}; localStorage.setItem('haven_v4', JSON.stringify({ ...s, [`water_${TODAY}`]: next })) } catch {}
+  }
+  function removeWater() {
+    if (waterGlasses <= 0) return
+    const next = waterGlasses - 1
+    setWaterGlasses(next)
+    try { const r = localStorage.getItem('haven_v4'); const s = r ? JSON.parse(r) : {}; localStorage.setItem('haven_v4', JSON.stringify({ ...s, [`water_${TODAY}`]: next })) } catch {}
   }
 
   function addQuickTask() {
@@ -1647,6 +1829,12 @@ export default function TodayPage() {
                 </div>
               )
             })}
+
+            {/* ── Water + Focus — only on today ── */}
+            {isViewingToday && <>
+              <WaterTracker glasses={waterGlasses} goal={WATER_GOAL} onAdd={addWater} onRemove={removeWater} />
+              <FocusTimer />
+            </>}
 
             {/* Generate my day — only on today */}
             {isViewingToday && <div style={{ marginTop: 8, marginBottom: 22 }}>
