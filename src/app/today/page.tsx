@@ -101,8 +101,7 @@ function ensureSections(raw: Section[]): Section[] {
 // edits in the Routines page are immediately reflected. The main section is
 // taken from the stored schedule unchanged. Done-states for routine cards are
 // preserved by matching on card id.
-function mergeRoutines(stored: Section[]): Section[] {
-  const { morning, evening } = readRoutines()
+function mergeRoutines(stored: Section[], morning: Card[], evening: Card[]): Section[] {
   const fresh = buildFreshDay(morning, evening)
   const storedById: Record<string, Section> = {}
   for (const s of stored) storedById[s.id] = s
@@ -1002,7 +1001,7 @@ export default function TodayPage() {
         if (Array.isArray(settings.morning_routine) && settings.morning_routine.length) {
           morningRoutineRef.current = settings.morning_routine as Card[]
           eveningRoutineRef.current = (settings.evening_routine ?? []) as Card[]
-          setSections(prev => mergeRoutines(ensureSections(prev)))
+          setSections(prev => mergeRoutines(ensureSections(prev), morningRoutineRef.current, eveningRoutineRef.current))
         }
       }
 
@@ -1026,7 +1025,7 @@ export default function TodayPage() {
       }
 
       if (!data) return
-      if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur))))
+      if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur)), morningRoutineRef.current, eveningRoutineRef.current))
       if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
       if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
       if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
@@ -1059,7 +1058,7 @@ export default function TodayPage() {
         function migrateDur(sec: Section): Section {
           return { ...sec, cards: sec.cards.map(c => ({ ...c, dur: parseDur((c as Card & { dur: string | number }).dur) })) }
         }
-        if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur))))
+        if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur)), morningRoutineRef.current, eveningRoutineRef.current))
         if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
         if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
         if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
