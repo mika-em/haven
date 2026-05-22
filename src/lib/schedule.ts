@@ -87,34 +87,12 @@ export function buildFreshDay(morning: Card[], evening: Card[]): Array<{ id: str
   ]
 }
 
-// ── localStorage helpers ──────────────────────────────────────────────────────
-
-const STORAGE_KEY = 'haven_v4'
-
 export function readRoutines(): { morning: Card[]; evening: Card[] } {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const s = raw ? JSON.parse(raw) : {}
-    return {
-      morning: (s.morningRoutine as Card[] | undefined) ?? DEFAULT_MORNING_ROUTINE,
-      evening: (s.eveningRoutine as Card[] | undefined) ?? DEFAULT_EVENING_ROUTINE,
-    }
-  } catch {
-    return { morning: DEFAULT_MORNING_ROUTINE, evening: DEFAULT_EVENING_ROUTINE }
-  }
+  return { morning: DEFAULT_MORNING_ROUTINE, evening: DEFAULT_EVENING_ROUTINE }
 }
 
-export function saveRoutines(morning: Card[], evening: Card[]) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const existing = raw ? JSON.parse(raw) : {}
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      ...existing,
-      morningRoutine: morning,
-      eveningRoutine: evening,
-    }))
-  } catch {}
-}
+// no-op: routines are persisted directly to Supabase user_settings
+export function saveRoutines(_morning: Card[], _evening: Card[]) {}
 
 // Returns YYYY-MM-DD in local time — avoids UTC offset shifting the date for users in UTC-X zones
 export function localDateStr(d = new Date()): string {
@@ -130,17 +108,5 @@ export function getMondayOfWeek(): string {
   return localDateStr(mon)
 }
 
-export function isOnboarded(): boolean {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? !!JSON.parse(raw).haven_onboarded : false
-  } catch { return false }
-}
-
-export function markOnboarded() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const existing = raw ? JSON.parse(raw) : {}
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, haven_onboarded: true }))
-  } catch {}
-}
+export function isOnboarded(): boolean { return false }
+export function markOnboarded() {}

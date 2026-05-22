@@ -145,8 +145,6 @@ function getCurrentPrompt(): { prompt: string; weekKey: string } {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const STORAGE_KEY = 'haven_v4'
-
 const DEFAULT_LEARN: GrowItem[] = [
   { id: 'l1', iconIdx: 22, label: 'Next.js',       note: 'building Haven — app router, Supabase, Tailwind', stage: 'practicing', category: 'work' },
   { id: 'l2', iconIdx: 5,  label: 'Groovy & Java',  note: 'integration patterns, ETL, connector code',       stage: 'learning',   category: 'work' },
@@ -161,26 +159,6 @@ const DEFAULT_INTENTS: GrowItem[] = [
   { id: 'i1', iconIdx: 2, label: 'take care of myself first', note: 'rest, eat well, move — these come before everything else', milestones: [] },
   { id: 'i2', iconIdx: 1, label: 'keep building',             note: 'Haven, Next.js, growing as a developer — one step at a time', milestones: [] },
 ]
-
-// ── localStorage helpers ──────────────────────────────────────────────────────
-
-function readKey<T>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') return fallback
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return fallback
-    const p = JSON.parse(raw)
-    return p[key] !== undefined ? p[key] : fallback
-  } catch { return fallback }
-}
-
-function writeKeys(patch: Record<string, unknown>) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const existing = raw ? JSON.parse(raw) : {}
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, ...patch }))
-  } catch {}
-}
 
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
 
@@ -565,75 +543,66 @@ export default function GrowPage() {
   const [loaded,            setLoaded]            = useState(false)
   const { toast, showToast } = useToast()
 
-  const sbRef          = useRef<SupabaseClient | null>(null)
-  const userIdRef      = useRef<string | null>(null)
-  const lsOnly         = useRef(false)
-  const readingBooted  = useRef(false)
-
+  const sbRef             = useRef<SupabaseClient | null>(null)
+  const userIdRef         = useRef<string | null>(null)
+  const weeklyPromptsRef  = useRef<Record<string, string>>({})
   // ── Boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
-    // Load this week's prompt response
-    const saved = readKey(promptMeta.weekKey, '')
-    setPromptResponse(saved)
-    setPromptSaved(!!saved)
-
     async function boot() {
       const sb = tryCreateClient()
-      if (sb) {
-        const { data: { user } } = await sb.auth.getUser()
-        if (user) {
-          sbRef.current = sb; userIdRef.current = user.id
-          const [{ data: items }, { data: winsData }, { data: readData }] = await Promise.all([
-            sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
-            sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
-            sb.from('reading_items').select('id, title, read_type, status, note').eq('user_id', user.id).order('created_at'),
-          ])
-          const learnRows  = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'learn').map(rowToItem)
-          const intentRows = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'intent').map(rowToItem)
-          if (learnRows.length === 0 && intentRows.length === 0) {
-            const seeds = [
-              ...DEFAULT_LEARN.map(x => ({ user_id: user.id, type: 'learn', icon_idx: x.iconIdx, label: x.label, note: x.note, stage: x.stage ?? 'exploring', category: x.category ?? 'other' })),
-              ...DEFAULT_INTENTS.map(x => ({ user_id: user.id, type: 'intent', icon_idx: x.iconIdx, label: x.label, note: x.note, stage: 'exploring', category: 'other' })),
-            ]
-            const { data: seeded } = await sb.from('grow_items').insert(seeds).select('id, type, icon_idx, label, note, stage, category, due_date')
-            if (seeded) {
-              setLearn((seeded as ({ type: string } & DbGrowRow)[]).filter(r => r.type === 'learn').map(rowToItem))
-              setIntents((seeded as ({ type: string } & DbGrowRow)[]).filter(r => r.type === 'intent').map(rowToItem))
-            }
-          } else {
-            setLearn(learnRows); setIntents(intentRows)
-          }
-          if (winsData) {
-            setWins((winsData as DbWinRow[]).map(r => ({ id: r.id, text: r.text, date: r.created_at ? r.created_at.split('T')[0] : undefined })))
-          }
-          // Reading list from Supabase
-          readingBooted.current = true
-          if (readData) setReading((readData as DbReadRow[]).map(rowToReading))
-          else setReading(readKey('readingItems', []))
-          setLoaded(true)
-          return
+      if (!sb) return setLoaded(true)
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) return setLoaded(true)
+      sbRef.current = sb; userIdRef.current = user.id
+      const [{ data: items }, { data: winsData }, { data: readData }, { data: settingsData }] = await Promise.all([
+        sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
+        sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
+        sb.from('reading_items').select('id, title, read_type, status, note').eq('user_id', user.id).order('created_at'),
+        sb.from('user_settings').select('weekly_prompts').eq('user_id', user.id).maybeSingle(),
+      ])
+      const learnRows  = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'learn').map(rowToItem)
+      const intentRows = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'intent').map(rowToItem)
+      if (learnRows.length === 0 && intentRows.length === 0) {
+        const seeds = [
+          ...DEFAULT_LEARN.map(x => ({ user_id: user.id, type: 'learn', icon_idx: x.iconIdx, label: x.label, note: x.note, stage: x.stage ?? 'exploring', category: x.category ?? 'other' })),
+          ...DEFAULT_INTENTS.map(x => ({ user_id: user.id, type: 'intent', icon_idx: x.iconIdx, label: x.label, note: x.note, stage: 'exploring', category: 'other' })),
+        ]
+        const { data: seeded } = await sb.from('grow_items').insert(seeds).select('id, type, icon_idx, label, note, stage, category, due_date')
+        if (seeded) {
+          setLearn((seeded as ({ type: string } & DbGrowRow)[]).filter(r => r.type === 'learn').map(rowToItem))
+          setIntents((seeded as ({ type: string } & DbGrowRow)[]).filter(r => r.type === 'intent').map(rowToItem))
         }
+      } else {
+        setLearn(learnRows); setIntents(intentRows)
       }
-      lsOnly.current = true
-      readingBooted.current = true
-      setLearn(readKey('learn', DEFAULT_LEARN))
-      setWins(readKey('wins', DEFAULT_WINS))
-      setIntents(readKey('intents', DEFAULT_INTENTS))
-      setReading(readKey('readingItems', []))
+      if (winsData) {
+        setWins((winsData as DbWinRow[]).map(r => ({ id: r.id, text: r.text, date: r.created_at ? r.created_at.split('T')[0] : undefined })))
+      }
+      if (readData) setReading((readData as DbReadRow[]).map(rowToReading))
+      // Load this week's prompt response from user_settings
+      if (settingsData?.weekly_prompts) {
+        const prompts = settingsData.weekly_prompts as Record<string, string>
+        weeklyPromptsRef.current = prompts
+        const saved = prompts[promptMeta.weekKey] ?? ''
+        setPromptResponse(saved)
+        setPromptSaved(!!saved)
+      }
       setLoaded(true)
     }
     boot()
   }, [promptMeta.weekKey])
 
-  useEffect(() => { if (lsOnly.current)        writeKeys({ learn })                 }, [learn])
-  useEffect(() => { if (lsOnly.current)        writeKeys({ wins })                  }, [wins])
-  useEffect(() => { if (lsOnly.current)        writeKeys({ intents })               }, [intents])
-  useEffect(() => { if (readingBooted.current) writeKeys({ readingItems: reading }) }, [reading])
-
   // ── Prompt ────────────────────────────────────────────────────────────────
   function savePromptResponse() {
-    writeKeys({ [promptMeta.weekKey]: promptResponse })
     setPromptSaved(true)
+    if (sbRef.current && userIdRef.current) {
+      const merged = { ...weeklyPromptsRef.current, [promptMeta.weekKey]: promptResponse }
+      weeklyPromptsRef.current = merged
+      sbRef.current.from('user_settings').upsert(
+        { user_id: userIdRef.current, weekly_prompts: merged, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id' }
+      ).then(() => {})
+    }
   }
 
   async function fetchReflection() {
@@ -1020,7 +989,7 @@ export default function GrowPage() {
                       style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
                     />
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-                      <button onClick={() => { setPromptEditing(false); setPromptResponse(readKey(promptMeta.weekKey, '')) }} style={{ background: 'rgba(196,120,128,0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
+                      <button onClick={() => { setPromptEditing(false); setPromptResponse(weeklyPromptsRef.current[promptMeta.weekKey] ?? '') }} style={{ background: 'rgba(196,120,128,0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
                       <button onClick={() => { savePromptResponse(); setPromptEditing(false) }} disabled={!promptResponse.trim()} style={{ background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', border: 'none', borderRadius: 10, padding: '6px 14px', fontSize: 11, fontWeight: 600, color: 'var(--mauve)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: !promptResponse.trim() ? 0.4 : 1 }}>save</button>
                     </div>
                   </>

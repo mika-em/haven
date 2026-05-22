@@ -1,10 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { tryCreateClient } from '@/lib/supabase'
 
-const STORAGE_KEY     = 'haven_v4'
-const AFFIRMATIONS_KEY = 'affirmations'
-const PINNED_KEY       = 'pinnedAffirmation'
-
 export const SEED_AFFIRMATIONS: string[] = [
   "I accept myself exactly as I am.",
   "I respect myself.",
@@ -56,47 +52,6 @@ export const SEED_AFFIRMATIONS: string[] = [
   "I am patient and relaxed knowing it will come.",
   "I trust in the timing of the universe.",
 ]
-
-// ── localStorage helpers ──────────────────────────────────────────────────────
-
-function readAffirmations(): string[] {
-  if (typeof window === 'undefined') return SEED_AFFIRMATIONS
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return SEED_AFFIRMATIONS
-    const s = JSON.parse(raw)
-    const saved = s[AFFIRMATIONS_KEY]
-    if (Array.isArray(saved) && saved.length > 0) return saved
-    return SEED_AFFIRMATIONS
-  } catch { return SEED_AFFIRMATIONS }
-}
-
-function writeAffirmations(list: string[]) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const existing = raw ? JSON.parse(raw) : {}
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, [AFFIRMATIONS_KEY]: list }))
-  } catch {}
-}
-
-function readPinned(): string | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const s = JSON.parse(raw)
-    return s[PINNED_KEY] ?? null
-  } catch { return null }
-}
-
-function writePinned(text: string | null) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const existing = raw ? JSON.parse(raw) : {}
-    if (text === null) { delete existing[PINNED_KEY] } else { existing[PINNED_KEY] = text }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(existing))
-  } catch {}
-}
 
 // ── Supabase sync (one call per session via module-level promise) ─────────────
 
@@ -151,26 +106,13 @@ export function getTodayAffirmation(list: string[]): string {
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useAffirmations() {
-  const [affirmations, setAffirmations] = useState<string[]>([])
+  const [affirmations, setAffirmations] = useState<string[]>(SEED_AFFIRMATIONS)
   const [pinned,       setPinnedState]  = useState<string | null>(null)
 
   useEffect(() => {
-    // 1. Load from localStorage immediately (no flicker)
-    const lsAff    = readAffirmations()
-    const lsPinned = readPinned()
-    setAffirmations(lsAff)
-    setPinnedState(lsPinned)
-
-    // 2. Hydrate from Supabase (once per session) — updates state & localStorage cache
     getSupabaseSync().then(({ affirmations: sbAff, pinned: sbPinned }) => {
-      if (sbAff) {
-        setAffirmations(sbAff)
-        writeAffirmations(sbAff)
-      }
-      if (sbPinned !== null) {
-        setPinnedState(sbPinned)
-        writePinned(sbPinned)
-      }
+      if (sbAff) setAffirmations(sbAff)
+      if (sbPinned !== null) setPinnedState(sbPinned)
     })
   }, [])
 
@@ -179,24 +121,21 @@ export function useAffirmations() {
     if (!trimmed) return
     setAffirmations(prev => {
       const next = [...prev, trimmed]
-      writeAffirmations(next)
-      saveToSupabase(next, readPinned())
+      saveToSupabase(next, pinned)
       return next
     })
-  }, [])
+  }, [pinned])
 
   const remove = useCallback((idx: number) => {
     setAffirmations(prev => {
       const next = prev.filter((_, i) => i !== idx)
-      writeAffirmations(next)
-      saveToSupabase(next, readPinned())
+      saveToSupabase(next, pinned)
       return next
     })
-  }, [])
+  }, [pinned])
 
   const pin = useCallback((text: string | null) => {
     setPinnedState(text)
-    writePinned(text)
     setAffirmations(current => {
       saveToSupabase(current, text)
       return current

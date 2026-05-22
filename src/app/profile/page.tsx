@@ -433,22 +433,9 @@ function ProfilePageContent() {
 
   async function boot() {
     const sb = tryCreateClient()
-    setTodayWake(readLS(`wakeTime_${TODAY}`, ''))
-    if (!sb) {
-      const { morning: m, evening: e } = readRoutines()
-      setMorning(m); setEvening(e)
-      setEveningCutoff(readLS('eveningCutoff', DEFAULT_EVENING_CUTOFF))
-      setHistoryReady(true)
-      return
-    }
+    if (!sb) { setHistoryReady(true); return }
     const { data: { user } } = await sb.auth.getUser()
-    if (!user) {
-      const { morning: m, evening: e } = readRoutines()
-      setMorning(m); setEvening(e)
-      setEveningCutoff(readLS('eveningCutoff', DEFAULT_EVENING_CUTOFF))
-      setHistoryReady(true)
-      return
-    }
+    if (!user) { setHistoryReady(true); return }
     sbRef.current = sb; uidRef.current = user.id
     setEmail(user.email ?? '')
     setDisplayName(user.user_metadata?.full_name ?? user.user_metadata?.name ?? '')
@@ -467,14 +454,6 @@ function ProfilePageContent() {
       if (Array.isArray(cfg.morning_routine) && cfg.morning_routine.length) setMorning(cfg.morning_routine)
       if (Array.isArray(cfg.evening_routine) && cfg.evening_routine.length) setEvening(cfg.evening_routine)
       if (typeof cfg.evening_cutoff === 'number') setEveningCutoff(cfg.evening_cutoff)
-    } else {
-      // First visit: seed from localStorage → Supabase
-      const { morning: m, evening: e } = readRoutines()
-      const ec = readLS('eveningCutoff', DEFAULT_EVENING_CUTOFF)
-      setMorning(m); setEvening(e); setEveningCutoff(ec)
-      await sb.from('user_settings').upsert({
-        user_id: user.id, morning_routine: m, evening_routine: e, evening_cutoff: ec, onboarded: true,
-      }, { onConflict: 'user_id' })
     }
 
     // Load habits
@@ -496,6 +475,11 @@ function ProfilePageContent() {
     if (ciData) setMoodData(ciData as { date: string; mood: string | null; energy: string | null }[])
 
     // Load day log — past dates only, with at least some content
+    // Load today's wake time
+    const { data: todaySchedule } = await sb.from('schedules')
+      .select('wake_time').eq('user_id', user.id).eq('date', TODAY).maybeSingle()
+    if (todaySchedule?.wake_time) setTodayWake(todaySchedule.wake_time as string)
+
     const { data: schedules } = await sb.from('schedules')
       .select('date,energy,intention,sections')
       .eq('user_id', user.id)
@@ -548,7 +532,6 @@ function ProfilePageContent() {
 
   async function persistSettings(m: Card[], e: Card[], ec?: number) {
     saveRoutines(m, e)
-    patchLS({ eveningCutoff: ec ?? eveningCutoff })
     if (sbRef.current && uidRef.current) {
       await sbRef.current.from('user_settings').upsert({
         user_id: uidRef.current,
@@ -764,7 +747,12 @@ function ProfilePageContent() {
               onChange={e => {
                 const val = fromPickerTime(e.target.value)
                 setTodayWake(val)
-                patchLS({ [`wakeTime_${TODAY}`]: val })
+                if (sbRef.current && uidRef.current) {
+                  sbRef.current.from('schedules').upsert(
+                    { user_id: uidRef.current, date: TODAY, wake_time: val },
+                    { onConflict: 'user_id,date' }
+                  ).then(() => {})
+                }
               }}
               style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: todayWake ? 'var(--plum)' : 'var(--soft)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
             />

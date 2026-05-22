@@ -968,76 +968,13 @@ export default function TodayPage() {
       return { ...sec, cards: sec.cards.map(c => ({ ...c, dur: parseDur((c as Card & { dur: string | number }).dur) })) }
     }
 
-    // ── Step 1: load from localStorage synchronously.
-    //    setLoaded(true) is called INSIDE the block so it's always batched with
-    //    setSections — preventing the persist effect from ever firing with stale defaults.
-    {
-      let sectionsSet = false
-      try {
-        const raw = localStorage.getItem('haven_v4')
-        const s = raw ? JSON.parse(raw) : {}
-        if (typeof s.eveningCutoff === 'number') setEveningCutoff(s.eveningCutoff)
-        const scheduleKey = `schedule_${TODAY}`
-        if (s[scheduleKey]?.sections?.length) {
-          setSections(mergeRoutines(ensureSections(s[scheduleKey].sections.map(migrateDur))))
-          if (s[scheduleKey].energy)    setEnergy(s[scheduleKey].energy)
-          if (s[scheduleKey].intention) { setIntention(s[scheduleKey].intention); setDraft(s[scheduleKey].intention); setIntentionSet(true) }
-          sectionsSet = true
-        } else if (s.todaySections?.length) {
-          setSections(mergeRoutines(ensureSections(s.todaySections.map(migrateDur))))
-          if (s.todayEnergy)    setEnergy(s.todayEnergy)
-          if (s.todayIntention) { setIntention(s.todayIntention); setDraft(s.todayIntention); setIntentionSet(true) }
-          sectionsSet = true
-        }
-        // Affirmation
-        if (s[`affirmation_${TODAY}`]) setAffirmation(s[`affirmation_${TODAY}`])
-        // Water tracker
-        if (typeof s[`water_${TODAY}`] === 'number') setWaterGlasses(s[`water_${TODAY}`])
+    // Build default schedule immediately, Supabase sync overrides below
+    const { morning, evening } = readRoutines()
+    setSections(buildFreshDay(morning, evening))
+    quickTasksBooted.current = true
+    setLoaded(true)
 
-        // Yesterday's evening intention
-        const cached = s.intentionTomorrow
-        if (cached?.date === YESTERDAY && cached?.text) setYesterdayIntention(cached.text)
-
-        // Wake time — show morning flow if not yet set today and it's still morning
-        const todayWake = s[`wakeTime_${TODAY}`]
-        if (todayWake) {
-          setWakeTime(todayWake)
-        } else {
-          const now = new Date()
-          const ph = now.getHours(), pm = now.getMinutes()
-          const timeStr = `${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}`
-          setMorningInitialWake(ph < 12 ? timeStr : '07:30')
-          if (ph < 12) setShowMorningFlow(true)
-          // After noon: silently default wake time so the schedule builds correctly
-          else setWakeTime(ph < 12 ? timeStr : '07:30')
-        }
-      } catch { /* localStorage unavailable */ }
-
-      // Always build from routines if no saved schedule was found —
-      // this runs even if wake time was skipped or localStorage partially failed
-      if (!sectionsSet) {
-        const { morning, evening } = readRoutines()
-        setSections(buildFreshDay(morning, evening))
-      }
-
-      // Batch loaded=true with whatever setSections was called — prevents persist
-      // effect from firing with stale initial state
-      // Load quick tasks for today (stored as { date, tasks } — clears on new day)
-      try {
-        const raw = localStorage.getItem('haven_v4')
-        const s = raw ? JSON.parse(raw) : {}
-        const saved = s.quickTasks
-        if (saved?.date === TODAY) {
-          if (Array.isArray(saved.tasks))      setQuickTasks(saved.tasks)
-          if (Array.isArray(saved.priorities)) setPriorities(saved.priorities)
-        }
-      } catch {}
-      quickTasksBooted.current = true
-
-      setLoaded(true)
-    }
-
-    // ── Step 2: async Supabase sync (override if authenticated + newer DB data)
+    // ── Async Supabase sync
     async function syncSupabase() {
       const sb = tryCreateClient()
       if (!sb) return
@@ -1053,42 +990,46 @@ export default function TodayPage() {
         .eq('user_id', user.id)
         .maybeSingle()
 
-      if (settings?.onboarded) {
-        markOnboarded() // stamp localStorage so the check is instant next time
-      } else if (!isOnboarded()) {
-        // No Supabase record and no localStorage flag → first-time user
+      if (!settings?.onboarded) {
         router.replace('/onboarding')
         return
       }
 
       if (settings) {
-        if (typeof settings.evening_cutoff === 'number') {
-          setEveningCutoff(settings.evening_cutoff)
-          try {
-            const raw = localStorage.getItem('haven_v4')
-            const existing = raw ? JSON.parse(raw) : {}
-            localStorage.setItem('haven_v4', JSON.stringify({ ...existing, eveningCutoff: settings.evening_cutoff }))
-          } catch {}
-        }
+        if (typeof settings.evening_cutoff === 'number') setEveningCutoff(settings.evening_cutoff)
         if (Array.isArray(settings.morning_routine) && settings.morning_routine.length) {
           saveRoutines(settings.morning_routine as Card[], (settings.evening_routine ?? []) as Card[])
-          // Rebuild sections so routine cards reflect Supabase templates
           setSections(prev => mergeRoutines(ensureSections(prev)))
         }
       }
 
       const [{ data }, { data: erYest }] = await Promise.all([
-        sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time, water_glasses, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
       ])
       if (erYest?.intention_tomorrow) setYesterdayIntention(erYest.intention_tomorrow as string)
+
+      // Wake time / morning flow — determined after Supabase responds
+      if (data?.wake_time) {
+        setWakeTime(data.wake_time)
+        setShowMorningFlow(false)
+      } else if (h < 12) {
+        const now = new Date()
+        const ph = now.getHours(), pm = now.getMinutes()
+        setMorningInitialWake(`${String(ph).padStart(2, '0')}:${String(pm).padStart(2, '0')}`)
+        setShowMorningFlow(true)
+      } else {
+        setWakeTime('07:30')
+      }
+
       if (!data) return
       if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur))))
       if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
       if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
       if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
       if (Array.isArray(data.priorities)) setPriorities(data.priorities)
-      if (data.wake_time) { setWakeTime(data.wake_time); setShowMorningFlow(false) }
+      if (typeof data.water_glasses === 'number') setWaterGlasses(data.water_glasses)
+      if (data.affirmation) setAffirmation(data.affirmation)
     }
 
     syncSupabase()
@@ -1102,24 +1043,9 @@ export default function TodayPage() {
     setEnergy(null); setIntention(''); setDraft(''); setIntentionSet(false)
     setQuickTasks([]); setPriorities([{ text: '', done: false }, { text: '', done: false }, { text: '', done: false }])
 
-    // Check localStorage first
-    try {
-      const raw = localStorage.getItem('haven_v4')
-      const s = raw ? JSON.parse(raw) : {}
-      const key = `schedule_${viewDate}`
-      if (s[key]?.sections?.length) {
-        setSections(mergeRoutines(ensureSections(s[key].sections)))
-        if (s[key].energy)    setEnergy(s[key].energy)
-        if (s[key].intention) { setIntention(s[key].intention); setDraft(s[key].intention); setIntentionSet(true) }
-      }
-      if (s.quickTasks?.date === viewDate) {
-        if (Array.isArray(s.quickTasks.tasks))      setQuickTasks(s.quickTasks.tasks)
-        if (Array.isArray(s.quickTasks.priorities)) setPriorities(s.quickTasks.priorities)
-      }
-    } catch {}
     setLoaded(true)
 
-    // Then sync from Supabase if available
+    // Sync from Supabase
     if (!sbRef.current || !userIdRef.current) return
     const sb = sbRef.current
     const date = viewDate
@@ -1139,29 +1065,19 @@ export default function TodayPage() {
       })
   }, [viewDate])
 
-  // ── Persist to localStorage (per-day key, includes tasks + priorities) ────────
-  useEffect(() => {
-    if (!loaded) return
-    try {
-      const raw = localStorage.getItem('haven_v4')
-      const existing = raw ? JSON.parse(raw) : {}
-      localStorage.setItem('haven_v4', JSON.stringify({
-        ...existing,
-        [`schedule_${viewDate}`]: { sections, energy, intention },
-        quickTasks: { date: viewDate, tasks: quickTasks, priorities },
-      }))
-    } catch {}
-  }, [sections, energy, intention, quickTasks, priorities, loaded, viewDate])
-
   // ── Debounced Supabase write ─────────────────────────────────────────────────
   useEffect(() => {
     if (!loaded || !sbRef.current || !userIdRef.current) return
     const sb = sbRef.current, uid = userIdRef.current
     const timer = setTimeout(() => {
-      sb.from('schedules').upsert({ user_id: uid, date: viewDate, sections, energy, intention, tasks: quickTasks, priorities }, { onConflict: 'user_id,date' }).then(() => {})
+      sb.from('schedules').upsert({
+        user_id: uid, date: viewDate, sections, energy, intention,
+        tasks: quickTasks, priorities,
+        ...(viewDate === TODAY ? { water_glasses: waterGlasses, affirmation } : {}),
+      }, { onConflict: 'user_id,date' }).then(() => {})
     }, 1000)
     return () => clearTimeout(timer)
-  }, [sections, energy, intention, quickTasks, priorities, loaded, viewDate])
+  }, [sections, energy, intention, quickTasks, priorities, waterGlasses, affirmation, loaded, viewDate])
 
   function savePriority(idx: number) {
     const text = priorityDraft.trim().toLowerCase()
@@ -1177,13 +1093,11 @@ export default function TodayPage() {
     if (waterGlasses >= WATER_GOAL) return
     const next = waterGlasses + 1
     setWaterGlasses(next)
-    try { const r = localStorage.getItem('haven_v4'); const s = r ? JSON.parse(r) : {}; localStorage.setItem('haven_v4', JSON.stringify({ ...s, [`water_${TODAY}`]: next })) } catch {}
   }
   function removeWater() {
     if (waterGlasses <= 0) return
     const next = waterGlasses - 1
     setWaterGlasses(next)
-    try { const r = localStorage.getItem('haven_v4'); const s = r ? JSON.parse(r) : {}; localStorage.setItem('haven_v4', JSON.stringify({ ...s, [`water_${TODAY}`]: next })) } catch {}
   }
 
   function addQuickTask() {
@@ -1213,18 +1127,6 @@ export default function TodayPage() {
       : null
     if (newPriorities) setPriorities(newPriorities)
 
-    // Persist locally
-    try {
-      const raw = localStorage.getItem('haven_v4')
-      const existing = raw ? JSON.parse(raw) : {}
-      localStorage.setItem('haven_v4', JSON.stringify({
-        ...existing,
-        [`wakeTime_${TODAY}`]: time,
-        ...(data.affirmation.trim() ? { [`affirmation_${TODAY}`]: data.affirmation.trim() } : {}),
-      }))
-    } catch {}
-
-    // Save sleep quality to check_ins so it shows in Self page
     if (sbRef.current && userIdRef.current) {
       sbRef.current.from('check_ins').upsert({
         user_id: userIdRef.current, date: TODAY, sleep: data.sleep,
@@ -1235,6 +1137,7 @@ export default function TodayPage() {
         user_id: userIdRef.current, date: TODAY, wake_time: time,
         ...(data.intention.trim() ? { intention: data.intention.trim() } : {}),
         ...(newPriorities ? { priorities: newPriorities } : {}),
+        ...(data.affirmation.trim() ? { affirmation: data.affirmation.trim() } : {}),
       }, { onConflict: 'user_id,date' }).then(() => {})
     }
   }
@@ -1320,11 +1223,6 @@ export default function TodayPage() {
     if (mins === null) return
     setEveningCutoff(mins)
     setEveningModalOpen(false)
-    try {
-      const raw = localStorage.getItem('haven_v4')
-      const existing = raw ? JSON.parse(raw) : {}
-      localStorage.setItem('haven_v4', JSON.stringify({ ...existing, eveningCutoff: mins }))
-    } catch {}
     if (sbRef.current && userIdRef.current) {
       sbRef.current.from('user_settings').upsert({
         user_id: userIdRef.current,

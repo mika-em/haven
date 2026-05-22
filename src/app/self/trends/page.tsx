@@ -360,11 +360,6 @@ export default function TrendsPage() {
   const [wheelEntries, setWheelEntries] = useState<WheelEntry[]>([])
 
   useEffect(() => {
-    // Instant local render
-    setCheckIns(readKey('checkIns', []))
-    setWheelEntries(readKey('wheelEntries', []))
-
-    // Then load from Supabase
     async function loadFromDb() {
       const sb = tryCreateClient()
       if (!sb) return

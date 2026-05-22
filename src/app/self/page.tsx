@@ -81,28 +81,6 @@ const BREATH_PATTERNS: BreathPattern[] = [
   },
 ]
 
-const STORAGE_KEY = 'haven_v4'
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function readKey<T>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') return fallback
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return fallback
-    const p = JSON.parse(raw)
-    return p[key] !== undefined ? p[key] : fallback
-  } catch { return fallback }
-}
-
-function writeKeys(patch: Record<string, unknown>) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const existing = raw ? JSON.parse(raw) : {}
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, ...patch }))
-  } catch {}
-}
-
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
 function todayStr() { return localDateStr() }
 
@@ -122,39 +100,6 @@ function getLast7Days(): string[] {
 
 function getDayLetter(date: string): string {
   return ['S','M','T','W','T','F','S'][new Date(date + 'T12:00:00').getDay()]
-}
-
-// ── Connected snapshot ────────────────────────────────────────────────────────
-
-interface Snapshot {
-  habitsDone: number; habitsTotal: number
-  tasksDone: number
-  winsThisWeek: number
-  activeIntention: string | null
-}
-
-function getSnapshot(): Snapshot | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const s = JSON.parse(raw)
-    const habits: Array<{ done: boolean }> = s.habits ?? []
-    const t = todayStr()
-    const sections: Array<{ cards: Array<{ done: boolean }> }> = s[`schedule_${t}`] ?? []
-    const monday = getMondayOfWeek()
-    const wins: Array<{ date?: string }> = s.wins ?? []
-    const intents: Array<{ label: string }> = s.intents ?? []
-    const snap: Snapshot = {
-      habitsDone:      habits.filter(h => h.done).length,
-      habitsTotal:     habits.length,
-      tasksDone:       sections.reduce((acc, sec) => acc + sec.cards.filter(c => c.done).length, 0),
-      winsThisWeek:    wins.filter(w => w.date && w.date >= monday).length,
-      activeIntention: intents[0]?.label ?? null,
-    }
-    const hasAnything = snap.habitsTotal > 0 || snap.tasksDone > 0 || snap.winsThisWeek > 0 || snap.activeIntention
-    return hasAnything ? snap : null
-  } catch { return null }
 }
 
 // ── Shared small UI ───────────────────────────────────────────────────────────
@@ -1130,7 +1075,6 @@ export default function SelfPage() {
 
   const sbRef     = useRef<SupabaseClient | null>(null)
   const userIdRef = useRef<string | null>(null)
-  const lsOnly    = useRef(false)
 
   // ── Boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -1140,11 +1084,10 @@ export default function SelfPage() {
         const { data: { user } } = await sb.auth.getUser()
         if (user) {
           sbRef.current = sb; userIdRef.current = user.id
-          const [{ data: ciData }, { data: weData }, { data: thData }, { data: bnData }, { data: erData }, { data: wrData }] = await Promise.all([
+          const [{ data: ciData }, { data: weData }, { data: thData }, { data: erData }, { data: wrData }] = await Promise.all([
             sb.from('check_ins').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
             sb.from('wheel_entries').select('*').eq('user_id', user.id).order('date'),
             sb.from('thoughts').select('*').eq('user_id', user.id).order('created_at'),
-            sb.from('daily_notes').select('date, content').eq('user_id', user.id),
             sb.from('evening_reflections').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
             sb.from('weekly_reviews').select('*').eq('user_id', user.id).order('week_start', { ascending: false }).limit(26),
           ])
@@ -1186,19 +1129,10 @@ export default function SelfPage() {
           return
         }
       }
-      lsOnly.current = true
-      setCheckIns(readKey('checkIns', []))
-      setWheelEntries(readKey('wheelEntries', []))
-      setThoughts(readKey('thoughts', []))
       setLoaded(true)
     }
     boot()
   }, [])
-
-  // localStorage persist (unauthenticated only)
-  useEffect(() => { if (lsOnly.current) writeKeys({ checkIns })     }, [checkIns])
-  useEffect(() => { if (lsOnly.current) writeKeys({ wheelEntries }) }, [wheelEntries])
-  useEffect(() => { if (lsOnly.current) writeKeys({ thoughts })     }, [thoughts])
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const t             = todayStr()
@@ -1210,7 +1144,7 @@ export default function SelfPage() {
   const ciByDate = Object.fromEntries(checkIns.map(c => [c.date, c]))
   const last7    = getLast7Days()
   const latestWheel = wheelEntries.length > 0 ? wheelEntries[wheelEntries.length - 1] : null
-  const snapshot = loaded ? getSnapshot() : null
+
 
   const activeThoughts   = thoughts.filter(th => !th.resolved)
   const resolvedThoughts = thoughts.filter(th => th.resolved)
@@ -1270,10 +1204,6 @@ export default function SelfPage() {
     }
     setEveningReflections(prev => [...prev.filter(r => r.date !== t), entry])
     setModal(null)
-    // Cache in localStorage so tomorrow's morning flow can read it immediately
-    if (data.intentionTomorrow) {
-      writeKeys({ intentionTomorrow: { date: t, text: data.intentionTomorrow } })
-    }
     if (sbRef.current && userIdRef.current) {
       const { data: saved, error } = await sbRef.current.from('evening_reflections').upsert({
         user_id: userIdRef.current, date: entry.date,
@@ -1614,41 +1544,6 @@ export default function SelfPage() {
             <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1.8px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.45 }}>big picture</span>
             <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
           </div>
-
-          {/* ── Today at a glance ── */}
-          {snapshot && (
-            <>
-              <SectionHeader title="today at a glance" />
-              <div style={{ background: 'linear-gradient(135deg, rgba(238,200,200,0.1), rgba(168,184,208,0.08))', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
-                <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-                  {snapshot.habitsTotal > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                      <HabitRing done={snapshot.habitsDone} total={snapshot.habitsTotal} />
-                      <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>habits</span>
-                    </div>
-                  )}
-                  {snapshot.tasksDone > 0 && (
-                    <div>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--plum)', fontWeight: 400, lineHeight: 1 }}>{snapshot.tasksDone}</div>
-                      <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 3 }}>tasks done</div>
-                    </div>
-                  )}
-                  {snapshot.winsThisWeek > 0 && (
-                    <div>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--sage-d)', fontWeight: 400, lineHeight: 1 }}>{snapshot.winsThisWeek}</div>
-                      <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 3 }}>wins this week</div>
-                    </div>
-                  )}
-                </div>
-                {snapshot.activeIntention && (
-                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.1)' }}>
-                    <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>intention — </span>
-                    <span style={{ fontSize: 13, color: 'var(--mauve)', fontStyle: 'italic', fontFamily: 'Cormorant Garamond, serif' }}>{snapshot.activeIntention}</span>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
 
           {/* ── Weekly review ── */}
           {(isSunday || thisWeekReview) && (

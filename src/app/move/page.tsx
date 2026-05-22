@@ -958,18 +958,12 @@ export default function MovePage() {
   const [completions, setCompletions] = useState<{ habit_id: string; date: string }[]>([])
   const sbRef          = useRef<SupabaseClient | null>(null)
   const userIdRef      = useRef<string | null>(null)
-  const lsOnly         = useRef(false)
   const completionsRef = useRef<{ habit_id: string; date: string }[]>([])
 
   // ── Boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
     const todayDay = DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1]
     setActiveDay(todayDay)
-
-    setLastPeriodDate(readKey('lastPeriodDate', ''))
-    setCycleLength(readKey('cycleLength', 28))
-    const savedStats = readKey<BodyStats | null>('bodyStats', null)
-    if (savedStats) setBodyStats(savedStats)
 
     async function boot() {
       const sb = tryCreateClient()
@@ -989,9 +983,6 @@ export default function MovePage() {
           if (wData) {
             setWorkouts((wData.workouts as Record<Day, Exercise[]>) ?? DEFAULT_WORKOUTS)
             setWorkoutDone((wData.workout_done as Record<string, boolean>) ?? {})
-          } else {
-            setWorkouts(readKey('workouts', DEFAULT_WORKOUTS))
-            setWorkoutDone(readKey('workoutDone', {}))
           }
           setWorkoutsLoaded(true)
 
@@ -1033,11 +1024,7 @@ export default function MovePage() {
           return
         }
       }
-      lsOnly.current = true
-      setHabits(readKey('habits', DEFAULT_HABITS))
       setHabitsLoading(false)
-      setWorkouts(readKey('workouts', DEFAULT_WORKOUTS))
-      setWorkoutDone(readKey('workoutDone', {}))
       setWorkoutsLoaded(true)
     }
     boot()
@@ -1050,19 +1037,15 @@ export default function MovePage() {
       const uid = userIdRef.current
       const sb  = sbRef.current
       const timer = setTimeout(async () => {
-        const { error } = await sb.from('user_workouts').upsert(
+        await sb.from('user_workouts').upsert(
           { user_id: uid, workouts, workout_done: workoutDone, updated_at: new Date().toISOString() },
           { onConflict: 'user_id' }
         )
-        if (error) writeKeys({ workouts, workoutDone })
       }, 800)
       return () => clearTimeout(timer)
-    } else {
-      writeKeys({ workouts, workoutDone })
     }
   }, [workouts, workoutDone, workoutsLoaded])
 
-  useEffect(() => { if (lsOnly.current) writeKeys({ habits }) }, [habits])
 
   // ── Habits handlers ────────────────────────────────────────────────────────
   async function toggleHabit(id: string) {
@@ -1263,8 +1246,6 @@ export default function MovePage() {
   function saveCycle() {
     setLastPeriodDate(cycleDateDraft)
     setCycleLength(cycleLenDraft)
-    const { phase } = getCycleInfo(cycleDateDraft, cycleLenDraft)
-    writeKeys({ lastPeriodDate: cycleDateDraft, cycleLength: cycleLenDraft, cyclePhase: phase })
     if (sbRef.current && userIdRef.current) {
       sbRef.current.from('user_settings').upsert(
         { user_id: userIdRef.current, last_period_date: cycleDateDraft, cycle_length: cycleLenDraft, updated_at: new Date().toISOString() },
@@ -1282,7 +1263,6 @@ export default function MovePage() {
 
   async function saveStatsAndGenerate() {
     setBodyStats(statsDraft)
-    writeKeys({ bodyStats: statsDraft })
     if (sbRef.current && userIdRef.current) {
       sbRef.current.from('user_settings').upsert(
         { user_id: userIdRef.current, body_stats: statsDraft, updated_at: new Date().toISOString() },

@@ -251,7 +251,8 @@ create table if not exists evening_reflections (
   went_well text not null default '',
   improve text not null default '',
   gratitudes jsonb not null default '[]',
-  created_at timestamptz default now()
+  created_at timestamptz default now(),
+  unique(user_id, date)
 );
 alter table evening_reflections enable row level security;
 create policy "Users manage own evening reflections" on evening_reflections for all using (auth.uid() = user_id);
@@ -281,8 +282,13 @@ alter table check_ins add column if not exists highlight       text not null def
 alter table check_ins add column if not exists smile          text not null default '';
 alter table check_ins add column if not exists need           text;
 
--- MIGRATIONS — evening reflection tomorrow intention
+-- MIGRATIONS — evening reflection tomorrow intention + unique constraint
 alter table evening_reflections add column if not exists intention_tomorrow text not null default '';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'evening_reflections_user_id_date_key') then
+    alter table evening_reflections add constraint evening_reflections_user_id_date_key unique (user_id, date);
+  end if;
+end $$;
 
 -- MIGRATIONS — weekly habits
 alter table habits add column if not exists frequency    text    not null default 'daily';
@@ -299,6 +305,14 @@ create table if not exists journal_entries (
 );
 alter table journal_entries enable row level security;
 create policy "Users manage own journal entries" on journal_entries for all using (auth.uid() = user_id);
+
+-- MIGRATIONS — schedule water tracking + affirmation
+alter table schedules add column if not exists water_glasses integer default 0;
+alter table schedules add column if not exists affirmation text;
+
+-- MIGRATIONS — user_settings weekly prompts + affirmation reflections
+alter table user_settings add column if not exists weekly_prompts jsonb default '{}';
+alter table user_settings add column if not exists affirmation_reflections jsonb default '{}';
 
 -- WEEKLY REVIEWS
 create table if not exists weekly_reviews (

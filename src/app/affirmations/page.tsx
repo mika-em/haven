@@ -4,28 +4,8 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import { useAffirmations } from '@/lib/affirmations'
-
-const STORAGE_KEY = 'haven_v4'
-
-function readReflections(): Record<string, string> {
-  if (typeof window === 'undefined') return {}
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return {}
-    const s = JSON.parse(raw)
-    return (s.affirmation_reflections && typeof s.affirmation_reflections === 'object')
-      ? s.affirmation_reflections as Record<string, string>
-      : {}
-  } catch { return {} }
-}
-
-function writeReflections(reflections: Record<string, string>) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const existing = raw ? JSON.parse(raw) : {}
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, affirmation_reflections: reflections }))
-  } catch {}
-}
+import { tryCreateClient } from '@/lib/supabase'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 function shuffle(len: number): number[] {
   const arr = Array.from({ length: len }, (_, i) => i)
@@ -54,10 +34,29 @@ export default function AffirmationsPage() {
   const [adding,      setAdding]      = useState(false)
   const [draft,       setDraft]       = useState('')
   const [reflections, setReflections] = useState<Record<string, string>>({})
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sbRef         = useRef<SupabaseClient | null>(null)
+  const userIdRef     = useRef<string | null>(null)
+  const allReflRef    = useRef<Record<string, string>>({})
+  const saveTimer     = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    setReflections(readReflections())
+    async function load() {
+      const sb = tryCreateClient()
+      if (!sb) return
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) return
+      sbRef.current = sb; userIdRef.current = user.id
+      const { data } = await sb.from('user_settings')
+        .select('affirmation_reflections')
+        .eq('user_id', user.id)
+        .maybeSingle()
+      if (data?.affirmation_reflections && typeof data.affirmation_reflections === 'object') {
+        const r = data.affirmation_reflections as Record<string, string>
+        allReflRef.current = r
+        setReflections(r)
+      }
+    }
+    load()
   }, [])
 
   useEffect(() => {
@@ -65,10 +64,18 @@ export default function AffirmationsPage() {
   }, [affirmations.length])
 
   function handleReflectionChange(affirmation: string, value: string) {
-    const next = { ...reflections, [affirmation]: value }
+    const next = { ...allReflRef.current, [affirmation]: value }
+    allReflRef.current = next
     setReflections(next)
     if (saveTimer.current) clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => writeReflections(next), 800)
+    saveTimer.current = setTimeout(() => {
+      if (sbRef.current && userIdRef.current) {
+        sbRef.current.from('user_settings').upsert(
+          { user_id: userIdRef.current, affirmation_reflections: next, updated_at: new Date().toISOString() },
+          { onConflict: 'user_id' }
+        ).then(() => {})
+      }
+    }, 800)
   }
 
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])
