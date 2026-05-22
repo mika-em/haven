@@ -283,3 +283,7 @@ alter table check_ins add column if not exists need           text;
 
 -- MIGRATIONS — evening reflection tomorrow intention
 alter table evening_reflections add column if not exists intention_tomorrow text not null default '';
+
+-- MIGRATIONS — weekly habits
+alter table habits add column if not exists frequency    text    not null default 'daily';
+alter table habits add column if not exists target_count integer not null default 1;

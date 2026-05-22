@@ -26,6 +26,9 @@ interface Habit {
   name: string
   streak: number
   done: boolean
+  frequency: 'daily' | 'weekly'
+  targetCount: number
+  weeklyCount: number
 }
 
 type WorkoutCategory = 'strength' | 'cardio' | 'yoga'
@@ -66,12 +69,12 @@ const CYCLE_PHASES: { label: string; note: string; Icon: LucideIcon }[] = [
 ]
 
 const DEFAULT_HABITS: Habit[] = [
-  { id: 'h1', iconIdx: 4,  name: 'hydrate',     streak: 3, done: false },
-  { id: 'h2', iconIdx: 5,  name: 'move',         streak: 5, done: false },
-  { id: 'h3', iconIdx: 2,  name: 'skincare',     streak: 7, done: false },
-  { id: 'h4', iconIdx: 0,  name: 'sleep by 10', streak: 0, done: false },
-  { id: 'h5', iconIdx: 15, name: 'gratitude',    streak: 4, done: false },
-  { id: 'h6', iconIdx: 3,  name: 'stillness',    streak: 2, done: false },
+  { id: 'h1', iconIdx: 4,  name: 'hydrate',     streak: 3, done: false, frequency: 'daily',  targetCount: 1, weeklyCount: 0 },
+  { id: 'h2', iconIdx: 5,  name: 'move',         streak: 5, done: false, frequency: 'daily',  targetCount: 1, weeklyCount: 0 },
+  { id: 'h3', iconIdx: 2,  name: 'skincare',     streak: 7, done: false, frequency: 'daily',  targetCount: 1, weeklyCount: 0 },
+  { id: 'h4', iconIdx: 0,  name: 'sleep by 10', streak: 0, done: false, frequency: 'daily',  targetCount: 1, weeklyCount: 0 },
+  { id: 'h5', iconIdx: 15, name: 'gratitude',    streak: 4, done: false, frequency: 'daily',  targetCount: 1, weeklyCount: 0 },
+  { id: 'h6', iconIdx: 3,  name: 'stillness',    streak: 2, done: false, frequency: 'weekly', targetCount: 3, weeklyCount: 0 },
 ]
 
 const DEFAULT_WORKOUTS: Record<Day, Exercise[]> = {
@@ -182,11 +185,20 @@ function HabitRow({ h, onToggle }: { h: Habit; onToggle: () => void }) {
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', textDecoration: h.done ? 'line-through' : 'none', textDecorationColor: 'rgba(196,120,128,0.4)', opacity: h.done ? 0.6 : 1 }}>{h.name}</div>
-        {h.streak > 0 && (
+        {h.frequency === 'weekly' ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
+            <div style={{ display: 'flex', gap: 3 }}>
+              {Array.from({ length: h.targetCount }, (_, i) => (
+                <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < h.weeklyCount ? 'var(--sage-d)' : 'rgba(196,120,128,0.18)', transition: 'background 0.2s' }} />
+              ))}
+            </div>
+            <span style={{ fontSize: 9, color: 'var(--soft)' }}>{h.weeklyCount}/{h.targetCount} this week</span>
+          </div>
+        ) : h.streak > 0 ? (
           <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>
             <strong style={{ color: 'var(--gold)' }}>{h.streak}</strong> day streak
           </div>
-        )}
+        ) : null}
       </div>
 
       <div style={{ position: 'relative', flexShrink: 0 }}>
@@ -223,7 +235,12 @@ function HabitEditRow({ h, onEdit, onDelete }: { h: Habit; onEdit: () => void; o
         <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
       </div>
       <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: 'var(--plum)' }}>{h.name}</span>
-      <span style={{ fontSize: 10, color: 'var(--gold)', fontWeight: 600, flexShrink: 0, marginRight: 2 }}>{h.streak}d</span>
+      {h.frequency === 'weekly' && (
+        <span style={{ fontSize: 9, color: 'var(--mauve)', background: 'rgba(196,120,128,0.1)', padding: '2px 7px', borderRadius: 6, fontWeight: 600, flexShrink: 0 }}>
+          weekly · {h.targetCount}×
+        </span>
+      )}
+      <span style={{ fontSize: 10, color: 'var(--gold)', fontWeight: 600, flexShrink: 0, marginRight: 2 }}>{h.streak}{h.frequency === 'weekly' ? 'w' : 'd'}</span>
       <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
         <button onClick={e => { e.stopPropagation(); onEdit() }} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -773,6 +790,38 @@ const TODAY_DATE = localDateStr()
 
 // ── Streak calculation ────────────────────────────────────────────────────────
 
+function calcWeeklyCount(habitId: string, completions: { habit_id: string; date: string }[]): number {
+  const monday = getMondayOfWeek()
+  const mon = new Date(monday)
+  const weekDates = new Set<string>()
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(mon); d.setDate(mon.getDate() + i)
+    weekDates.add(d.toISOString().split('T')[0])
+  }
+  return completions.filter(c => c.habit_id === habitId && weekDates.has(c.date)).length
+}
+
+function calcWeeklyStreak(habitId: string, completions: { habit_id: string; date: string }[], targetCount: number): number {
+  if (targetCount <= 0) return 0
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const dayOfWeek = today.getDay()
+  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+  const weekStart = new Date(today); weekStart.setDate(today.getDate() + diffToMon)
+  let streak = 0
+  while (streak < 104) {
+    const weekDates = new Set<string>()
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(weekStart); d.setDate(weekStart.getDate() + i)
+      weekDates.add(d.toISOString().split('T')[0])
+    }
+    const count = completions.filter(c => c.habit_id === habitId && weekDates.has(c.date)).length
+    if (count < targetCount) break
+    streak++
+    weekStart.setDate(weekStart.getDate() - 7)
+  }
+  return streak
+}
+
 function calcStreak(habitId: string, completions: { habit_id: string; date: string }[]): number {
   const dates = new Set(completions.filter(c => c.habit_id === habitId).map(c => c.date))
   const d = new Date()
@@ -798,6 +847,8 @@ export default function MovePage() {
   const [habitModal, setHabitModal]       = useState<{ habit?: Habit } | null>(null)
   const [habitName, setHabitName]         = useState('')
   const [habitIcon, setHabitIcon]         = useState(0)
+  const [habitFrequency, setHabitFrequency] = useState<'daily' | 'weekly'>('daily')
+  const [habitTarget, setHabitTarget]     = useState(3)
 
   // Workouts
   const [workouts, setWorkouts]           = useState<Record<Day, Exercise[]>>(DEFAULT_WORKOUTS)
@@ -854,7 +905,7 @@ export default function MovePage() {
           userIdRef.current = user.id
 
           const [{ data: habitsData }, { data: completions }, { data: wData }, { data: settingsData }] = await Promise.all([
-            sb.from('habits').select('id, name, icon, streak, sort_order').eq('user_id', user.id).order('sort_order').order('created_at'),
+            sb.from('habits').select('id, name, icon, streak, sort_order, frequency, target_count').eq('user_id', user.id).order('sort_order').order('created_at'),
             sb.from('habit_completions').select('habit_id, date').eq('user_id', user.id).gte('date', (() => { const d = new Date(); d.setDate(d.getDate() - 90); return d.toISOString().split('T')[0] })()),
             sb.from('user_workouts').select('workouts, workout_done').eq('user_id', user.id).maybeSingle(),
             sb.from('user_settings').select('last_period_date, cycle_length, body_stats').eq('user_id', user.id).maybeSingle(),
@@ -880,19 +931,26 @@ export default function MovePage() {
 
           if (habitsData?.length) {
             const doneSet = new Set(allCompletions.filter(c => c.date === TODAY_DATE).map(c => c.habit_id))
-            setHabits(habitsData.map((h: { id: string; name: string; icon: string; streak: number }) => ({
-              id: h.id, iconIdx: parseInt(h.icon, 10) || 0, name: h.name,
-              streak: calcStreak(h.id, allCompletions),
-              done: doneSet.has(h.id),
-            })))
+            setHabits(habitsData.map((h: { id: string; name: string; icon: string; streak: number; frequency?: string; target_count?: number }) => {
+              const freq = (h.frequency === 'weekly' ? 'weekly' : 'daily') as 'daily' | 'weekly'
+              const target = h.target_count ?? 1
+              return {
+                id: h.id, iconIdx: parseInt(h.icon, 10) || 0, name: h.name,
+                frequency: freq, targetCount: target,
+                streak: freq === 'weekly' ? calcWeeklyStreak(h.id, allCompletions, target) : calcStreak(h.id, allCompletions),
+                weeklyCount: calcWeeklyCount(h.id, allCompletions),
+                done: doneSet.has(h.id),
+              }
+            }))
             setHabitsLoading(false)
           } else if (!habitsData?.length) {
-            const inserts = DEFAULT_HABITS.map(h => ({ user_id: user.id, name: h.name, icon: String(h.iconIdx), streak: 0 }))
-            const { data: seeded } = await sb.from('habits').insert(inserts).select('id, name, icon, streak')
+            const inserts = DEFAULT_HABITS.map(h => ({ user_id: user.id, name: h.name, icon: String(h.iconIdx), streak: 0, frequency: h.frequency, target_count: h.targetCount }))
+            const { data: seeded } = await sb.from('habits').insert(inserts).select('id, name, icon, streak, frequency, target_count')
             if (seeded) {
-              setHabits(seeded.map((h: { id: string; name: string; icon: string; streak: number }, i: number) => ({
-                id: h.id, iconIdx: parseInt(h.icon, 10) || (DEFAULT_HABITS[i]?.iconIdx ?? 0), name: h.name, streak: h.streak, done: false,
-              })))
+              setHabits(seeded.map((h: { id: string; name: string; icon: string; streak: number; frequency?: string; target_count?: number }, i: number) => {
+                const freq = (h.frequency === 'weekly' ? 'weekly' : 'daily') as 'daily' | 'weekly'
+                return { id: h.id, iconIdx: parseInt(h.icon, 10) || (DEFAULT_HABITS[i]?.iconIdx ?? 0), name: h.name, frequency: freq, targetCount: h.target_count ?? 1, streak: h.streak, weeklyCount: 0, done: false }
+              }))
             }
             setHabitsLoading(false)
           }
@@ -941,8 +999,11 @@ export default function MovePage() {
     } else {
       completionsRef.current = completionsRef.current.filter(c => !(c.habit_id === id && c.date === TODAY_DATE))
     }
-    const newStreak = calcStreak(id, completionsRef.current)
-    setHabits(prev => prev.map(x => x.id === id ? { ...x, done: nowDone, streak: newStreak } : x))
+    const newStreak = h.frequency === 'weekly'
+      ? calcWeeklyStreak(id, completionsRef.current, h.targetCount)
+      : calcStreak(id, completionsRef.current)
+    const newWeeklyCount = calcWeeklyCount(id, completionsRef.current)
+    setHabits(prev => prev.map(x => x.id === id ? { ...x, done: nowDone, streak: newStreak, weeklyCount: newWeeklyCount } : x))
     if (sbRef.current && userIdRef.current) {
       const sb = sbRef.current
       if (nowDone) {
@@ -960,6 +1021,8 @@ export default function MovePage() {
   function openHabitModal(h?: Habit) {
     setHabitName(h?.name ?? '')
     setHabitIcon(h?.iconIdx ?? 0)
+    setHabitFrequency(h?.frequency ?? 'daily')
+    setHabitTarget(h?.targetCount ?? 3)
     setHabitModal({ habit: h })
   }
 
@@ -968,22 +1031,24 @@ export default function MovePage() {
     try {
       if (sbRef.current && userIdRef.current) {
         const sb = sbRef.current
+        const targetCount = habitFrequency === 'weekly' ? habitTarget : 1
         if (habitModal?.habit) {
-          const { error } = await sb.from('habits').update({ name: habitName.trim(), icon: String(habitIcon) }).eq('id', habitModal.habit.id)
+          const { error } = await sb.from('habits').update({ name: habitName.trim(), icon: String(habitIcon), frequency: habitFrequency, target_count: targetCount }).eq('id', habitModal.habit.id)
           if (error) throw error
-          setHabits(prev => prev.map(h => h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h))
+          setHabits(prev => prev.map(h => h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon, frequency: habitFrequency, targetCount: targetCount } : h))
         } else {
           const { data, error } = await sb.from('habits').insert({
-            user_id: userIdRef.current, name: habitName.trim(), icon: String(habitIcon), streak: 0,
+            user_id: userIdRef.current, name: habitName.trim(), icon: String(habitIcon), streak: 0, frequency: habitFrequency, target_count: targetCount,
           }).select('id').single()
           if (error) throw error
-          if (data) setHabits(prev => [...prev, { id: data.id, iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false }])
+          if (data) setHabits(prev => [...prev, { id: data.id, iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false, frequency: habitFrequency, targetCount: targetCount, weeklyCount: 0 }])
         }
       } else {
+        const targetCount = habitFrequency === 'weekly' ? habitTarget : 1
         if (habitModal?.habit) {
-          setHabits(prev => prev.map(h => h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon } : h))
+          setHabits(prev => prev.map(h => h.id === habitModal.habit!.id ? { ...h, name: habitName.trim(), iconIdx: habitIcon, frequency: habitFrequency, targetCount: targetCount } : h))
         } else {
-          setHabits(prev => [...prev, { id: uid(), iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false }])
+          setHabits(prev => [...prev, { id: uid(), iconIdx: habitIcon, name: habitName.trim(), streak: 0, done: false, frequency: habitFrequency, targetCount: targetCount, weeklyCount: 0 }])
         }
       }
       setHabitModal(null)
@@ -1190,7 +1255,7 @@ export default function MovePage() {
 
           {/* ── Habits ── */}
           <SectionHeader
-            title="daily habits"
+            title="habits"
             action={
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.55, letterSpacing: '0.3px' }}>resets daily</span>
@@ -1269,6 +1334,34 @@ export default function MovePage() {
               onKeyDown={e => { if (e.key === 'Enter') saveHabit() }}
             />
           </ModalField>
+          <ModalField label="frequency">
+            <div style={{ display: 'flex', gap: 8 }}>
+              {(['daily', 'weekly'] as const).map(f => (
+                <button key={f} type="button" onClick={() => setHabitFrequency(f)} style={{
+                  flex: 1, padding: '8px 4px', borderRadius: 12, cursor: 'pointer',
+                  border: `1.5px solid ${habitFrequency === f ? 'var(--rose)' : 'var(--line)'}`,
+                  background: habitFrequency === f ? 'rgba(238,200,200,0.4)' : 'var(--field)',
+                  fontSize: 11, fontWeight: habitFrequency === f ? 700 : 500,
+                  color: habitFrequency === f ? 'var(--plum)' : 'var(--soft)',
+                  fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
+                }}>
+                  {f}
+                </button>
+              ))}
+            </div>
+          </ModalField>
+          {habitFrequency === 'weekly' && (
+            <ModalField label={`target · ${habitTarget}× per week`}>
+              <input
+                type="range" min={1} max={7} value={habitTarget}
+                onChange={e => setHabitTarget(Number(e.target.value))}
+                style={{ width: '100%', accentColor: 'var(--rose)' }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--soft)', marginTop: 4 }}>
+                <span>1×</span><span>7×</span>
+              </div>
+            </ModalField>
+          )}
         </BottomModal>
       )}
 
