@@ -306,6 +306,10 @@ create table if not exists journal_entries (
 alter table journal_entries enable row level security;
 create policy "Users manage own journal entries" on journal_entries for all using (auth.uid() = user_id);
 
+-- MIGRATIONS — challenge tracker + color theme
+alter table user_settings add column if not exists challenges jsonb default '[]';
+alter table user_settings add column if not exists color_theme text default 'haven';
+
 -- MIGRATIONS — weekly intentions
 alter table user_settings add column if not exists weekly_intentions jsonb default '{}';
 

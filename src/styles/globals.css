@@ -137,6 +137,46 @@ html[data-theme="dark"] .bg-haven {
     #1C1418;
 }
 
+/* ── Color themes ────────────────────────────────────────────────────────── */
+
+[data-color="sage"] {
+  --rose:      #6B9E78; --mauve:     #4A7A5A; --blush:     #C4DBC8;
+  --blush-mid: #B0CCB8; --soft:      #628870; --gold:      #8AAE78;
+  --rc: 107, 158, 120;  --mc: 74, 122, 90;   --bc: 196, 219, 200;
+}
+[data-color="ocean"] {
+  --rose:      #4A8EB0; --mauve:     #2E6888; --blush:     #B0D0E4;
+  --blush-mid: #98C0D8; --soft:      #4E7A98; --gold:      #6898B8;
+  --rc: 74, 142, 176;   --mc: 46, 104, 136;  --bc: 176, 208, 228;
+}
+[data-color="bloom"] {
+  --rose:      #9878C8; --mauve:     #7058A8; --blush:     #D4C4EC;
+  --blush-mid: #C4B4DC; --soft:      #8870B4; --gold:      #A888D0;
+  --rc: 152, 120, 200;  --mc: 112, 88, 168;  --bc: 212, 196, 236;
+}
+
+/* Dark mode + color theme combinations */
+[data-theme="dark"][data-color="sage"],
+@media (prefers-color-scheme: dark) { html:not([data-theme="light"])[data-color="sage"] {} }
+
+[data-theme="dark"][data-color="sage"] {
+  --rose: #8EC09A; --mauve: #6A9878; --soft: #80A888;
+  --rc: 142, 192, 154; --mc: 106, 152, 120; --bc: 160, 196, 168;
+}
+[data-theme="dark"][data-color="ocean"] {
+  --rose: #6AAAC8; --mauve: #4888A8; --soft: #6898B4;
+  --rc: 106, 170, 200; --mc: 72, 136, 168; --bc: 148, 188, 212;
+}
+[data-theme="dark"][data-color="bloom"] {
+  --rose: #B89AE0; --mauve: #9878C8; --soft: #A888CC;
+  --rc: 184, 154, 224; --mc: 152, 120, 200; --bc: 196, 178, 232;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"])[data-color="sage"]  { --rose: #8EC09A; --mauve: #6A9878; --soft: #80A888; --rc: 142,192,154; --mc: 106,152,120; --bc: 160,196,168; }
+  html:not([data-theme="light"])[data-color="ocean"] { --rose: #6AAAC8; --mauve: #4888A8; --soft: #6898B4; --rc: 106,170,200; --mc: 72,136,168;  --bc: 148,188,212; }
+  html:not([data-theme="light"])[data-color="bloom"] { --rose: #B89AE0; --mauve: #9878C8; --soft: #A888CC; --rc: 184,154,224; --mc: 152,120,200; --bc: 196,178,232; }
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar { width: 0px; }
 

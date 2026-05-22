@@ -31,6 +31,7 @@ import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
 import AffirmationBanner from '@/components/ui/AffirmationBanner'
+import { HAPTIC } from '@/lib/haptic'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -1120,6 +1121,7 @@ export default function TodayPage() {
     setTaskDraft('')
   }
   function toggleQuickTask(id: string) {
+    HAPTIC.light()
     setQuickTasks(p => p.map(t => t.id === id ? { ...t, done: !t.done } : t))
   }
   function deleteQuickTask(id: string) {
@@ -1213,6 +1215,7 @@ export default function TodayPage() {
   }
 
   function toggleCard(sectionId: string, cardId: string) {
+    HAPTIC.light()
     setSections(prev => prev.map(s =>
       s.id !== sectionId ? s : { ...s, cards: s.cards.map(c => c.id !== cardId ? c : { ...c, done: !c.done }) }
     ))
@@ -1792,6 +1795,16 @@ export default function TodayPage() {
               </div>
               <WaterTracker glasses={waterGlasses} goal={WATER_GOAL} onAdd={addWater} onRemove={removeWater} />
               <FocusTimer />
+              <Link href="/self#breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18, padding: '13px 18px', textDecoration: 'none', marginBottom: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ fontSize: 18, opacity: 0.8 }}>🌬</span>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>breathe</div>
+                    <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>box · 4-7-8 · physiological sigh</div>
+                  </div>
+                </div>
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </Link>
             </>}
 
             {/* Generate my day — only on today */}

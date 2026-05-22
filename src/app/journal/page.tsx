@@ -34,6 +34,7 @@ export default function JournalPage() {
   const [editing,    setEditing]    = useState(false)
   const [saving,     setSaving]     = useState(false)
   const [loaded,     setLoaded]     = useState(false)
+  const [search,     setSearch]     = useState('')
   const { toast, showToast } = useToast()
   const sbRef     = useRef<SupabaseClient | null>(null)
   const uidRef    = useRef<string | null>(null)
@@ -221,19 +222,45 @@ export default function JournalPage() {
                 <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>past entries</span>
                 <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
               </div>
+              {/* Search */}
+              <div style={{ position: 'relative', marginBottom: 12 }}>
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', opacity: 0.5, pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="search entries..."
+                  autoCapitalize="none"
+                  style={{ width: '100%', background: 'var(--glass)', border: '1px solid rgba(var(--rc),0.14)', borderRadius: 12, padding: '10px 12px 10px 34px', fontSize: 13, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
+                />
+                {search && <button onClick={() => setSearch('')} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--soft)', fontSize: 14, lineHeight: 1, padding: 2 }}>×</button>}
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {entries.filter(e => e.date !== viewDate).map(e => (
-                  <button
-                    key={e.date}
-                    onClick={() => { setViewDate(e.date); setEditing(false) }}
-                    style={{ background: 'var(--glass)', borderRadius: 16, padding: '12px 16px', border: 'none', cursor: 'pointer', textAlign: 'left', width: '100%' }}
-                  >
-                    <div style={{ fontSize: 10, color: 'var(--soft)', marginBottom: 4, fontWeight: 600, letterSpacing: '0.3px' }}>{fmtDate(e.date)}</div>
-                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--plum)', lineHeight: 1.5, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' } as React.CSSProperties}>
-                      {e.content}
-                    </div>
-                  </button>
-                ))}
+                {entries
+                  .filter(e => e.date !== viewDate)
+                  .filter(e => !search || e.content.toLowerCase().includes(search.toLowerCase()) || e.date.includes(search))
+                  .map(e => {
+                    const q = search.toLowerCase()
+                    const idx = q ? e.content.toLowerCase().indexOf(q) : -1
+                    const snippet = idx >= 0
+                      ? e.content.slice(Math.max(0, idx - 20), idx + 60)
+                      : e.content
+                    return (
+                      <button
+                        key={e.date}
+                        onClick={() => { setViewDate(e.date); setEditing(false); setSearch('') }}
+                        style={{ background: 'var(--glass)', borderRadius: 16, padding: '12px 16px', border: 'none', cursor: 'pointer', textAlign: 'left', width: '100%' }}
+                      >
+                        <div style={{ fontSize: 10, color: 'var(--soft)', marginBottom: 4, fontWeight: 600, letterSpacing: '0.3px' }}>{fmtDate(e.date)}</div>
+                        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--plum)', lineHeight: 1.5, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' } as React.CSSProperties}>
+                          {idx >= 0 && idx > 20 ? '...' : ''}{snippet}{idx >= 0 && idx + 60 < e.content.length ? '...' : ''}
+                        </div>
+                      </button>
+                    )
+                  })
+                }
+                {search && entries.filter(e => e.date !== viewDate && (e.content.toLowerCase().includes(search.toLowerCase()) || e.date.includes(search))).length === 0 && (
+                  <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, textAlign: 'center', padding: '16px 0' }}>no entries match &ldquo;{search}&rdquo;</p>
+                )}
               </div>
             </>
           )}

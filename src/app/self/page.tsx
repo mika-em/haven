@@ -210,9 +210,10 @@ const NEED_OPTS: { id: NeedOpt; label: string; Icon: React.FC<{ size: number; co
 ]
 
 function DailyCheckInFlow({
-  existing, onDone, onCancel,
+  existing, initialSleep, onDone, onCancel,
 }: {
   existing: CheckIn | null
+  initialSleep?: SleepQ
   onDone: (data: {
     mood: MoodId; energy: number; sleep: SleepQ
     bodyFeel: BodyFeel; bodyLocations?: string[]; bodyFeelAfter?: BodyFeel
@@ -246,7 +247,7 @@ function DailyCheckInFlow({
   }
   function finish() {
     onDone({
-      mood, energy, sleep: existing?.sleep ?? 'good',
+      mood, energy, sleep: existing?.sleep ?? initialSleep ?? 'good',
       bodyFeel, bodyLocations: bodyLocations.length ? bodyLocations : undefined,
       bodyFeelAfter: bodyFeelAfter ?? undefined,
       highlight: highlight.trim() || undefined,
@@ -1061,7 +1062,9 @@ export default function SelfPage() {
   const [thoughts,            setThoughts]            = useState<Thought[]>([])
   const [eveningReflections,  setEveningReflections]  = useState<EveningReflection[]>([])
   const [weeklyReviews,       setWeeklyReviews]       = useState<WeeklyReview[]>([])
-  const [loaded,       setLoaded]       = useState(false)
+  const [loaded,          setLoaded]          = useState(false)
+  const [weeklyIntention, setWeeklyIntention] = useState('')
+  const [morningSleep,    setMorningSleep]    = useState<SleepQ | null>(null)
   const { toast, showToast } = useToast()
 
   // Modal
@@ -1084,13 +1087,20 @@ export default function SelfPage() {
         const { data: { user } } = await sb.auth.getUser()
         if (user) {
           sbRef.current = sb; userIdRef.current = user.id
-          const [{ data: ciData }, { data: weData }, { data: thData }, { data: erData }, { data: wrData }] = await Promise.all([
+          const [{ data: ciData }, { data: weData }, { data: thData }, { data: erData }, { data: wrData }, { data: settingsData }, { data: scheduleToday }] = await Promise.all([
             sb.from('check_ins').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
             sb.from('wheel_entries').select('*').eq('user_id', user.id).order('date'),
             sb.from('thoughts').select('*').eq('user_id', user.id).order('created_at'),
             sb.from('evening_reflections').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
             sb.from('weekly_reviews').select('*').eq('user_id', user.id).order('week_start', { ascending: false }).limit(26),
+            sb.from('user_settings').select('weekly_intentions').eq('user_id', user.id).maybeSingle(),
+            sb.from('schedules').select('morning_sleep').eq('user_id', user.id).eq('date', todayStr()).maybeSingle(),
           ])
+          if (settingsData?.weekly_intentions) {
+            const map = settingsData.weekly_intentions as Record<string, string>
+            setWeeklyIntention(map[getMondayOfWeek()] ?? '')
+          }
+          if (scheduleToday?.morning_sleep) setMorningSleep(scheduleToday.morning_sleep as SleepQ)
           if (ciData) setCheckIns(ciData.map((r: Record<string, unknown>) => ({
             id: r.id as string, date: r.date as string, mood: r.mood as MoodId,
             energy: r.energy as number, sleep: r.sleep as SleepQ,
@@ -1290,6 +1300,12 @@ export default function SelfPage() {
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
               check in with <em style={{ color: 'var(--mauve)' }}>yourself</em>
             </div>
+            {weeklyIntention && (
+              <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.7 }}>this week</span>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'rgba(var(--mc),0.7)' }}>{weeklyIntention}</span>
+              </div>
+            )}
           </div>
 
           {/* Loading skeleton */}
@@ -1654,6 +1670,7 @@ export default function SelfPage() {
       {modal === 'check-in' && (
         <DailyCheckInFlow
           existing={todayCI}
+          initialSleep={morningSleep ?? undefined}
           onDone={saveCheckIn}
           onCancel={() => setModal(null)}
         />

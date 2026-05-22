@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence, Reorder } from 'framer-motion'
 import { Waves, Sprout, Sun, Moon, Sparkles } from 'lucide-react'
+import { HAPTIC } from '@/lib/haptic'
 import type { LucideIcon } from 'lucide-react'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
@@ -1064,6 +1065,16 @@ export default function MovePage() {
     const newWeeklyCount = calcWeeklyCount(id, completionsRef.current)
     setCompletions([...completionsRef.current])
     setHabits(prev => prev.map(x => x.id === id ? { ...x, done: nowDone, streak: newStreak, weeklyCount: newWeeklyCount } : x))
+
+    if (nowDone) {
+      const MILESTONES = [7, 14, 21, 30, 50, 100, 150, 200, 365]
+      if (MILESTONES.includes(newStreak)) {
+        HAPTIC.milestone()
+        showToast(`${newStreak} day streak on "${h.name}" ✦`)
+      } else {
+        HAPTIC.light()
+      }
+    }
     if (sbRef.current && userIdRef.current) {
       const sb = sbRef.current
       if (nowDone) {

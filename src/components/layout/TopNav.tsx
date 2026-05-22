@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { tryCreateClient } from '@/lib/supabase'
-import { getTheme, toggleTheme, type Theme } from '@/lib/theme'
+import { getTheme, toggleTheme, getColorTheme, setColorTheme, applyColorTheme, type Theme, type ColorTheme } from '@/lib/theme'
 
 const STORAGE_KEY = 'haven_v4'
 
@@ -28,6 +28,7 @@ export default function TopNav() {
   const [authed,  setAuthed]  = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dark, setDark] = useState(false)
+  const [colorTheme, setColorThemeState] = useState<ColorTheme>('haven')
   const menuRef = useRef<HTMLDivElement>(null)
   const router   = useRouter()
   const pathname = usePathname()
@@ -38,6 +39,7 @@ export default function TopNav() {
     const months = ['january','february','march','april','may','june','july','august','september','october','november','december']
     setDateStr(`${days[now.getDay()]} · ${months[now.getMonth()]} ${now.getDate()}`)
     setDark(isDarkActive(getTheme()))
+    const ct = getColorTheme(); setColorThemeState(ct); applyColorTheme(ct)
     const sb = tryCreateClient()
     if (!sb) return
     sb.auth.getUser().then(({ data }) => { if (data.user) setAuthed(true) })
@@ -110,6 +112,33 @@ export default function TopNav() {
         </span>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {/* Color theme dots */}
+          {([
+            { id: 'haven', color: '#C47880' },
+            { id: 'sage',  color: '#6B9E78' },
+            { id: 'ocean', color: '#4A8EB0' },
+            { id: 'bloom', color: '#9878C8' },
+          ] as { id: ColorTheme; color: string }[]).map(t => (
+            <button
+              key={t.id}
+              onClick={() => { setColorTheme(t.id); setColorThemeState(t.id) }}
+              title={t.id}
+              style={{
+                width: colorTheme === t.id ? 10 : 7,
+                height: colorTheme === t.id ? 10 : 7,
+                borderRadius: '50%',
+                background: t.color,
+                border: colorTheme === t.id ? `2px solid ${t.color}` : 'none',
+                outline: colorTheme === t.id ? '2px solid rgba(255,255,255,0.6)' : 'none',
+                cursor: 'pointer',
+                padding: 0,
+                flexShrink: 0,
+                transition: 'all 0.2s',
+                opacity: colorTheme === t.id ? 1 : 0.45,
+              }}
+            />
+          ))}
+          <div style={{ width: 6 }} />
           {/* Dark mode toggle — always visible */}
           <button
             onClick={handleThemeToggle}
