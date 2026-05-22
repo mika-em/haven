@@ -830,7 +830,7 @@ export default function GrowPage() {
 
           {/* Greeting */}
           <div style={{ marginBottom: 22 }}>
-            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 7 }}>grow <CupSteam variant="matcha" size={22} /></div>
+            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 6 }}>grow <CupSteam variant="matcha" size={16} /></div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
               learning &amp; <em style={{ color: 'var(--mauve)' }}>becoming</em>
             </div>
@@ -845,9 +845,6 @@ export default function GrowPage() {
           {/* ── Loading skeleton ── */}
           {!loaded && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 16px' }}>
-                <CupSteam variant="matcha" size={44} />
-              </div>
               {[80, 120, 80, 120].map((h, i) => (
                 <SkeletonCard key={i}>
                   <Skeleton height={12} width="40%" style={{ marginBottom: 10 }} />
@@ -1034,8 +1031,8 @@ export default function GrowPage() {
           </>}
 
         </main>
-        <BottomNav />
       </div>
+      <BottomNav />
 
       {/* ── Learn / Intent modal ── */}
       {isGrowItemModal && (

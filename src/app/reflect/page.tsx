@@ -71,6 +71,7 @@ export default function ReflectPage() {
   }
 
   return (
+    <>
     <div className="min-h-screen pb-28 page-enter">
       <TopNav />
       <main style={{ maxWidth: 430, margin: '0 auto', padding: 'calc(env(safe-area-inset-top,0px) + 80px) 22px 48px' }}>
@@ -242,7 +243,8 @@ export default function ReflectPage() {
         </button>
 
       </main>
-      <BottomNav />
     </div>
+    <BottomNav />
+    </>
   )
 }

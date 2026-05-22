@@ -317,13 +317,24 @@ function HabitAddEditModal({ modal, onClose, onSave, onDelete }: {
 }
 
 // ── Section divider ───────────────────────────────────────────────────────────
-function SectionLabel({ eyebrow, title, accent }: { eyebrow: string; title: React.ReactNode; accent?: string }) {
+function SectionLabel({ eyebrow, title, accent, collapsed, onToggle }: { eyebrow: string; title: React.ReactNode; accent?: string; collapsed?: boolean; onToggle?: () => void }) {
   void accent
   return (
-    <>
-      <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 4 }}>{eyebrow}</div>
-      <div style={{ fontFamily: 'Cormorant Garamond,serif', fontSize: 22, fontWeight: 300, color: 'var(--plum)', marginBottom: 18, lineHeight: 1.2 }}>{title}</div>
-    </>
+    <button
+      onClick={onToggle}
+      disabled={!onToggle}
+      style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', width: '100%', background: 'none', border: 'none', padding: 0, cursor: onToggle ? 'pointer' : 'default', textAlign: 'left', marginBottom: 18 }}
+    >
+      <div>
+        <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 4 }}>{eyebrow}</div>
+        <div style={{ fontFamily: 'Cormorant Garamond,serif', fontSize: 22, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>{title}</div>
+      </div>
+      {onToggle && (
+        <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.4, marginTop: 6, flexShrink: 0, transform: collapsed ? 'rotate(-90deg)' : 'none', transition: 'transform 0.18s' }}>
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      )}
+    </button>
   )
 }
 
@@ -503,6 +514,12 @@ function ProfilePageContent() {
   const [routineModal,  setRoutineModal]  = useState<RoutineModal>(null)
   const [saved,         setSaved]         = useState(false)
   const [historyReady,  setHistoryReady]  = useState(false)
+
+  // Collapsible sections
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  function toggleSection(id: string) {
+    setCollapsed(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
+  }
 
   // Habits
   const [habits,       setHabits]       = useState<Habit[]>([])
@@ -842,8 +859,8 @@ function ProfilePageContent() {
 
           {/* ── Affirmation ── */}
           {affirmation && (
-            <div style={{ textAlign: 'center', padding: '8px 0 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-              <CupSteam variant="latte" size={36} />
+            <div style={{ textAlign: 'center', padding: '8px 0 16px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <CupSteam variant="latte" size={18} />
               <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'rgba(var(--mc),0.50)', letterSpacing: '0.3px' }}>
                 {affirmation}
               </div>
@@ -890,12 +907,11 @@ function ProfilePageContent() {
           {moodData.length > 0 && <MoodEnergyChart data={moodData} />}
 
           {/* ── Habits ── */}
-          <SectionLabel eyebrow="habits" title={<>daily <em style={{ color: 'var(--mauve)' }}>check-ins</em></>} />
+          <SectionLabel eyebrow="habits" title={<>daily <em style={{ color: 'var(--mauve)' }}>check-ins</em></>} collapsed={collapsed.has('habits')} onToggle={() => toggleSection('habits')} />
 
-          {historyReady && habits.length === 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '10px 0 20px' }}>
-              <CupSteam variant="coffee" size={44} />
-              <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7, margin: 0, textAlign: 'center' }}>
+          {!collapsed.has('habits') && <>{historyReady && habits.length === 0 ? (
+            <div style={{ padding: '4px 0 20px' }}>
+              <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7, margin: 0 }}>
                 no habits yet — add one below to start tracking
               </p>
             </div>
@@ -974,35 +990,30 @@ function ProfilePageContent() {
               })}
             </div>
           )}
-
           <button
             onClick={() => setHabitModal({ type: 'add' })}
             style={{ width: '100%', padding: 10, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginBottom: 32 }}
           >
             + add habit
           </button>
+          </>}
 
           {/* ── Day log history ── */}
-          <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--mauve)' }}>day log</em></>} />
+          <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--mauve)' }}>day log</em></>} collapsed={collapsed.has('history')} onToggle={() => toggleSection('history')} />
 
-          {!historyReady ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '10px 0 20px' }}>
-              <CupSteam variant="matcha" size={44} />
-              <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, margin: 0 }}>loading…</p>
-            </div>
+          {!collapsed.has('history') && (!historyReady ? (
+            <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6 }}>loading…</p>
           ) : dayLog.length === 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '10px 0 20px' }}>
-              <CupSteam variant="matcha" size={44} />
-              <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7, margin: 0, textAlign: 'center' }}>
-                no days logged yet — your history will appear here once you start checking off tasks and logging energy.
-              </p>
-            </div>
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7 }}>
+              no days logged yet — your history will appear here once you start checking off tasks and logging energy.
+            </p>
           ) : dayLog.map(entry => (
             <DayCard key={entry.date} entry={entry} />
-          ))}
+          )))}
 
           {/* ── Routines ── */}
-          <SectionLabel eyebrow="my routines" title="morning & evening" />
+          <SectionLabel eyebrow="my routines" title="morning & evening" collapsed={collapsed.has('routines')} onToggle={() => toggleSection('routines')} />
+          {!collapsed.has('routines') && <>
           <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 22, opacity: 0.8 }}>
             changes take effect immediately. your routine loads fresh each day, ready to check off.
           </p>
@@ -1062,11 +1073,12 @@ function ProfilePageContent() {
               />
             </div>
           </div>
+          </>}
 
           {/* ── Appearance ── */}
           <div style={{ marginBottom: 32 }}>
-            <SectionLabel eyebrow="appearance" title="theme & colour" />
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '16px 18px' }}>
+            <SectionLabel eyebrow="appearance" title="theme & colour" collapsed={collapsed.has('appearance')} onToggle={() => toggleSection('appearance')} />
+            {!collapsed.has('appearance') && <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '16px 18px' }}>
               {(() => {
                 const themes: { id: ColorTheme; label: string; color: string; desc: string }[] = [
                   { id: 'haven', label: 'haven',  color: '#C47880', desc: 'rose & mauve' },
@@ -1099,14 +1111,14 @@ function ProfilePageContent() {
                   </div>
                 )
               })()}
-            </div>
+            </div>}
           </div>
 
           {/* ── Notifications ── */}
           {notifStatus !== 'unsupported' && (
             <div style={{ marginBottom: 32 }}>
-              <SectionLabel eyebrow="reminders" title={<>daily <em style={{ color: 'var(--mauve)' }}>notifications</em></>} />
-              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '14px 16px' }}>
+              <SectionLabel eyebrow="reminders" title={<>daily <em style={{ color: 'var(--mauve)' }}>notifications</em></>} collapsed={collapsed.has('reminders')} onToggle={() => toggleSection('reminders')} />
+              {!collapsed.has('reminders') && <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '14px 16px' }}>
                 {notifStatus === 'denied' ? (
                   <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.5, margin: 0 }}>
                     notifications are blocked in your browser. go to browser settings → site permissions to allow them.
@@ -1150,13 +1162,13 @@ function ProfilePageContent() {
                     )}
                   </>
                 )}
-              </div>
+              </div>}
             </div>
           )}
 
         </main>
-        <BottomNav />
       </div>
+      <BottomNav />
 
       {routineModal && (
         <RoutineCardModal modal={routineModal} onClose={() => setRoutineModal(null)} onSave={handleRoutineSave} />

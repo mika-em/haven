@@ -321,7 +321,7 @@ function TimelineBar({ cards, startMins, endMins, nextUpId, currentMins }: {
 
 // ── ScheduleCard ──────────────────────────────────────────────────────────────
 
-function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isNoteExpanded = false, onToggleNote = () => {}, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, dragHandleProps }: {
+function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, dragHandleProps }: {
   card: Card; editing: boolean
   onToggle: () => void; onEdit: () => void; onDelete: () => void
   onDuplicate?: () => void
@@ -331,8 +331,6 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate =
   onToggleDurationPicker?: () => void
   isNextUp?: boolean
   isConflict?: boolean
-  isNoteExpanded?: boolean
-  onToggleNote?: () => void
   isRenamingLabel?: boolean
   renameDraft?: string
   onRenameDraftChange?: (v: string) => void
@@ -343,7 +341,6 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate =
     { label: '15m', mins: 15 }, { label: '30m', mins: 30 }, { label: '45m', mins: 45 },
     { label: '1h', mins: 60 }, { label: '1.5h', mins: 90 }, { label: '2h', mins: 120 }, { label: '3h', mins: 180 },
   ]
-  const hasNote = !!(card.note || card.tip)
   const iconDef = ICONS[card.iconIdx] ?? ICONS[0]
   const accentColor = iconDef.stroke
   const leftBorder = card.highlight
@@ -417,23 +414,17 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate =
               onPointerDown={() => {}}
               style={{ display: 'block', width: '100%', background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: card.routine ? 'default' : 'pointer' }}
             >
-              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3, textDecoration: card.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3, textDecoration: card.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
                 {card.label}
-                {hasNote && !isNoteExpanded && <span style={{ fontSize: 8, color: 'rgba(var(--rc),0.45)', flexShrink: 0 }}>•</span>}
               </div>
-              {isNoteExpanded && card.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{card.note}</div>}
-              {isNoteExpanded && card.tip  && <div style={{ fontSize: 10.5, color: 'var(--rose)', marginTop: 2, fontStyle: 'italic', opacity: 0.85 }}>{card.tip}</div>}
+              {card.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{card.note}</div>}
+              {card.tip  && <div style={{ fontSize: 10.5, color: 'var(--rose)', marginTop: 2, fontStyle: 'italic', opacity: 0.85 }}>{card.tip}</div>}
             </button>
           )}
         </div>
 
         {/* Right side controls */}
         <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexShrink: 0 }}>
-          {hasNote && (
-            <button onClick={e => { e.stopPropagation(); onToggleNote() }} style={{ width: 22, height: 22, borderRadius: 6, border: 'none', background: isNoteExpanded ? 'rgba(var(--rc),0.12)' : 'none', color: 'rgba(var(--rc),0.4)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, transition: 'background 0.15s' }}>
-              {isNoteExpanded ? '▴' : '▾'}
-            </button>
-          )}
           {isConflict && !card.done && (
             <div title="time overlap with another task" style={{ width: 7, height: 7, borderRadius: '50%', background: '#D4845A', flexShrink: 0 }} />
           )}
@@ -1162,7 +1153,6 @@ export default function TodayPage() {
   const [currentMins,       setCurrentMins]       = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() })
   const [showDoneCards,     setShowDoneCards]     = useState(false)
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set())
-  const [expandedNoteIds,   setExpandedNoteIds]   = useState<Set<string>>(new Set())
   const [renamingCardId,    setRenamingCardId]    = useState<string | null>(null)
   const [renameDraft,       setRenameDraft]       = useState('')
   const [durationPickerCard,setDurationPickerCard]= useState<string | null>(null)
@@ -1720,9 +1710,9 @@ export default function TodayPage() {
             {/* Greeting + date nav */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 7 }}>
+                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 6 }}>
                   {isViewingToday ? greeting : isViewingPast ? 'past day' : 'upcoming'}
-                  {isViewingToday && <CupSteam variant="coffee" size={22} />}
+                  {isViewingToday && <CupSteam variant="coffee" size={16} />}
                 </div>
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
                   {isViewingToday
@@ -2068,9 +2058,17 @@ export default function TodayPage() {
                   {/* Section title row — outside the card, consistent with rest of app */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '18px 0 8px' }}>
                     {meta.title && (
-                      <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                        {meta.title}
-                      </span>
+                      <button
+                        onClick={() => setCollapsedSections(prev => { const s = new Set(prev); s.has(section.id) ? s.delete(section.id) : s.add(section.id); return s })}
+                        style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                      >
+                        <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>
+                          {meta.title}
+                        </span>
+                        <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.5, transform: collapsedSections.has(section.id) ? 'rotate(-90deg)' : 'none', transition: 'transform 0.18s' }}>
+                          <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                      </button>
                     )}
                     <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
                     {meta.subtitle && ((sid === 'evening' || sid === 'main') ? (
@@ -2130,7 +2128,7 @@ export default function TodayPage() {
                   </div>
 
                   {/* Card — just the schedule items */}
-                  <div style={{
+                  {!collapsedSections.has(section.id) && <div style={{
                     background: isRoutine
                       ? 'linear-gradient(135deg, rgba(var(--bc),0.12), rgba(var(--pc),0.08))'
                       : 'var(--glass)',
@@ -2196,8 +2194,6 @@ export default function TodayPage() {
                                         onToggleDurationPicker={() => setDurationPickerCard(prev => prev === card.id ? null : card.id)}
                                         isNextUp={isViewingToday && nextUpCardId === card.id}
                                         isConflict={conflictCardIds.has(card.id)}
-                                        isNoteExpanded={expandedNoteIds.has(card.id)}
-                                        onToggleNote={() => setExpandedNoteIds(prev => { const s = new Set(prev); s.has(card.id) ? s.delete(card.id) : s.add(card.id); return s })}
                                         isRenamingLabel={renamingCardId === card.id}
                                         renameDraft={renameDraft}
                                         onRenameDraftChange={v => { setRenamingCardId(card.id); setRenameDraft(v) }}
@@ -2244,7 +2240,7 @@ export default function TodayPage() {
                         routinesHref={isRoutine ? '/routines' : undefined}
                       />
                     )}
-                  </div>
+                  </div>}
                 </div>
               )
             })}
@@ -2298,8 +2294,8 @@ export default function TodayPage() {
 
           </div>
         </main>
-        <BottomNav />
       </div>
+      <BottomNav />
 
       {/* ── Global floating add button ── */}
       {isViewingToday && !isReadOnly && (

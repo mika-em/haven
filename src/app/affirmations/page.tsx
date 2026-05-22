@@ -430,8 +430,8 @@ export default function AffirmationsPage() {
           )}
 
         </main>
-        <BottomNav />
       </div>
+      <BottomNav />
     </>
   )
 }
