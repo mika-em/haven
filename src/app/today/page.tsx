@@ -32,6 +32,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
 import AffirmationBanner from '@/components/ui/AffirmationBanner'
 import { HAPTIC } from '@/lib/haptic'
+import { CupSteam } from '@/components/ui/CupSteam'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -1719,8 +1720,9 @@ export default function TodayPage() {
             {/* Greeting + date nav */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>
+                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 7 }}>
                   {isViewingToday ? greeting : isViewingPast ? 'past day' : 'upcoming'}
+                  {isViewingToday && <CupSteam variant="coffee" size={22} />}
                 </div>
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
                   {isViewingToday
@@ -2071,7 +2073,7 @@ export default function TodayPage() {
                       </span>
                     )}
                     <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
-                    {meta.subtitle && (sid === 'evening' ? (
+                    {meta.subtitle && ((sid === 'evening' || sid === 'main') ? (
                       <button onClick={() => { setEveningDraft(toPickerTime(minutesToTime(eveningCutoff))); setEveningModalOpen(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}>
                         <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.7, whiteSpace: 'nowrap', letterSpacing: '0.3px', textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>
                           {meta.subtitle}
@@ -2263,18 +2265,6 @@ export default function TodayPage() {
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>breathe</div>
                     <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>box · 4-7-8 · physiological sigh</div>
-                  </div>
-                </div>
-                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </Link>
-              <Link href="/move" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18, padding: '13px 18px', textDecoration: 'none', marginBottom: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(168,187,160,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="rgba(100,160,120,0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><path d="M9 10h6"/><path d="M9 14l3 4 3-4"/></svg>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>movement</div>
-                    <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>workouts · log your activity</div>
                   </div>
                 </div>
                 <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>

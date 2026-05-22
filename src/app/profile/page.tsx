@@ -19,6 +19,8 @@ import { tryCreateClient } from '@/lib/supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requestAndSubscribe, getExistingSubscription, unsubscribeFromPush, notificationPermission } from '@/lib/push'
 import { useDailyContext } from '@/lib/dailyContext'
+import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
+import { CupSteam } from '@/components/ui/CupSteam'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const DEFAULT_EVENING_CUTOFF = 21 * 60 + 30
@@ -59,6 +61,17 @@ interface WeekStat {
   tasksTotal: number
 }
 
+interface Habit {
+  id: string
+  name: string
+  icon_idx: number
+  frequency: 'daily' | 'weekly'
+  target: number
+  sort_order: number
+}
+
+type HabitModalState = { type: 'add' } | { type: 'edit'; habit: Habit }
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
 
@@ -73,6 +86,19 @@ function fmtDate(dateStr: string): string {
 }
 
 const ENERGY_LABEL: Record<string, string> = { high: 'high', medium: 'mid', low: 'low' }
+
+function calcStreak(habitId: string, target: number, comps: { habit_id: string; date: string; count: number }[]): number {
+  const doneSet = new Set(comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date))
+  let streak = 0
+  const d = new Date(TODAY + 'T12:00:00')
+  for (let i = 0; i < 365; i++) {
+    const ds = d.toISOString().split('T')[0]
+    if (!doneSet.has(ds)) break
+    streak++
+    d.setDate(d.getDate() - 1)
+  }
+  return streak
+}
 
 // ── Mood / Energy chart ───────────────────────────────────────────────────────
 
@@ -172,6 +198,121 @@ function MoodEnergyChart({ data }: { data: { date: string; mood: string | null; 
         </div>
       </div>
     </div>
+  )
+}
+
+// ── Habit heatmap ─────────────────────────────────────────────────────────────
+function HabitHeatmap({ habitId, target, comps }: { habitId: string; target: number; comps: { habit_id: string; date: string; count: number }[] }) {
+  const WEEKS = 12
+  const doneSet = new Set(comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date))
+  const columns: { date: string; done: boolean; future: boolean }[][] = []
+  const end = new Date(TODAY + 'T12:00:00')
+  for (let w = WEEKS - 1; w >= 0; w--) {
+    const col: { date: string; done: boolean; future: boolean }[] = []
+    for (let day = 6; day >= 0; day--) {
+      const d = new Date(end)
+      d.setDate(d.getDate() - (w * 7 + day))
+      const ds = d.toISOString().split('T')[0]
+      col.push({ date: ds, done: doneSet.has(ds), future: ds > TODAY })
+    }
+    columns.push(col)
+  }
+  return (
+    <div style={{ display: 'flex', gap: 2, marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(var(--rc),0.08)' }}>
+      {columns.map((col, wi) => (
+        <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
+          {col.map(cell => (
+            <div key={cell.date} style={{ height: 8, borderRadius: 2, background: cell.future ? 'transparent' : cell.done ? 'var(--rose)' : 'rgba(var(--rc),0.1)' }} title={cell.date} />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── Habit add/edit modal ──────────────────────────────────────────────────────
+function HabitAddEditModal({ modal, onClose, onSave, onDelete }: {
+  modal: HabitModalState
+  onClose: () => void
+  onSave: (data: Omit<Habit, 'id' | 'sort_order'> & { id?: string }) => void
+  onDelete: (id: string) => void
+}) {
+  const ex = modal.type === 'edit' ? modal.habit : null
+  const [name,      setName]      = useState(ex?.name ?? '')
+  const [iconIdx,   setIconIdx]   = useState(ex?.icon_idx ?? 0)
+  const [frequency, setFrequency] = useState<'daily' | 'weekly'>(ex?.frequency ?? 'daily')
+  const [target,    setTarget]    = useState(ex?.target ?? 1)
+  const [err,       setErr]       = useState('')
+
+  const fs: React.CSSProperties = {
+    width: '100%', background: 'var(--field)',
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
+    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif',
+  }
+
+  return (
+    <BottomModal
+      title={ex ? 'edit habit' : 'new habit'}
+      onClose={onClose}
+      onSave={() => {
+        if (!name.trim()) { setErr('name is required'); return }
+        onSave({ ...(ex ? { id: ex.id } : {}), name: name.trim().toLowerCase(), icon_idx: iconIdx, frequency, target })
+      }}
+      saveDisabled={!name.trim()}
+    >
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>icon</div>
+        <IconPicker selected={iconIdx} onSelect={setIconIdx} />
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>habit name *</div>
+        <input
+          value={name} onChange={e => { setName(e.target.value); setErr('') }}
+          autoFocus={!ex} autoCapitalize="none" enterKeyHint="next" placeholder="e.g. drink water"
+          style={{ ...fs, borderColor: err ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }}
+        />
+        {err && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{err}</div>}
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>frequency</div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {(['daily', 'weekly'] as const).map(f => (
+            <button key={f} onClick={() => setFrequency(f)} style={{
+              flex: 1, padding: '9px 0', borderRadius: 10,
+              border: `1.5px solid ${frequency === f ? 'var(--rose)' : 'var(--line)'}`,
+              background: frequency === f ? 'rgba(var(--rc),0.1)' : 'transparent',
+              fontSize: 13, fontWeight: 500, color: frequency === f ? 'var(--rose)' : 'var(--soft)',
+              cursor: 'pointer', fontFamily: 'DM Sans, sans-serif',
+            }}>{f}</button>
+          ))}
+        </div>
+      </div>
+      {frequency === 'weekly' && (
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>times per week</div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {[1, 2, 3, 4, 5, 6, 7].map(n => (
+              <button key={n} onClick={() => setTarget(n)} style={{
+                width: 36, height: 36, borderRadius: 8,
+                border: `1.5px solid ${target === n ? 'var(--rose)' : 'var(--line)'}`,
+                background: target === n ? 'rgba(var(--rc),0.1)' : 'transparent',
+                fontSize: 13, fontWeight: target === n ? 700 : 400, color: target === n ? 'var(--rose)' : 'var(--soft)',
+                cursor: 'pointer', fontFamily: 'DM Sans, sans-serif',
+              }}>{n}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {ex && (
+        <button
+          onClick={() => onDelete(ex.id)}
+          style={{ width: '100%', marginTop: 8, padding: '10px 0', borderRadius: 12, border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--rc),0.06)', fontSize: 13, color: 'var(--rose)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}
+        >
+          delete habit
+        </button>
+      )}
+    </BottomModal>
   )
 }
 
@@ -363,6 +504,14 @@ function ProfilePageContent() {
   const [saved,         setSaved]         = useState(false)
   const [historyReady,  setHistoryReady]  = useState(false)
 
+  // Habits
+  const [habits,       setHabits]       = useState<Habit[]>([])
+  const [habitComps,   setHabitComps]   = useState<{ habit_id: string; date: string; count: number }[]>([])
+  const [habitModal,   setHabitModal]   = useState<HabitModalState | null>(null)
+  const [expandedHabit, setExpandedHabit] = useState<string | null>(null)
+  const { sparkleKey, trigger: triggerSparkle } = useSparkle()
+  const [sparkleHabitId, setSparkleHabitId] = useState<string | null>(null)
+
   // Notifications
   const [notifEnabled,  setNotifEnabled]  = useState(false)
   const [notifLoading,  setNotifLoading]  = useState(false)
@@ -473,6 +622,15 @@ function ProfilePageContent() {
         }))
     }
 
+    // Load habits + 16 weeks of completions
+    const heatmapStart = (() => { const d = new Date(); d.setDate(d.getDate() - 112); return d.toISOString().split('T')[0] })()
+    const [{ data: habitsData }, { data: compsData }] = await Promise.all([
+      sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
+      sb.from('habit_completions').select('habit_id,date,count').eq('user_id', user.id).gte('date', heatmapStart),
+    ])
+    if (habitsData) setHabits(habitsData as Habit[])
+    if (compsData) setHabitComps(compsData as { habit_id: string; date: string; count: number }[])
+
     setHistoryReady(true)
   }
 
@@ -573,6 +731,57 @@ function ProfilePageContent() {
     }
   }
 
+  async function handleHabitToggle(habit: Habit) {
+    const sb = sbRef.current; const uid = uidRef.current
+    if (!sb || !uid) return
+    const todayComp = habitComps.find(c => c.habit_id === habit.id && c.date === TODAY)
+    const current = todayComp?.count ?? 0
+    const next = current >= habit.target ? 0 : current + 1
+    setHabitComps(prev => {
+      const filtered = prev.filter(c => !(c.habit_id === habit.id && c.date === TODAY))
+      return next > 0 ? [...filtered, { habit_id: habit.id, date: TODAY, count: next }] : filtered
+    })
+    if (next >= habit.target) {
+      setSparkleHabitId(habit.id)
+      triggerSparkle()
+      setTimeout(() => setSparkleHabitId(null), 950)
+    }
+    if (next === 0) {
+      await sb.from('habit_completions').delete().eq('habit_id', habit.id).eq('date', TODAY).eq('user_id', uid)
+    } else {
+      await sb.from('habit_completions').upsert(
+        { habit_id: habit.id, date: TODAY, count: next, user_id: uid },
+        { onConflict: 'habit_id,date' }
+      )
+    }
+  }
+
+  async function handleHabitSave(data: Omit<Habit, 'id' | 'sort_order'> & { id?: string }) {
+    const sb = sbRef.current; const uid = uidRef.current
+    if (!sb || !uid) return
+    if (data.id) {
+      await sb.from('habits').update({ name: data.name, icon_idx: data.icon_idx, frequency: data.frequency, target: data.target }).eq('id', data.id)
+      setHabits(prev => prev.map(h => h.id === data.id ? { ...h, ...data, id: h.id } : h))
+    } else {
+      const { data: inserted } = await sb.from('habits').insert({
+        user_id: uid, name: data.name, icon_idx: data.icon_idx,
+        frequency: data.frequency, target: data.target, sort_order: habits.length,
+      }).select().single()
+      if (inserted) setHabits(prev => [...prev, inserted as Habit])
+    }
+    setHabitModal(null)
+    flashSaved()
+  }
+
+  async function handleHabitDelete(id: string) {
+    const sb = sbRef.current
+    if (!sb) return
+    await sb.from('habits').delete().eq('id', id)
+    setHabits(prev => prev.filter(h => h.id !== id))
+    setHabitModal(null)
+    flashSaved()
+  }
+
   return (
     <>
       <TopNav />
@@ -633,7 +842,8 @@ function ProfilePageContent() {
 
           {/* ── Affirmation ── */}
           {affirmation && (
-            <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
+            <div style={{ textAlign: 'center', padding: '8px 0 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <CupSteam variant="latte" size={36} />
               <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'rgba(var(--mc),0.50)', letterSpacing: '0.3px' }}>
                 {affirmation}
               </div>
@@ -679,15 +889,114 @@ function ProfilePageContent() {
           {/* ── Mood / Energy chart ── */}
           {moodData.length > 0 && <MoodEnergyChart data={moodData} />}
 
+          {/* ── Habits ── */}
+          <SectionLabel eyebrow="habits" title={<>daily <em style={{ color: 'var(--mauve)' }}>check-ins</em></>} />
+
+          {historyReady && habits.length === 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '10px 0 20px' }}>
+              <CupSteam variant="coffee" size={44} />
+              <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7, margin: 0, textAlign: 'center' }}>
+                no habits yet — add one below to start tracking
+              </p>
+            </div>
+          ) : (
+            <div style={{ marginBottom: 6 }}>
+              {habits.map(habit => {
+                const todayComp = habitComps.find(c => c.habit_id === habit.id && c.date === TODAY)
+                const count = todayComp?.count ?? 0
+                const done = count >= habit.target
+                const streak = calcStreak(habit.id, habit.target, habitComps)
+                const ic = ICONS[habit.icon_idx] ?? ICONS[0]
+                const isExpanded = expandedHabit === habit.id
+                return (
+                  <div key={habit.id} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, position: 'relative', overflow: 'visible' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {/* Checkbox */}
+                      <div style={{ position: 'relative', flexShrink: 0 }}>
+                        <button
+                          onClick={() => handleHabitToggle(habit)}
+                          style={{
+                            width: 28, height: 28, borderRadius: 8, flexShrink: 0,
+                            border: `1.5px solid ${done ? 'transparent' : 'rgba(var(--rc),0.25)'}`,
+                            background: done ? 'var(--rose)' : 'rgba(var(--rc),0.06)',
+                            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            transition: 'all 0.18s',
+                          }}
+                        >
+                          {done && (
+                            <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                          )}
+                        </button>
+                        {sparkleHabitId === habit.id && <SparkleParticles sparkleKey={sparkleKey} />}
+                      </div>
+
+                      {/* Icon */}
+                      <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                      </div>
+
+                      {/* Name + streak */}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.6 : 1, transition: 'all 0.18s' }}>
+                          {habit.name}
+                        </div>
+                        {streak > 0 && (
+                          <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.65, marginTop: 1 }}>
+                            ✦ {streak} day{streak !== 1 ? 's' : ''}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Expand heatmap */}
+                      <button
+                        onClick={() => setExpandedHabit(isExpanded ? null : habit.id)}
+                        style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                      >
+                        <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points={isExpanded ? '18 15 12 9 6 15' : '6 9 12 15 18 9'}/>
+                        </svg>
+                      </button>
+
+                      {/* Edit */}
+                      <button
+                        onClick={() => setHabitModal({ type: 'edit', habit })}
+                        style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                      >
+                        <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      </button>
+                    </div>
+
+                    {isExpanded && <HabitHeatmap habitId={habit.id} target={habit.target} comps={habitComps} />}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          <button
+            onClick={() => setHabitModal({ type: 'add' })}
+            style={{ width: '100%', padding: 10, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginBottom: 32 }}
+          >
+            + add habit
+          </button>
+
           {/* ── Day log history ── */}
           <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--mauve)' }}>day log</em></>} />
 
           {!historyReady ? (
-            <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6 }}>loading…</p>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '10px 0 20px' }}>
+              <CupSteam variant="matcha" size={44} />
+              <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, margin: 0 }}>loading…</p>
+            </div>
           ) : dayLog.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7 }}>
-              no days logged yet — your history will appear here once you start checking off tasks and logging energy.
-            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '10px 0 20px' }}>
+              <CupSteam variant="matcha" size={44} />
+              <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7, margin: 0, textAlign: 'center' }}>
+                no days logged yet — your history will appear here once you start checking off tasks and logging energy.
+              </p>
+            </div>
           ) : dayLog.map(entry => (
             <DayCard key={entry.date} entry={entry} />
           ))}
@@ -851,6 +1160,10 @@ function ProfilePageContent() {
 
       {routineModal && (
         <RoutineCardModal modal={routineModal} onClose={() => setRoutineModal(null)} onSave={handleRoutineSave} />
+      )}
+
+      {habitModal && (
+        <HabitAddEditModal modal={habitModal} onClose={() => setHabitModal(null)} onSave={handleHabitSave} onDelete={handleHabitDelete} />
       )}
 
       {showAvatarPicker && (

@@ -34,10 +34,17 @@
   --bc: 238, 200, 200;   /* blush */
 }
 
+html, body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
 body {
   background-color: var(--cream);
   color: var(--plum);
   font-family: 'DM Sans', sans-serif;
+  /* Prevent bounce/rubber-band scroll on iOS that can shift the fixed nav */
+  overscroll-behavior-y: none;
 }
 
 .font-display {
@@ -337,6 +344,23 @@ button, a, [role="button"] {
 
 .page-enter {
   animation: pageEnter 0.3s ease both;
+}
+
+/* ── Cup steam animations ────────────────────────────────────────────── */
+@keyframes cup-steam-a {
+  0%,100% { opacity: 0; transform: translateY(0); }
+  20%     { opacity: 0.85; }
+  80%     { opacity: 0; transform: translateY(-18px); }
+}
+@keyframes cup-steam-b {
+  0%,100% { opacity: 0; transform: translateY(0); }
+  25%     { opacity: 0.75; }
+  85%     { opacity: 0; transform: translateY(-16px); }
+}
+@keyframes cup-steam-c {
+  0%,100% { opacity: 0; transform: translateY(0); }
+  15%     { opacity: 0.9; }
+  75%     { opacity: 0; transform: translateY(-20px); }
 }
 
 /* ── Desktop layout ──────────────────────────────────────────────────── */

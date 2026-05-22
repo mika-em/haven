@@ -16,6 +16,7 @@ import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
 import AffirmationBanner from '@/components/ui/AffirmationBanner'
+import { CupSteam } from '@/components/ui/CupSteam'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -54,10 +55,6 @@ interface ReadingItem {
   status: ReadStatus
   note?: string
 }
-
-interface Habit { id: string; iconIdx: number; name: string; streak: number }
-type HabitModal = { habit?: Habit } | null
-
 
 // ── Style maps ────────────────────────────────────────────────────────────────
 
@@ -488,45 +485,6 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
   )
 }
 
-// ── Habit editor modal ────────────────────────────────────────────────────────
-
-function HabitEditModal({ modal, onClose, onSave }: {
-  modal: HabitModal
-  onClose: () => void
-  onSave: (name: string, iconIdx: number, id?: string) => void
-}) {
-  const ex = modal?.habit
-  const [name, setName] = useState(ex?.name ?? '')
-  const [icon, setIcon] = useState(ex?.iconIdx ?? 0)
-
-  if (modal === null) return null
-
-  const fs: React.CSSProperties = {
-    width: '100%', background: 'var(--field)',
-    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
-    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
-    fontFamily: 'DM Sans, sans-serif',
-  }
-
-  return (
-    <BottomModal
-      title={ex ? 'edit habit' : 'add habit'}
-      onClose={onClose}
-      onSave={() => { if (name.trim()) onSave(name.trim().toLowerCase(), icon, ex?.id) }}
-      saveDisabled={!name.trim()}
-    >
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>icon</div>
-        <IconPicker selected={icon} onSelect={setIcon} />
-      </div>
-      <div>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>name *</div>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. hydrate" autoFocus autoCapitalize="none" enterKeyHint="done" style={fs} />
-      </div>
-    </BottomModal>
-  )
-}
-
 // ── Reading item row ──────────────────────────────────────────────────────────
 
 function ReadingItemRow({ item, editing, onEdit, onDelete, onAdvanceStatus }: {
@@ -618,8 +576,12 @@ export default function GrowPage() {
   const [wins,    setWins]    = useState<Win[]>(DEFAULT_WINS)
   const [intents, setIntents] = useState<GrowItem[]>(DEFAULT_INTENTS)
   const [reading,    setReading]    = useState<ReadingItem[]>([])
-  const [habits,     setHabits]     = useState<Habit[]>([])
-  const [habitModal, setHabitModal] = useState<HabitModal>(null)
+  const [readFilter, setReadFilter] = useState<ReadStatus>('reading')
+
+  const [intentsOpen, setIntentsOpen] = useState(true)
+  const [learnOpen,   setLearnOpen]   = useState(true)
+  const [readOpen,    setReadOpen]    = useState(true)
+  const [winsOpen,    setWinsOpen]    = useState(true)
 
   const [learnEditing,        setLearnEditing]        = useState(false)
   const [winsEditing,         setWinsEditing]         = useState(false)
@@ -628,12 +590,6 @@ export default function GrowPage() {
   const [learnFilter,         setLearnFilter]         = useState<GrowCategory | 'all'>('all')
   const [showCompletedLearn,  setShowCompletedLearn]  = useState(false)
   const [showWinsHistory,     setShowWinsHistory]     = useState(false)
-
-  // Prompt (stable across renders — rotates once per week)
-  const [promptMeta]      = useState(getCurrentPrompt)
-  const [promptResponse,  setPromptResponse]  = useState('')
-  const [promptSaved,     setPromptSaved]     = useState(false)
-  const [promptEditing,   setPromptEditing]   = useState(false)
 
   // Modal state
   const [modal,       setModal]       = useState<GrowModal | null>(null)
@@ -648,16 +604,13 @@ export default function GrowPage() {
   const [readStatus,  setReadStatus]  = useState<ReadStatus>('want')
   const [readNote,    setReadNote]    = useState('')
 
-  const [reflection,          setReflection]          = useState('')
-  const [reflectionLoading,   setReflectionLoading]   = useState(false)
-  const [loaded,              setLoaded]              = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const [dismissedMilestones, setDismissedMilestones] = useState<Set<string>>(new Set())
   const { toast, showToast } = useToast()
 
 
-  const sbRef             = useRef<SupabaseClient | null>(null)
-  const userIdRef         = useRef<string | null>(null)
-  const weeklyPromptsRef    = useRef<Record<string, string>>({})
+  const sbRef               = useRef<SupabaseClient | null>(null)
+  const userIdRef           = useRef<string | null>(null)
   const weeklyIntentionsRef = useRef<Record<string, string>>({})
   const [weeklyIntention,   setWeeklyIntention] = useState('')
   // ── Boot ──────────────────────────────────────────────────────────────────
@@ -668,12 +621,11 @@ export default function GrowPage() {
       const { data: { user } } = await sb.auth.getUser()
       if (!user) return setLoaded(true)
       sbRef.current = sb; userIdRef.current = user.id
-      const [{ data: items }, { data: winsData }, { data: readData }, { data: settingsData }, { data: habitsData }] = await Promise.all([
+      const [{ data: items }, { data: winsData }, { data: readData }, { data: settingsData }] = await Promise.all([
         sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
         sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
         sb.from('reading_items').select('id, title, read_type, status, note').eq('user_id', user.id).order('created_at'),
-        sb.from('user_settings').select('weekly_prompts, weekly_intentions').eq('user_id', user.id).maybeSingle(),
-        sb.from('habits').select('id,name,icon,streak').eq('user_id', user.id).order('created_at'),
+        sb.from('user_settings').select('weekly_intentions').eq('user_id', user.id).maybeSingle(),
       ])
       const learnRows  = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'learn').map(rowToItem)
       const intentRows = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'intent').map(rowToItem)
@@ -694,18 +646,6 @@ export default function GrowPage() {
         setWins((winsData as DbWinRow[]).map(r => ({ id: r.id, text: r.text, date: r.created_at ? r.created_at.split('T')[0] : undefined })))
       }
       if (readData) setReading((readData as DbReadRow[]).map(rowToReading))
-      if (habitsData) {
-        setHabits((habitsData as { id: string; name: string; icon: string; streak: number }[])
-          .map(h => ({ id: h.id, name: h.name, iconIdx: parseInt(h.icon) || 0, streak: h.streak })))
-      }
-      // Load this week's prompt response from user_settings
-      if (settingsData?.weekly_prompts) {
-        const prompts = settingsData.weekly_prompts as Record<string, string>
-        weeklyPromptsRef.current = prompts
-        const saved = prompts[promptMeta.weekKey] ?? ''
-        setPromptResponse(saved)
-        setPromptSaved(!!saved)
-      }
       if (settingsData?.weekly_intentions) {
         const map = settingsData.weekly_intentions as Record<string, string>
         weeklyIntentionsRef.current = map
@@ -714,41 +654,7 @@ export default function GrowPage() {
       setLoaded(true)
     }
     boot()
-  }, [promptMeta.weekKey])
-
-  // ── Prompt ────────────────────────────────────────────────────────────────
-  function savePromptResponse() {
-    setPromptSaved(true)
-    if (sbRef.current && userIdRef.current) {
-      const merged = { ...weeklyPromptsRef.current, [promptMeta.weekKey]: promptResponse }
-      weeklyPromptsRef.current = merged
-      sbRef.current.from('user_settings').upsert(
-        { user_id: userIdRef.current, weekly_prompts: merged, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id' }
-      ).then(() => {})
-    }
-  }
-
-  async function fetchReflection() {
-    setReflectionLoading(true)
-    setReflection('')
-    try {
-      const res = await fetch('/api/grow-reflection', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          wins:       wins.slice(-8).map(w => w.text),
-          learning:   learn.map(l => ({ label: l.label, stage: l.stage ?? 'exploring', note: l.note })),
-          intentions: intents.map(i => ({ label: i.label, dueDate: i.dueDate, note: i.note })),
-        }),
-      })
-      const data = await res.json()
-      setReflection(data.reflection ?? '')
-    } catch {
-      setReflection('something went wrong — try again in a moment.')
-    }
-    setReflectionLoading(false)
-  }
+  }, [])
 
   // ── Modal open ────────────────────────────────────────────────────────────
   function openModal(m: GrowModal) {
@@ -900,27 +806,6 @@ export default function GrowPage() {
     if (sbRef.current) await sbRef.current.from('reading_items').delete().eq('id', id)
   }
 
-  // ── CRUD: habits ──────────────────────────────────────────────────────────
-  async function handleHabitSave(name: string, iconIdx: number, id?: string) {
-    if (id) {
-      setHabits(prev => prev.map(h => h.id === id ? { ...h, name, iconIdx } : h))
-      if (sbRef.current) await sbRef.current.from('habits').update({ name, icon: String(iconIdx) }).eq('id', id)
-    } else {
-      if (sbRef.current && userIdRef.current) {
-        const { data } = await sbRef.current.from('habits')
-          .insert({ user_id: userIdRef.current, name, icon: String(iconIdx), streak: 0 })
-          .select('id').single()
-        if (data) setHabits(prev => [...prev, { id: data.id, name, iconIdx, streak: 0 }])
-      }
-    }
-    setHabitModal(null)
-  }
-
-  async function handleHabitDelete(id: string) {
-    setHabits(prev => prev.filter(h => h.id !== id))
-    if (sbRef.current) await sbRef.current.from('habits').delete().eq('id', id)
-  }
-
   // ── Derived ───────────────────────────────────────────────────────────────
   const filteredLearn    = learnFilter === 'all' ? learn   : learn.filter(l => l.category === learnFilter)
   const activeLearn      = filteredLearn.filter(item => (item.stage ?? 'exploring') !== 'done')
@@ -945,7 +830,7 @@ export default function GrowPage() {
 
           {/* Greeting */}
           <div style={{ marginBottom: 22 }}>
-            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>grow</div>
+            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 7 }}>grow <CupSteam variant="matcha" size={22} /></div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
               learning &amp; <em style={{ color: 'var(--mauve)' }}>becoming</em>
             </div>
@@ -960,6 +845,9 @@ export default function GrowPage() {
           {/* ── Loading skeleton ── */}
           {!loaded && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 16px' }}>
+                <CupSteam variant="matcha" size={44} />
+              </div>
               {[80, 120, 80, 120].map((h, i) => (
                 <SkeletonCard key={i}>
                   <Skeleton height={12} width="40%" style={{ marginBottom: 10 }} />
@@ -971,41 +859,31 @@ export default function GrowPage() {
 
           {loaded && <>
 
-          {/* ── Daily habits ── */}
-          <SectionHeader
-            title="daily habits"
-            action={<button onClick={() => setHabitModal({})} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>+ add</button>}
-          />
-          {habits.length === 0 && <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 10, opacity: 0.7 }}>no habits yet — add one below</p>}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-            {habits.map(h => {
-              const ic = ICONS[h.iconIdx] ?? ICONS[0]
-              return (
-                <div key={h.id} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: 14, position: 'relative' }}>
-                  <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
-                    <button onClick={() => setHabitModal({ habit: h })} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    </button>
-                    <button onClick={() => handleHabitDelete(h.id)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                  </div>
-                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-                    <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
-                  </div>
-                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--plum)', paddingRight: 4 }}>{h.name}</div>
-                  {h.streak > 0 && <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 3, opacity: 0.7 }}>{h.streak} day streak</div>}
-                </div>
-              )
-            })}
-          </div>
+          {/* ── Lock In — pinned at top ── */}
+          <Link href="/lock-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(135deg, rgba(var(--mc),0.08), rgba(var(--pc),0.12))', backdropFilter: 'blur(12px)', border: '1px solid rgba(var(--mc),0.12)', borderRadius: 20, padding: '14px 18px', marginBottom: 18, textDecoration: 'none' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span style={{ fontSize: 18, opacity: 0.8 }}>✦</span>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>the great lock in</div>
+                <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>goals · bridge · identity votes</div>
+              </div>
+            </div>
+            <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </Link>
 
-          {/* ── Intentions first — goals anchor everything else ── */}
+          {/* ── Intentions ── */}
           <SectionHeader
             title="intentions this month"
-            action={<EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />}
+            action={
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />
+                <button onClick={() => setIntentsOpen(o => !o)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', color: 'var(--soft)', display: 'flex', alignItems: 'center' }}>
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ transition: 'transform 0.2s', transform: intentsOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </div>
+            }
           />
-          {intents.length === 0 ? (
+          {intentsOpen && (intents.length === 0 ? (
             <EmptyState message="what do you want to grow toward this month?" sub="set your first intention" />
           ) : intents.map(item => {
             const doneSteps = (item.milestones ?? []).filter(m => m.done).length
@@ -1027,229 +905,130 @@ export default function GrowPage() {
                 />
               </div>
             )
-          })}
-          <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />
+          }))}
+          {intentsOpen && <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />}
 
           {/* ── What I'm working on ── */}
           <SectionHeader
             title="what I'm working on"
-            action={<EditToggle editing={learnEditing} onToggle={() => setLearnEditing(e => !e)} />}
-          />
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
-            {(['all', 'work', 'personal', 'health', 'creative', 'other'] as const).map(cat => {
-              const active = learnFilter === cat
-              const style  = cat !== 'all' ? CATEGORY_STYLE[cat] : null
-              return (
-                <button key={cat} onClick={() => setLearnFilter(cat)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (style?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (style?.bg ?? 'rgba(var(--bc),0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (style?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-                  {cat}
+            action={
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <EditToggle editing={learnEditing} onToggle={() => setLearnEditing(e => !e)} />
+                <button onClick={() => setLearnOpen(o => !o)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', color: 'var(--soft)', display: 'flex', alignItems: 'center' }}>
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ transition: 'transform 0.2s', transform: learnOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-              )
-            })}
-          </div>
-          {activeLearn.length === 0 ? (
-            learnFilter === 'all' ? (
-              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '26px 22px', marginBottom: 10, textAlign: 'center' }}>
-                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: '0 0 8px', lineHeight: 1.5 }}>
-                  curiosity is how growth starts
-                </p>
-                <p style={{ fontSize: 12, color: 'var(--soft)', margin: 0, lineHeight: 1.5, opacity: 0.8 }}>
-                  tap + to add something you&apos;re learning or working toward
-                </p>
               </div>
-            ) : (
-              <EmptyState message={`nothing in ${learnFilter} yet`} />
-            )
-          ) : activeLearn.map(item => (
-            <LearnItemRow
-              key={item.id} item={item} editing={learnEditing}
-              onEdit={() => openModal({ type: 'edit-learn', item })}
-              onDelete={() => deleteGrowItem(item.id, true)}
-              onToggleDone={() => toggleLearnDone(item.id)}
-            />
-          ))}
-          <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-learn' })} />
-
-          {/* Completed items history */}
-          {completedLearn.length > 0 && (
-            <div style={{ marginBottom: 10 }}>
-              <button
-                onClick={() => setShowCompletedLearn(e => !e)}
-                style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showCompletedLearn ? 8 : 0 }}
-              >
-                {showCompletedLearn ? 'hide completed' : `completed (${completedLearn.length})`}
-              </button>
-              {showCompletedLearn && completedLearn.map(item => (
-                <LearnItemRow
-                  key={item.id} item={item} editing={learnEditing}
-                  onEdit={() => openModal({ type: 'edit-learn', item })}
-                  onDelete={() => deleteGrowItem(item.id, true)}
-                  onToggleDone={() => toggleLearnDone(item.id)}
-                />
-              ))}
+            }
+          />
+          {learnOpen && <>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
+              {(['all', 'work', 'personal', 'health', 'creative', 'other'] as const).map(cat => {
+                const active = learnFilter === cat
+                const style  = cat !== 'all' ? CATEGORY_STYLE[cat] : null
+                return (
+                  <button key={cat} onClick={() => setLearnFilter(cat)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (style?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (style?.bg ?? 'rgba(var(--bc),0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (style?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                    {cat}
+                  </button>
+                )
+              })}
             </div>
-          )}
+            {activeLearn.length === 0 ? (
+              learnFilter === 'all' ? (
+                <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '26px 22px', marginBottom: 10, textAlign: 'center' }}>
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: '0 0 8px', lineHeight: 1.5 }}>curiosity is how growth starts</p>
+                  <p style={{ fontSize: 12, color: 'var(--soft)', margin: 0, lineHeight: 1.5, opacity: 0.8 }}>tap + to add something you&apos;re learning or working toward</p>
+                </div>
+              ) : (
+                <EmptyState message={`nothing in ${learnFilter} yet`} />
+              )
+            ) : activeLearn.map(item => (
+              <LearnItemRow
+                key={item.id} item={item} editing={learnEditing}
+                onEdit={() => openModal({ type: 'edit-learn', item })}
+                onDelete={() => deleteGrowItem(item.id, true)}
+                onToggleDone={() => toggleLearnDone(item.id)}
+              />
+            ))}
+            <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-learn' })} />
+            {completedLearn.length > 0 && (
+              <div style={{ marginBottom: 10 }}>
+                <button onClick={() => setShowCompletedLearn(e => !e)} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showCompletedLearn ? 8 : 0 }}>
+                  {showCompletedLearn ? 'hide completed' : `completed (${completedLearn.length})`}
+                </button>
+                {showCompletedLearn && completedLearn.map(item => (
+                  <LearnItemRow key={item.id} item={item} editing={learnEditing} onEdit={() => openModal({ type: 'edit-learn', item })} onDelete={() => deleteGrowItem(item.id, true)} onToggleDone={() => toggleLearnDone(item.id)} />
+                ))}
+              </div>
+            )}
+          </>}
 
+          {/* ── Reading list ── */}
           {/* ── Reading list ── */}
           <SectionHeader
             title="reading list"
-            action={<EditToggle editing={readEditing} onToggle={() => setReadEditing(e => !e)} />}
+            action={
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <EditToggle editing={readEditing} onToggle={() => setReadEditing(e => !e)} />
+                <button onClick={() => setReadOpen(o => !o)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', color: 'var(--soft)', display: 'flex', alignItems: 'center' }}>
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ transition: 'transform 0.2s', transform: readOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </div>
+            }
           />
-          {reading.length === 0 ? (
-            <EmptyState message="your reading list is empty" sub="add a book, article, or anything worth your time" />
-          ) : (
-            <>
-              {reading.filter(r => r.status === 'reading').length > 0 && (
-                <>
-                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: READ_STATUS_STYLE.reading.color, marginBottom: 6, marginTop: 2 }}>reading now</div>
-                  {reading.filter(r => r.status === 'reading').map(item => (
-                    <ReadingItemRow key={item.id} item={item} editing={readEditing} onEdit={() => openModal({ type: 'edit-read', item })} onDelete={() => deleteReading(item.id)} onAdvanceStatus={() => advanceReadStatus(item.id)} />
-                  ))}
-                </>
-              )}
-              {reading.filter(r => r.status === 'want').length > 0 && (
-                <>
-                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6, marginTop: reading.filter(r => r.status === 'reading').length > 0 ? 12 : 2 }}>want to read</div>
-                  {reading.filter(r => r.status === 'want').map(item => (
-                    <ReadingItemRow key={item.id} item={item} editing={readEditing} onEdit={() => openModal({ type: 'edit-read', item })} onDelete={() => deleteReading(item.id)} onAdvanceStatus={() => advanceReadStatus(item.id)} />
-                  ))}
-                </>
-              )}
-              {reading.filter(r => r.status === 'done').length > 0 && (
-                <>
-                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: READ_STATUS_STYLE.done.color, marginBottom: 6, marginTop: reading.filter(r => r.status !== 'done').length > 0 ? 12 : 2 }}>done</div>
-                  {reading.filter(r => r.status === 'done').map(item => (
-                    <ReadingItemRow key={item.id} item={item} editing={readEditing} onEdit={() => openModal({ type: 'edit-read', item })} onDelete={() => deleteReading(item.id)} onAdvanceStatus={() => advanceReadStatus(item.id)} />
-                  ))}
-                </>
-              )}
-            </>
-          )}
-          <DashedAddBtn label="+ add to reading list" onClick={() => openModal({ type: 'add-read' })} />
+          {readOpen && <>
+            {/* Filter tabs */}
+            <div style={{ display: 'flex', gap: 5, marginBottom: 10 }}>
+              {(['reading', 'want', 'done'] as ReadStatus[]).map(s => {
+                const st = READ_STATUS_STYLE[s]
+                return (
+                  <button key={s} onClick={() => setReadFilter(s)} style={{ padding: '5px 12px', borderRadius: 20, border: `1px solid ${readFilter === s ? st.color : 'var(--line)'}`, background: readFilter === s ? st.bg : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: readFilter === s ? st.color : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                    {st.label}
+                  </button>
+                )
+              })}
+            </div>
+            {reading.filter(r => r.status === readFilter).length === 0 ? (
+              <EmptyState message={readFilter === 'reading' ? 'nothing in progress' : readFilter === 'want' ? 'your want list is empty' : 'nothing finished yet'} sub="tap a status badge on any item to update it" />
+            ) : reading.filter(r => r.status === readFilter).map(item => (
+              <ReadingItemRow key={item.id} item={item} editing={readEditing} onEdit={() => openModal({ type: 'edit-read', item })} onDelete={() => deleteReading(item.id)} onAdvanceStatus={() => advanceReadStatus(item.id)} />
+            ))}
+            <DashedAddBtn label="+ add to reading list" onClick={() => openModal({ type: 'add-read' })} />
+          </>}
 
           {/* ── Small wins ── */}
           <SectionHeader
             title="small wins this week"
             action={
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 {thisWeekWins.length > 0 && <span style={{ fontSize: 10, color: 'rgba(var(--rc),0.75)', fontWeight: 600 }}>{thisWeekWins.length} this week</span>}
                 <EditToggle editing={winsEditing} onToggle={() => setWinsEditing(e => !e)} />
+                <button onClick={() => setWinsOpen(o => !o)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', color: 'var(--soft)', display: 'flex', alignItems: 'center' }}>
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ transition: 'transform 0.2s', transform: winsOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
               </div>
             }
           />
-          {thisWeekWins.length === 0 ? (
-            <EmptyState message="every step forward counts" sub="what did you do well this week?" />
-          ) : [...thisWeekWins].reverse().map(w => (
-            <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />
-          ))}
-          <DashedAddBtn label="+ add a win" onClick={() => openModal({ type: 'add-win' })} />
-
-          {/* Past wins history */}
-          {pastWins.length > 0 && (
-            <div style={{ marginBottom: 10 }}>
-              <button
-                onClick={() => setShowWinsHistory(e => !e)}
-                style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showWinsHistory ? 12 : 0 }}
-              >
-                {showWinsHistory ? 'hide history' : `past wins (${pastWins.length})`}
-              </button>
-              {showWinsHistory && groupWinsByWeek(pastWins).map(({ label, wins: weekWins }) => (
-                <div key={label} style={{ marginBottom: 12 }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.6, marginBottom: 6 }}>{label}</div>
-                  {weekWins.map(w => (
-                    <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* ── Lock In ── */}
-          <Link href="/lock-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, textDecoration: 'none' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ fontSize: 18, opacity: 0.8 }}>✦</span>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>the great lock in</div>
-                <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>your personal challenge — goals, bridge, identity votes</div>
+          {winsOpen && <>
+            {thisWeekWins.length === 0 ? (
+              <EmptyState message="every step forward counts" sub="what did you do well this week?" />
+            ) : [...thisWeekWins].reverse().map(w => (
+              <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />
+            ))}
+            <DashedAddBtn label="+ add a win" onClick={() => openModal({ type: 'add-win' })} />
+            {pastWins.length > 0 && (
+              <div style={{ marginBottom: 10 }}>
+                <button onClick={() => setShowWinsHistory(e => !e)} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showWinsHistory ? 12 : 0 }}>
+                  {showWinsHistory ? 'hide history' : `past wins (${pastWins.length})`}
+                </button>
+                {showWinsHistory && groupWinsByWeek(pastWins).map(({ label, wins: weekWins }) => (
+                  <div key={label} style={{ marginBottom: 12 }}>
+                    <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.6, marginBottom: 6 }}>{label}</div>
+                    {weekWins.map(w => <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />)}
+                  </div>
+                ))}
               </div>
-            </div>
-            <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </Link>
-
-
-          {/* ── Reflect ── */}
-          <SectionHeader title="reflect" />
-
-          {/* Weekly prompt */}
-          {(() => {
-            const dow = new Date().getDay()
-            const isPromptDay = dow === 0 || dow === 1
-            if (!isPromptDay && !promptResponse) return null
-            return (
-              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 17, fontWeight: 400, color: 'var(--mauve)', lineHeight: 1.5, margin: 0, fontStyle: 'italic', flex: 1 }}>
-                    {promptMeta.prompt}
-                  </p>
-                  {isPromptDay && promptResponse && !promptEditing && (
-                    <button onClick={() => setPromptEditing(true)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: 10 }}>
-                      <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    </button>
-                  )}
-                </div>
-                {promptEditing ? (
-                  <>
-                    <textarea
-                      autoFocus
-                      value={promptResponse}
-                      onChange={e => setPromptResponse(e.target.value)}
-                      placeholder="write your thoughts..."
-                      autoCapitalize="none" enterKeyHint="done"
-                      rows={3}
-                      style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
-                    />
-                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-                      <button onClick={() => { setPromptEditing(false); setPromptResponse(weeklyPromptsRef.current[promptMeta.weekKey] ?? '') }} style={{ background: 'rgba(var(--rc),0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
-                      <button onClick={() => { savePromptResponse(); setPromptEditing(false) }} disabled={!promptResponse.trim()} style={{ background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', border: 'none', borderRadius: 10, padding: '6px 14px', fontSize: 11, fontWeight: 600, color: 'var(--mauve)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: !promptResponse.trim() ? 0.4 : 1 }}>save</button>
-                    </div>
-                  </>
-                ) : promptResponse ? (
-                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 14, fontStyle: 'italic', color: 'var(--plum)', lineHeight: 1.6, margin: 0, paddingTop: 8, borderTop: '1px solid rgba(var(--rc),0.08)' }}>
-                    {promptResponse}
-                  </p>
-                ) : isPromptDay ? (
-                  <button onClick={() => setPromptEditing(true)} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px' }}>
-                    + write your thoughts
-                  </button>
-                ) : null}
-              </div>
-            )
-          })()}
-
-          {/* AI reflection */}
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 22 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: reflection ? 12 : 0 }}>
-              <span style={{ fontSize: 11, color: 'var(--soft)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>get an ai reflection on your week</span>
-              <button
-                onClick={fetchReflection}
-                disabled={reflectionLoading}
-                style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'linear-gradient(135deg, var(--rose), var(--mauve))', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'white', cursor: reflectionLoading ? 'wait' : 'pointer', opacity: reflectionLoading ? 0.7 : 1, fontFamily: 'DM Sans, sans-serif', transition: 'opacity 0.2s', flexShrink: 0 }}
-              >
-                {reflectionLoading ? (
-                  <>
-                    <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'spin 1s linear infinite' }}>
-                      <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-                    </svg>
-                    reflecting...
-                  </>
-                ) : 'reflect ✦'}
-              </button>
-            </div>
-            {reflection && (
-              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 16, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap', paddingTop: 12, borderTop: '1px solid rgba(var(--rc),0.08)' }}>
-                {reflection}
-              </p>
             )}
-          </div>
+          </>}
 
 
           </>}
@@ -1316,10 +1095,6 @@ export default function GrowPage() {
             <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={winText} onChange={e => setWinText(e.target.value)} placeholder="even the small ones count..." autoCapitalize="none" enterKeyHint="done" rows={3} autoFocus />
           </ModalField>
         </BottomModal>
-      )}
-
-      {habitModal !== null && (
-        <HabitEditModal modal={habitModal} onClose={() => setHabitModal(null)} onSave={handleHabitSave} />
       )}
 
       <Toast message={toast} />
