@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, Fragment } from 'react'
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor,
   useSensor, useSensors,
@@ -136,22 +136,57 @@ function mergeRoutines(stored: Section[], morning: Card[], evening: Card[]): Sec
 
 // ── SwipeRow ──────────────────────────────────────────────────────────────────
 
-function SwipeRow({ onComplete, done, children }: { onComplete: () => void; done: boolean; children: React.ReactNode }) {
-  const startX = useRef(0)
+function SwipeRow({ onComplete, done, onEdit, onDelete, children }: {
+  onComplete: () => void; done: boolean
+  onEdit?: () => void; onDelete?: () => void
+  children: React.ReactNode
+}) {
+  const startX     = useRef(0)
   const [swipeX, setSwipeX] = useState(0)
-  const THRESHOLD = 72
+  const [snappedLeft, setSnappedLeft] = useState(false)
+  const R_THRESHOLD = 72
+  const L_SNAP      = -128
+
+  function handleTouchStart(e: React.TouchEvent) {
+    startX.current = e.touches[0].clientX
+  }
+
+  function handleTouchMove(e: React.TouchEvent) {
+    const dx = e.touches[0].clientX - startX.current
+    if (snappedLeft) { setSwipeX(Math.min(0, L_SNAP + dx)); return }
+    if (done && dx > 0) return
+    if (dx > 0) setSwipeX(Math.min(dx, R_THRESHOLD + 20))
+    else        setSwipeX(Math.max(dx, L_SNAP - 20))
+  }
+
+  function handleTouchEnd() {
+    if (swipeX >= R_THRESHOLD)  { onComplete(); setSwipeX(0); return }
+    if (swipeX <= L_SNAP / 2)   { setSwipeX(L_SNAP); setSnappedLeft(true); return }
+    setSwipeX(0); setSnappedLeft(false)
+  }
+
+  function dismiss() { setSwipeX(0); setSnappedLeft(false) }
+
   return (
     <div style={{ position: 'relative', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `rgba(var(--rc),${Math.min(swipeX / THRESHOLD, 1) * 0.18})`, display: 'flex', alignItems: 'center', paddingLeft: 18 }}>
-        {swipeX > 16 && (
-          <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--sage-d)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      {/* Right swipe hint */}
+      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `rgba(var(--rc),${Math.min(swipeX / R_THRESHOLD, 1) * 0.18})`, display: 'flex', alignItems: 'center', paddingLeft: 18 }}>
+        {swipeX > 16 && <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--sage-d)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+      </div>
+      {/* Left swipe actions */}
+      <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, display: 'flex', alignItems: 'stretch' }}>
+        {onEdit && (
+          <button onClick={() => { dismiss(); onEdit() }} style={{ width: 64, background: 'rgba(var(--pc),0.45)', border: 'none', cursor: 'pointer', color: 'var(--mauve)', fontSize: 11, fontWeight: 700, fontFamily: 'DM Sans,sans-serif' }}>edit</button>
+        )}
+        {onDelete && (
+          <button onClick={() => { dismiss(); onDelete() }} style={{ width: 64, background: 'rgba(var(--rc),0.35)', border: 'none', cursor: 'pointer', color: 'var(--rose)', fontSize: 11, fontWeight: 700, fontFamily: 'DM Sans,sans-serif' }}>delete</button>
         )}
       </div>
       <div
-        style={{ transform: `translateX(${swipeX}px)`, transition: swipeX === 0 ? 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1)' : 'none' }}
-        onTouchStart={e => { if (!done) startX.current = e.touches[0].clientX }}
-        onTouchMove={e => { if (done) return; const dx = e.touches[0].clientX - startX.current; if (dx > 0) setSwipeX(Math.min(dx, THRESHOLD + 20)) }}
-        onTouchEnd={() => { if (swipeX >= THRESHOLD) onComplete(); setSwipeX(0) }}
+        style={{ transform: `translateX(${swipeX}px)`, transition: swipeX === 0 || swipeX === L_SNAP ? 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1)' : 'none' }}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
       >{children}</div>
     </div>
   )
@@ -231,70 +266,192 @@ function QuickTaskCheckbox({ done, onToggle }: { done: boolean; onToggle: () => 
   )
 }
 
+// ── NowLine ───────────────────────────────────────────────────────────────────
+
+function NowLine({ currentMins }: { currentMins: number }) {
+  const h = Math.floor(currentMins / 60), m = currentMins % 60
+  const label = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '3px 0', pointerEvents: 'none' }}>
+      <div style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--rose)', flexShrink: 0 }} />
+      <div style={{ flex: 1, height: 1, background: 'var(--rose)', opacity: 0.45 }} />
+      <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--rose)', opacity: 0.8, letterSpacing: '0.3px', whiteSpace: 'nowrap' }}>{label}</span>
+    </div>
+  )
+}
+
+// ── TimelineBar ───────────────────────────────────────────────────────────────
+
+function TimelineBar({ cards, startMins, endMins, nextUpId, currentMins }: {
+  cards: Card[]; startMins: number; endMins: number; nextUpId: string | null; currentMins: number
+}) {
+  const range = Math.max(endMins - startMins, 60)
+  const pct = (m: number) => Math.max(0, Math.min(100, ((m - startMins) / range) * 100))
+  const nowPct = pct(currentMins)
+  return (
+    <div style={{ flex: 1, height: 5, borderRadius: 4, background: 'rgba(var(--rc),0.07)', position: 'relative', overflow: 'visible', minWidth: 60, maxWidth: 120 }}>
+      {cards.map(c => {
+        const s = timeToMinutes(c.time); if (s === null) return null
+        const left = pct(s)
+        const w = c.dur > 0 ? Math.max(4, pct(s + c.dur) - left) : 4
+        return (
+          <div key={c.id} style={{
+            position: 'absolute', top: 0, left: `${left}%`, width: `${w}%`, minWidth: 4,
+            height: '100%', borderRadius: 3,
+            background: c.done ? 'var(--sage-d)' : c.id === nextUpId ? 'var(--rose)' : 'rgba(var(--rc),0.5)',
+            opacity: c.done ? 0.5 : 1,
+          }} />
+        )
+      })}
+      {currentMins >= startMins && currentMins <= endMins && (
+        <div style={{ position: 'absolute', top: -2, left: `${nowPct}%`, width: 2, height: 9, background: 'var(--rose)', borderRadius: 2, transform: 'translateX(-50%)' }} />
+      )}
+    </div>
+  )
+}
+
 // ── ScheduleCard ──────────────────────────────────────────────────────────────
 
-function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, dragHandleProps }: {
+function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isNoteExpanded = false, onToggleNote = () => {}, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, dragHandleProps }: {
   card: Card; editing: boolean
   onToggle: () => void; onEdit: () => void; onDelete: () => void
+  onDuplicate?: () => void
+  onNudgeTime?: (delta: number) => void
+  onSetDuration?: (mins: number) => void
+  showDurationPicker?: boolean
+  onToggleDurationPicker?: () => void
+  isNextUp?: boolean
+  isConflict?: boolean
+  isNoteExpanded?: boolean
+  onToggleNote?: () => void
+  isRenamingLabel?: boolean
+  renameDraft?: string
+  onRenameDraftChange?: (v: string) => void
+  onSaveRename?: () => void
   dragHandleProps?: Record<string, unknown>
 }) {
+  const DUR_PRESETS = [
+    { label: '15m', mins: 15 }, { label: '30m', mins: 30 }, { label: '45m', mins: 45 },
+    { label: '1h', mins: 60 }, { label: '1.5h', mins: 90 }, { label: '2h', mins: 120 }, { label: '3h', mins: 180 },
+  ]
+  const hasNote = !!(card.note || card.tip)
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 10,
-      background: card.highlight
-        ? 'linear-gradient(135deg,rgba(var(--pc),0.2),rgba(var(--rc),0.08))'
-        : 'var(--glass)',
-      backdropFilter: 'blur(12px)',
-      border: card.highlight ? '1.5px solid rgba(var(--pc),0.35)' : 'none',
-      borderRadius: 14, padding: '11px 14px', marginBottom: 6,
-      opacity: card.done ? 0.28 : 1, transition: 'opacity 0.2s',
-    }}>
-      {dragHandleProps && (
-        <div
-          {...(dragHandleProps as React.HTMLAttributes<HTMLDivElement>)}
-          style={{ cursor: 'grab', padding: '2px 4px', color: 'rgba(var(--rc),0.25)', display: 'flex', alignItems: 'center', flexShrink: 0, touchAction: 'none' }}
-        >
-          <svg viewBox="0 0 8 14" width={8} height={14} fill="currentColor">
-            <circle cx="2" cy="2"  r="1.3"/><circle cx="6" cy="2"  r="1.3"/>
-            <circle cx="2" cy="7"  r="1.3"/><circle cx="6" cy="7"  r="1.3"/>
-            <circle cx="2" cy="12" r="1.3"/><circle cx="6" cy="12" r="1.3"/>
-          </svg>
+    <div style={{ marginBottom: 6 }}>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 10,
+        background: card.highlight
+          ? 'linear-gradient(135deg,rgba(var(--pc),0.2),rgba(var(--rc),0.08))'
+          : 'var(--glass)',
+        backdropFilter: 'blur(12px)',
+        border: isNextUp && !card.done
+          ? '1.5px solid rgba(var(--rc),0.45)'
+          : card.highlight ? '1.5px solid rgba(var(--pc),0.35)' : 'none',
+        borderRadius: 14, padding: '11px 14px',
+        opacity: card.done && !isNextUp ? 0.45 : 1, transition: 'opacity 0.2s',
+        boxShadow: isNextUp && !card.done ? '0 0 0 3px rgba(var(--rc),0.10)' : 'none',
+      }}>
+        {dragHandleProps && (
+          <div {...(dragHandleProps as React.HTMLAttributes<HTMLDivElement>)}
+            style={{ cursor: 'grab', padding: '2px 4px', color: 'rgba(var(--rc),0.25)', display: 'flex', alignItems: 'center', flexShrink: 0, touchAction: 'none' }}>
+            <svg viewBox="0 0 8 14" width={8} height={14} fill="currentColor">
+              <circle cx="2" cy="2" r="1.3"/><circle cx="6" cy="2" r="1.3"/>
+              <circle cx="2" cy="7" r="1.3"/><circle cx="6" cy="7" r="1.3"/>
+              <circle cx="2" cy="12" r="1.3"/><circle cx="6" cy="12" r="1.3"/>
+            </svg>
+          </div>
+        )}
+
+        {/* Time column — with nudge buttons in edit mode */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+          {editing && !card.routine && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <button onClick={() => onNudgeTime(15)} style={{ width: 22, height: 13, borderRadius: 4, border: '1px solid rgba(var(--rc),0.2)', background: 'none', fontSize: 7, fontWeight: 700, color: 'var(--soft)', cursor: 'pointer', lineHeight: 1 }}>+15</button>
+              <button onClick={() => onNudgeTime(-15)} style={{ width: 22, height: 13, borderRadius: 4, border: '1px solid rgba(var(--rc),0.2)', background: 'none', fontSize: 7, fontWeight: 700, color: 'var(--soft)', cursor: 'pointer', lineHeight: 1 }}>−15</button>
+            </div>
+          )}
+          <div style={{ minWidth: 40, textAlign: 'right' }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--soft)' }}>{formatTimeDisplay(card.time)}</div>
+            {editing && !card.routine ? (
+              <button onClick={onToggleDurationPicker} style={{ fontSize: 9, color: 'var(--soft)', background: showDurationPicker ? 'rgba(var(--rc),0.12)' : 'rgba(var(--rc),0.06)', borderRadius: 4, padding: '1px 4px', border: 'none', cursor: 'pointer', marginTop: 1, display: 'block' }}>
+                {card.dur > 0 ? formatDur(card.dur) : 'dur'}
+              </button>
+            ) : (
+              card.dur > 0 && <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.6, marginTop: 1 }}>{formatDur(card.dur)}</div>
+            )}
+          </div>
+        </div>
+
+        <IconBubble iconIdx={card.iconIdx} size={30} />
+
+        {/* Label area — tap to edit (non-routine), or inline rename in edit mode */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {editing && !card.routine && isRenamingLabel ? (
+            <input
+              autoFocus value={renameDraft}
+              onChange={e => onRenameDraftChange(e.target.value)}
+              onBlur={onSaveRename}
+              onKeyDown={e => { if (e.key === 'Enter') onSaveRename(); if (e.key === 'Escape') onSaveRename() }}
+              autoCapitalize="none"
+              style={{ width: '100%', background: 'rgba(var(--rc),0.06)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 8, padding: '3px 8px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
+            />
+          ) : (
+            <button
+              onClick={() => { if (card.routine) return; if (editing) { onRenameDraftChange(card.label) } else { onEdit() } }}
+              onPointerDown={() => {}}
+              style={{ display: 'block', width: '100%', background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: card.routine ? 'default' : 'pointer' }}
+            >
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3, textDecoration: card.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                {card.label}
+                {hasNote && !isNoteExpanded && <span style={{ fontSize: 8, color: 'rgba(var(--rc),0.45)', flexShrink: 0 }}>•</span>}
+              </div>
+              {isNoteExpanded && card.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{card.note}</div>}
+              {isNoteExpanded && card.tip  && <div style={{ fontSize: 10.5, color: 'var(--rose)', marginTop: 2, fontStyle: 'italic', opacity: 0.85 }}>{card.tip}</div>}
+            </button>
+          )}
+        </div>
+
+        {/* Right side controls */}
+        <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexShrink: 0 }}>
+          {hasNote && (
+            <button onClick={e => { e.stopPropagation(); onToggleNote() }} style={{ width: 22, height: 22, borderRadius: 6, border: 'none', background: isNoteExpanded ? 'rgba(var(--rc),0.12)' : 'none', color: 'rgba(var(--rc),0.4)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, transition: 'background 0.15s' }}>
+              {isNoteExpanded ? '▴' : '▾'}
+            </button>
+          )}
+          {isConflict && !card.done && (
+            <div title="time overlap with another task" style={{ width: 7, height: 7, borderRadius: '50%', background: '#D4845A', flexShrink: 0 }} />
+          )}
+          {editing && (
+            card.routine ? (
+              <div title="edit in routines settings" style={{ width: 26, height: 26, borderRadius: 8, background: 'rgba(var(--rc),0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.4 }}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+            ) : (
+              <>
+                <button onClick={onDuplicate} title="duplicate" style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.18)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+                <button onClick={onDelete} title="delete" style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                </button>
+              </>
+            )
+          )}
+          <CheckButton done={card.done} onToggle={onToggle} />
+        </div>
+      </div>
+
+      {/* Duration picker chips */}
+      {showDurationPicker && (
+        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', padding: '6px 4px 2px', marginTop: -2 }}>
+          {DUR_PRESETS.map(p => (
+            <button key={p.mins} onClick={() => onSetDuration(p.mins)} style={{ fontSize: 10, padding: '4px 9px', borderRadius: 8, border: `1px solid ${card.dur === p.mins ? 'var(--rose)' : 'rgba(var(--rc),0.2)'}`, background: card.dur === p.mins ? 'rgba(var(--rc),0.12)' : 'none', color: card.dur === p.mins ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: card.dur === p.mins ? 700 : 400 }}>
+              {p.label}
+            </button>
+          ))}
+          <button onClick={() => onSetDuration(0)} style={{ fontSize: 10, padding: '4px 9px', borderRadius: 8, border: '1px solid rgba(var(--rc),0.15)', background: 'none', color: 'rgba(var(--rc),0.4)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>none</button>
+          <button onClick={onToggleDurationPicker} style={{ fontSize: 10, padding: '4px 9px', borderRadius: 8, border: 'none', background: 'none', color: 'var(--soft)', cursor: 'pointer', opacity: 0.5 }}>✕</button>
         </div>
       )}
-      <div style={{ minWidth: 48, textAlign: 'right', flexShrink: 0 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--soft)' }}>{formatTimeDisplay(card.time)}</div>
-        {card.dur > 0 && <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.6, marginTop: 1 }}>{formatDur(card.dur)}</div>}
-      </div>
-      <IconBubble iconIdx={card.iconIdx} size={30} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3, textDecoration: card.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
-          {card.label}
-        </div>
-        {card.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1, lineHeight: 1.4 }}>{card.note}</div>}
-        {card.tip  && <div style={{ fontSize: 10.5, color: 'var(--rose)', marginTop: 2, fontStyle: 'italic', opacity: 0.85 }}>{card.tip}</div>}
-      </div>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-        {editing && (
-          card.routine ? (
-            // Routine cards can't be deleted here — use the routines settings page
-            <div title="edit in routines settings" style={{ width: 26, height: 26, borderRadius: 8, background: 'rgba(var(--rc),0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.4 }}>
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-            </div>
-          ) : (
-            <>
-              <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-              </button>
-              <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-              </button>
-            </>
-          )
-        )}
-        <CheckButton done={card.done} onToggle={onToggle} />
-      </div>
     </div>
   )
 }
@@ -387,7 +544,7 @@ function SortableCard(props: Omit<React.ComponentProps<typeof ScheduleCard>, 'dr
     useSortable({ id: props.card.id })
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1, zIndex: isDragging ? 10 : undefined, position: 'relative' }}>
-      <ScheduleCard {...props} dragHandleProps={{ ...attributes, ...listeners }} />
+      <ScheduleCard {...props} dragHandleProps={props.editing ? { ...attributes, ...listeners } : undefined} />
     </div>
   )
 }
@@ -444,14 +601,15 @@ function Modal({ modal, onClose, onSaveCard }: {
   const existing = modal?.type === 'edit-card' ? modal.card : null
   const prefill  = modal?.type === 'add-card'  ? (modal.prefillTime ?? '') : ''
 
-  const [iconIdx,   setIconIdx] = useState(existing?.iconIdx ?? 0)
-  const [time,      setTime]    = useState(existing ? toPickerTime(existing.time) : prefill)
-  const [dur,       setDur]     = useState<number>(existing?.dur ?? 0)
-  const [label,     setLabel]   = useState(existing?.label ?? '')
-  const [note,      setNote]    = useState(existing?.note ?? '')
-  const [tip,       setTip]     = useState(existing?.tip ?? '')
-  const [highlight, setHL]      = useState(existing?.highlight ?? false)
-  const [errors,    setErrors]  = useState<FieldErrors>({})
+  const [iconIdx,   setIconIdx]   = useState(existing?.iconIdx ?? 0)
+  const [time,      setTime]      = useState(existing ? toPickerTime(existing.time) : prefill)
+  const [dur,       setDur]       = useState<number>(existing?.dur ?? 0)
+  const [label,     setLabel]     = useState(existing?.label ?? '')
+  const [note,      setNote]      = useState(existing?.note ?? '')
+  const [tip,       setTip]       = useState(existing?.tip ?? '')
+  const [highlight, setHL]        = useState(existing?.highlight ?? false)
+  const [errors,    setErrors]    = useState<FieldErrors>({})
+  const [showMore,  setShowMore]  = useState(false)
 
   if (!modal) return null
 
@@ -461,6 +619,11 @@ function Modal({ modal, onClose, onSaveCard }: {
     padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
     WebkitAppearance: 'none', appearance: 'none',
+  }
+
+  function nowPreset(offsetMins: number): string {
+    const n = new Date(); const t = n.getHours() * 60 + n.getMinutes() + offsetMins
+    return toPickerTime(minutesToTime(Math.max(0, Math.min(23 * 60 + 59, t)))) || ''
   }
 
   function validate(): FieldErrors {
@@ -479,44 +642,75 @@ function Modal({ modal, onClose, onSaveCard }: {
 
   return (
     <div onClick={e => { if (e.target === e.currentTarget) onClose() }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`, width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', animation: 'slideUp 0.25s ease both' }}>
+      <div style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 28px)`, width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', animation: 'slideUp 0.25s ease both' }}>
         <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 18, fontStyle: 'italic' }}>
           {existing ? 'edit task' : 'add task'}
         </h3>
 
-        <ModalRow label="icon"><IconPicker selected={iconIdx} onSelect={setIconIdx} /></ModalRow>
-
+        {/* ── Core fields: time + label ── */}
         <ModalRow label="time *">
           <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.time ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
           <FieldError msg={errors.time} />
-        </ModalRow>
-
-        <ModalRow label="duration (minutes)">
-          <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 30" autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.dur ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
-          <FieldError msg={errors.dur} />
+          {/* Quick time presets — shown when time is empty or for new cards */}
+          {!time && (
+            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+              {[{ label: 'now', offset: 0 }, { label: '+30 min', offset: 30 }, { label: '+1 hour', offset: 60 }].map(p => (
+                <button key={p.label} onClick={() => setTime(nowPreset(p.offset))}
+                  style={{ fontSize: 11, padding: '5px 12px', borderRadius: 10, border: '1px solid rgba(var(--rc),0.2)', background: 'transparent', cursor: 'pointer', color: 'var(--soft)', fontFamily: 'DM Sans,sans-serif' }}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
         </ModalRow>
 
         <ModalRow label="task *">
-          <input value={label} onChange={e => { setLabel(e.target.value); setErrors(p => ({ ...p, label: undefined })) }} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.label ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
+          <input value={label} onChange={e => { setLabel(e.target.value); setErrors(p => ({ ...p, label: undefined })) }} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" enterKeyHint="done" onKeyDown={e => { if (e.key === 'Enter') handleSave() }} style={{ ...mf, borderColor: errors.label ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
           <FieldError msg={errors.label} />
         </ModalRow>
 
-        <ModalRow label="note">
-          <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="optional context..." rows={2} autoCapitalize="none" enterKeyHint="done" style={{ ...mf, resize: 'none' }} />
-        </ModalRow>
+        {/* ── More options toggle ── */}
+        <button onClick={() => setShowMore(m => !m)} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--soft)', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0 10px', opacity: 0.7, fontFamily: 'DM Sans,sans-serif' }}>
+          <IconBubble iconIdx={iconIdx} size={18} />
+          <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: showMore ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><polyline points="6 9 12 15 18 9"/></svg>
+          {showMore ? 'less' : 'more options'}
+        </button>
 
-        <ModalRow label="tip (optional)">
-          <input value={tip} onChange={e => setTip(e.target.value)} placeholder="energy tip or reminder" autoCapitalize="none" enterKeyHint="done" style={mf} />
-        </ModalRow>
+        {/* ── Optional fields ── */}
+        {showMore && (
+          <>
+            <ModalRow label="icon"><IconPicker selected={iconIdx} onSelect={setIconIdx} /></ModalRow>
 
-        <ModalRow label="">
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--soft)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={highlight} onChange={e => setHL(e.target.checked)} />
-            highlight card (deep work style)
-          </label>
-        </ModalRow>
+            <ModalRow label="duration (minutes)">
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                {[15,30,45,60,90,120].map(m => (
+                  <button key={m} onClick={() => setDur(m)} style={{ fontSize: 10, padding: '4px 9px', borderRadius: 8, border: `1px solid ${dur === m ? 'var(--rose)' : 'rgba(var(--rc),0.2)'}`, background: dur === m ? 'rgba(var(--rc),0.12)' : 'none', color: dur === m ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: dur === m ? 700 : 400 }}>
+                    {m < 60 ? `${m}m` : `${m/60}h`}
+                  </button>
+                ))}
+              </div>
+              <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="or type minutes (e.g. 45)" autoCapitalize="none" enterKeyHint="next" style={{ ...mf, fontSize: 14 }} />
+              <FieldError msg={errors.dur} />
+            </ModalRow>
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
+            <ModalRow label="note">
+              <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="optional context..." rows={2} autoCapitalize="none" enterKeyHint="done" style={{ ...mf, resize: 'none' }} />
+            </ModalRow>
+
+            <ModalRow label="tip (optional)">
+              <input value={tip} onChange={e => setTip(e.target.value)} placeholder="energy tip or reminder" autoCapitalize="none" enterKeyHint="done" style={mf} />
+            </ModalRow>
+
+            <ModalRow label="">
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--soft)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={highlight} onChange={e => setHL(e.target.checked)} />
+                highlight card (deep work style)
+              </label>
+            </ModalRow>
+          </>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button onClick={onClose} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
           <button onClick={handleSave} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>save</button>
         </div>
@@ -947,6 +1141,17 @@ export default function TodayPage() {
   const WATER_GOAL = 8
   const [waterGlasses, setWaterGlasses] = useState(0)
 
+  // UX enhancements
+  const [currentMins,       setCurrentMins]       = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() })
+  const [showDoneCards,     setShowDoneCards]     = useState(false)
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set())
+  const [expandedNoteIds,   setExpandedNoteIds]   = useState<Set<string>>(new Set())
+  const [renamingCardId,    setRenamingCardId]    = useState<string | null>(null)
+  const [renameDraft,       setRenameDraft]       = useState('')
+  const [durationPickerCard,setDurationPickerCard]= useState<string | null>(null)
+  const [celebrated,        setCelebrated]        = useState(false)
+  const { sparkleKey: celebSparkleKey, trigger: celebTrigger } = useSparkle()
+
   // History navigation — viewDate drives all schedule reads/writes
   const [viewDate, setViewDate] = useState(TODAY)
 
@@ -1080,6 +1285,13 @@ export default function TodayPage() {
       })
   }, [viewDate])
 
+  // ── Current time ticker ──────────────────────────────────────────────────────
+  useEffect(() => {
+    const tick = () => { const n = new Date(); setCurrentMins(n.getHours() * 60 + n.getMinutes()) }
+    const id = setInterval(tick, 60000)
+    return () => clearInterval(id)
+  }, [])
+
   // ── Debounced Supabase write ─────────────────────────────────────────────────
   useEffect(() => {
     if (!loaded || !sbRef.current || !userIdRef.current) return
@@ -1170,6 +1382,49 @@ export default function TodayPage() {
   const morningCards   = sections.find(s => s.id === 'morning')?.cards ?? []
   const morningEndMins = getMorningEndMins(wakeTime, morningCards)
   const morningEndStr  = formatTimeDisplay(minutesToTime(morningEndMins))
+
+  const isViewingToday = viewDate === TODAY
+  const isViewingPast  = viewDate < TODAY
+  const isReadOnly     = !isViewingToday
+
+  // Next-up card: first incomplete card at or after currentMins
+  const nextUpCardId = useMemo(() => {
+    const all = sections.flatMap(s => s.cards).filter(c => !c.done)
+    const future = all.filter(c => (timeToMinutes(c.time) ?? 0) >= currentMins)
+    if (future.length) return future.reduce((a, b) => (timeToMinutes(a.time) ?? 0) <= (timeToMinutes(b.time) ?? 0) ? a : b).id
+    if (all.length) return all.reduce((a, b) => (timeToMinutes(a.time) ?? 0) >= (timeToMinutes(b.time) ?? 0) ? a : b).id
+    return null
+  }, [sections, currentMins])
+
+  // Conflict detection: cards whose time+dur overlaps another card
+  const conflictCardIds = useMemo(() => {
+    const ids = new Set<string>()
+    const all = sections.flatMap(s => s.cards)
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j]
+        if (a.dur <= 0 || b.dur <= 0) continue
+        const aS = timeToMinutes(a.time), bS = timeToMinutes(b.time)
+        if (aS === null || bS === null) continue
+        if (aS < bS + b.dur && bS < aS + a.dur) { ids.add(a.id); ids.add(b.id) }
+      }
+    }
+    return ids
+  }, [sections])
+
+  // Running late: any incomplete card whose time is 15+ min in the past
+  const runningLate = isViewingToday && sections.flatMap(s => s.cards).some(
+    c => !c.done && (timeToMinutes(c.time) ?? 9999) < currentMins - 15
+  )
+
+  // Celebration: fire once when all tasks done
+  useEffect(() => {
+    if (doneCount === total && total > 0 && isViewingToday && !celebrated) {
+      setCelebrated(true)
+      celebTrigger()
+    }
+    if (doneCount < total) setCelebrated(false)
+  }, [doneCount, total, isViewingToday]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function saveWeeklyIntention() {
     const val = weeklyIntentionDraft.trim()
@@ -1352,10 +1607,48 @@ export default function TodayPage() {
     setIntentionSet(true)
   }
 
+  function nudgeCardTime(cardId: string, deltaMins: number) {
+    HAPTIC.light()
+    setSections(prev => prev.map(s => ({
+      ...s, cards: s.cards.map(c => {
+        if (c.id !== cardId) return c
+        const t = timeToMinutes(c.time) ?? 0
+        const clamped = Math.max(0, Math.min(23 * 60 + 59, t + deltaMins))
+        return { ...c, time: minutesToTime(clamped) }
+      })
+    })))
+  }
+
+  function setCardDuration(cardId: string, mins: number) {
+    HAPTIC.light()
+    setSections(prev => prev.map(s => ({
+      ...s, cards: s.cards.map(c => c.id === cardId ? { ...c, dur: mins } : c)
+    })))
+    setDurationPickerCard(null)
+  }
+
+  function duplicateCard(card: Card) {
+    HAPTIC.light()
+    const t = timeToMinutes(card.time) ?? 0
+    const offset = card.dur > 0 ? card.dur : 30
+    const newCard: Card = { ...card, id: uid(), done: false, time: minutesToTime(Math.min(23 * 60 + 59, t + offset)) }
+    setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: insertCardSorted(s.cards, newCard) } : s))
+    showToast('task duplicated')
+  }
+
+  function saveInlineRename() {
+    if (!renamingCardId) return
+    const trimmed = renameDraft.trim().toLowerCase()
+    if (trimmed) {
+      setSections(prev => prev.map(s => ({
+        ...s, cards: s.cards.map(c => c.id === renamingCardId ? { ...c, label: trimmed } : c)
+      })))
+    }
+    setRenamingCardId(null)
+    setRenameDraft('')
+  }
+
   // ── Date navigation helpers ────────────────────────────────────────────────
-  const isViewingToday = viewDate === TODAY
-  const isViewingPast  = viewDate < TODAY
-  const isReadOnly     = !isViewingToday  // past = read-only, future = read-only
 
   function offsetDate(base: string, days: number): string {
     const d = new Date(base + 'T00:00:00')
@@ -1640,6 +1933,33 @@ export default function TodayPage() {
               </div>
             </div>
 
+            {/* ── Celebration ── */}
+            {celebrated && isViewingToday && (
+              <div style={{ textAlign: 'center', padding: '8px 0 16px', position: 'relative' }}>
+                <SparkleParticles sparkleKey={celebSparkleKey} />
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 22, color: 'var(--mauve)', margin: 0 }}>you did it ✦</p>
+                <p style={{ fontSize: 12, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>everything&apos;s done for today</p>
+              </div>
+            )}
+
+            {/* ── Running late banner ── */}
+            {runningLate && isViewingToday && !celebrated && (
+              <div style={{ background: 'rgba(var(--rc),0.07)', border: '1px solid rgba(var(--rc),0.18)', borderRadius: 12, padding: '10px 14px', marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 13 }}>⏰</span>
+                  <span style={{ fontSize: 12, color: 'var(--rose)', fontWeight: 500, fontFamily: 'DM Sans,sans-serif' }}>running behind — reschedule?</span>
+                </div>
+                <button
+                  onClick={() => {
+                    const now = new Date()
+                    setRescheduleDraft(`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`)
+                    setRescheduleOpen(true)
+                  }}
+                  style={{ fontSize: 11, color: 'var(--rose)', background: 'rgba(var(--rc),0.1)', border: '1px solid rgba(var(--rc),0.22)', borderRadius: 8, padding: '4px 10px', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600, flexShrink: 0 }}
+                >reschedule</button>
+              </div>
+            )}
+
             {/* ── Schedule sections — title outside, cards inside ── */}
             {!loaded && (
               <div style={{ marginBottom: 10 }}>
@@ -1680,6 +2000,15 @@ export default function TodayPage() {
                         {meta.subtitle}
                       </span>
                     ))}
+                    {section.cards.length > 0 && isViewingToday && (
+                      <TimelineBar
+                        cards={section.cards}
+                        startMins={sid === 'morning' ? (timeToMinutes(wakeTime) ?? morningEndMins - 90) : sid === 'main' ? morningEndMins : eveningCutoff}
+                        endMins={sid === 'morning' ? morningEndMins : sid === 'main' ? eveningCutoff : 24 * 60}
+                        nextUpId={nextUpCardId}
+                        currentMins={currentMins}
+                      />
+                    )}
                     {!isReadOnly && (
                       <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
                         {!isRoutine && section.cards.some(c => !c.done) && (
@@ -1754,15 +2083,64 @@ export default function TodayPage() {
                               your day is open — add a task or describe it above to generate your schedule
                             </p>
                           )}
-                          {section.cards.map(card => (
-                            <SortableCard
-                              key={card.id} card={card}
-                              editing={editingId === section.id}
-                              onToggle={() => toggleCard(section.id, card.id)}
-                              onEdit={() => setModal({ type: 'edit-card', card })}
-                              onDelete={() => deleteCard(section.id, card.id)}
-                            />
-                          ))}
+                          {(() => {
+                            const editing = editingId === section.id
+                            const doneCards = section.cards.filter(c => c.done)
+                            const undoneCards = section.cards.filter(c => !c.done)
+                            const visibleCards = showDoneCards ? section.cards : undoneCards
+                            let nowInserted = false
+                            return (
+                              <>
+                                {visibleCards.map((card, i) => {
+                                  const cMins = timeToMinutes(card.time) ?? 0
+                                  const pMins = i > 0 ? (timeToMinutes(visibleCards[i - 1].time) ?? 0) : -Infinity
+                                  const showNow = !nowInserted && isViewingToday && !card.done && cMins >= currentMins && pMins < currentMins
+                                  if (showNow) nowInserted = true
+                                  return (
+                                    <Fragment key={card.id}>
+                                      {showNow && <NowLine currentMins={currentMins} />}
+                                      <SortableCard
+                                        card={card}
+                                        editing={editing}
+                                        onToggle={() => toggleCard(section.id, card.id)}
+                                        onEdit={() => setModal({ type: 'edit-card', card })}
+                                        onDelete={() => deleteCard(section.id, card.id)}
+                                        onDuplicate={() => duplicateCard(card)}
+                                        onNudgeTime={delta => nudgeCardTime(card.id, delta)}
+                                        onSetDuration={mins => setCardDuration(card.id, mins)}
+                                        showDurationPicker={durationPickerCard === card.id}
+                                        onToggleDurationPicker={() => setDurationPickerCard(prev => prev === card.id ? null : card.id)}
+                                        isNextUp={isViewingToday && nextUpCardId === card.id}
+                                        isConflict={conflictCardIds.has(card.id)}
+                                        isNoteExpanded={expandedNoteIds.has(card.id)}
+                                        onToggleNote={() => setExpandedNoteIds(prev => { const s = new Set(prev); s.has(card.id) ? s.delete(card.id) : s.add(card.id); return s })}
+                                        isRenamingLabel={renamingCardId === card.id}
+                                        renameDraft={renameDraft}
+                                        onRenameDraftChange={v => { setRenamingCardId(card.id); setRenameDraft(v) }}
+                                        onSaveRename={saveInlineRename}
+                                      />
+                                    </Fragment>
+                                  )
+                                })}
+                                {!nowInserted && isViewingToday && undoneCards.length > 0 && currentMins > (timeToMinutes(undoneCards[undoneCards.length - 1]?.time) ?? 0) && (
+                                  <NowLine currentMins={currentMins} />
+                                )}
+                                {doneCards.length > 0 && (
+                                  <button
+                                    onClick={() => setShowDoneCards(p => !p)}
+                                    style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', marginTop: 2 }}
+                                  >
+                                    <div style={{ flex: 1, height: 1, background: 'rgba(var(--rc),0.08)' }} />
+                                    <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.6, whiteSpace: 'nowrap', fontFamily: 'DM Sans,sans-serif', fontWeight: 500 }}>
+                                      {showDoneCards ? `hide ${doneCards.length} done` : `${doneCards.length} done · show`}
+                                    </span>
+                                    <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.4, transform: showDoneCards ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }}><polyline points="6 9 12 15 18 9"/></svg>
+                                    <div style={{ flex: 1, height: 1, background: 'rgba(var(--rc),0.08)' }} />
+                                  </button>
+                                )}
+                              </>
+                            )
+                          })()}
                         </SortableContext>
                       </DndContext>
                       )
@@ -1836,6 +2214,34 @@ export default function TodayPage() {
         </main>
         <BottomNav />
       </div>
+
+      {/* ── Global floating add button ── */}
+      {isViewingToday && !isReadOnly && (
+        <button
+          onClick={() => {
+            const now = new Date()
+            const t = now.getHours() * 60 + now.getMinutes()
+            setModal({ type: 'add-card', prefillTime: toPickerTime(minutesToTime(t)) || undefined })
+          }}
+          style={{
+            position: 'fixed',
+            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
+            left: '50%', transform: 'translateX(-50%)',
+            zIndex: 50,
+            display: 'flex', alignItems: 'center', gap: 7,
+            background: 'linear-gradient(135deg, var(--rose), var(--mauve))',
+            color: 'white', border: 'none', borderRadius: 30,
+            padding: '10px 20px',
+            fontFamily: 'DM Sans,sans-serif', fontSize: 13, fontWeight: 600,
+            cursor: 'pointer',
+            boxShadow: '0 4px 18px rgba(var(--rc),0.32)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          add task
+        </button>
+      )}
 
       {modal && (
         <Modal modal={modal} onClose={() => setModal(null)} onSaveCard={saveCard} />
