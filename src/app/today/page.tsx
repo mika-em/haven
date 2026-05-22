@@ -487,17 +487,17 @@ function Modal({ modal, onClose, onSaveCard }: {
         <ModalRow label="icon"><IconPicker selected={iconIdx} onSelect={setIconIdx} /></ModalRow>
 
         <ModalRow label="time *">
-          <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={{ ...mf, borderColor: errors.time ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.time ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
           <FieldError msg={errors.time} />
         </ModalRow>
 
         <ModalRow label="duration (minutes)">
-          <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 30" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" style={{ ...mf, borderColor: errors.dur ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 30" autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.dur ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
           <FieldError msg={errors.dur} />
         </ModalRow>
 
         <ModalRow label="task *">
-          <input value={label} onChange={e => { setLabel(e.target.value); setErrors(p => ({ ...p, label: undefined })) }} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" style={{ ...mf, borderColor: errors.label ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input value={label} onChange={e => { setLabel(e.target.value); setErrors(p => ({ ...p, label: undefined })) }} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.label ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
           <FieldError msg={errors.label} />
         </ModalRow>
 
@@ -506,7 +506,7 @@ function Modal({ modal, onClose, onSaveCard }: {
         </ModalRow>
 
         <ModalRow label="tip (optional)">
-          <input value={tip} onChange={e => setTip(e.target.value)} placeholder="energy tip or reminder" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" style={mf} />
+          <input value={tip} onChange={e => setTip(e.target.value)} placeholder="energy tip or reminder" autoCapitalize="none" enterKeyHint="done" style={mf} />
         </ModalRow>
 
         <ModalRow label="">
@@ -606,7 +606,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
             </p>
             <input
               type="time" value={wake} onChange={e => setWake(e.target.value)}
-              autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
+              autoCapitalize="none" enterKeyHint="next"
               style={{ ...inputSt, textAlign: 'center', fontSize: 28, padding: '16px', marginBottom: 20 }}
             />
             <button onClick={() => setStep(2)} disabled={!wake}
@@ -682,7 +682,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                 <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(196,120,128,0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
                 <input value={val} onChange={e => set(e.target.value)} placeholder={ph} autoFocus={i === 0}
-                  autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  autoCapitalize="none"
                   enterKeyHint={i < 2 ? 'next' : 'done'}
                   onKeyDown={e => { if (e.key === 'Enter') setStep(5) }}
                   style={{ ...inputSt, flex: 1 }} />
@@ -725,7 +725,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
                 <input
                   value={affirmation} onChange={e => setAffirmation(e.target.value)}
                   placeholder="I am..." autoFocus
-                  autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                  autoCapitalize="none" enterKeyHint="done"
                   onKeyDown={e => { if (e.key === 'Enter') finish() }}
                   style={{ ...inputSt, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, marginBottom: 20 }}
                 />
@@ -1390,7 +1390,7 @@ export default function TodayPage() {
                     )}
                     {!isReadOnly && editingPriority === idx ? (
                       <input autoFocus value={priorityDraft} onChange={e => setPriorityDraft(e.target.value)}
-                        autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                        autoCapitalize="none" enterKeyHint="done"
                         onKeyDown={e => { if (e.key === 'Enter') savePriority(idx); if (e.key === 'Escape') { setEditingPriority(null); setPriorityDraft('') } }}
                         onBlur={() => savePriority(idx)} placeholder={`priority ${idx + 1}...`}
                         style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }} />
@@ -1434,7 +1434,7 @@ export default function TodayPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(196,120,128,0.07)' }}>
                     <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.25)', flexShrink: 0 }} />
                     <input autoFocus value={taskDraft} onChange={e => setTaskDraft(e.target.value)}
-                      autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                      autoCapitalize="none" enterKeyHint="done"
                       onKeyDown={e => { if (e.key === 'Enter') { addQuickTask(); setTaskAdding(true) } if (e.key === 'Escape') { setTaskAdding(false); setTaskDraft('') } }}
                       onBlur={() => { if (!taskDraft.trim()) setTaskAdding(false) }}
                       placeholder="add a task..."
@@ -1692,7 +1692,7 @@ export default function TodayPage() {
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>starts at</div>
             <input
               type="time" value={eveningDraft} onChange={e => setEveningDraft(e.target.value)}
-              autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
+              autoCapitalize="none" enterKeyHint="done"
               style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
             />
             <div style={{ display: 'flex', gap: 8 }}>
@@ -1714,7 +1714,7 @@ export default function TodayPage() {
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>start time</div>
             <input
               type="time" value={rescheduleDraft} onChange={e => setRescheduleDraft(e.target.value)}
-              autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
+              autoCapitalize="none" enterKeyHint="done"
               style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
             />
             <div style={{ display: 'flex', gap: 8 }}>

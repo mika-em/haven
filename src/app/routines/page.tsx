@@ -84,7 +84,7 @@ function CardEditorModal({ modal, onClose, onSave }: {
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
         <input
           type="time" value={time} onChange={e => setTime(e.target.value)}
-          autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
+          autoCapitalize="none" enterKeyHint="next"
           style={fieldStyle}
           placeholder="leave blank for 'after previous'"
         />
@@ -97,7 +97,7 @@ function CardEditorModal({ modal, onClose, onSave }: {
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
         <input
           type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))}
-          autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
+          autoCapitalize="none" enterKeyHint="next"
           placeholder="e.g. 20" style={fieldStyle}
         />
       </div>
@@ -109,7 +109,7 @@ function CardEditorModal({ modal, onClose, onSave }: {
         <input
           value={label} onChange={e => { setLabel(e.target.value); setErrors({}) }}
           placeholder="e.g. five minutes of stillness"
-          autoFocus={!existing} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next"
+          autoFocus={!existing} autoCapitalize="none" enterKeyHint="next"
           style={{ ...fieldStyle, borderColor: errors.label ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }}
         />
         {errors.label && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{errors.label}</div>}

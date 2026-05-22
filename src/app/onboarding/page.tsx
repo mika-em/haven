@@ -131,16 +131,16 @@ function CardEditorModal({ modal, onClose, onSave }: {
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
-        <input type="time" value={time} onChange={e => setTime(e.target.value)} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={fs} />
+        <input type="time" value={time} onChange={e => setTime(e.target.value)} autoCapitalize="none" enterKeyHint="next" style={fs} />
         <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>leave blank to flow after previous step</div>
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
-        <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={fs} />
+        <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" autoCapitalize="none" enterKeyHint="next" style={fs} />
       </div>
       <div style={{ marginBottom: 4 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step name *</div>
-        <input value={label} onChange={e => setLabel(e.target.value)} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" style={fs} />
+        <input value={label} onChange={e => setLabel(e.target.value)} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" enterKeyHint="next" style={fs} />
       </div>
       <div style={{ marginBottom: 4 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>note</div>
@@ -492,7 +492,7 @@ export default function OnboardingPage() {
               onChange={e => setHabitName(e.target.value)}
               placeholder="e.g. drink water"
               autoFocus
-              autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+              autoCapitalize="none" enterKeyHint="done"
               onKeyDown={e => { if (e.key === 'Enter') saveHabit() }}
               style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
             />

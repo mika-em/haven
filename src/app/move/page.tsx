@@ -1330,7 +1330,7 @@ export default function MovePage() {
               value={habitName}
               onChange={e => setHabitName(e.target.value)}
               placeholder="e.g. drink water"
-              autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+              autoFocus autoCapitalize="none" enterKeyHint="done"
               onKeyDown={e => { if (e.key === 'Enter') saveHabit() }}
             />
           </ModalField>
@@ -1424,7 +1424,7 @@ export default function MovePage() {
 
           {/* Name */}
           <ModalField label="exercise">
-            <input style={fieldStyle} value={exName} onChange={e => setExName(e.target.value)} placeholder="e.g. squats" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
+            <input style={fieldStyle} value={exName} onChange={e => setExName(e.target.value)} placeholder="e.g. squats" autoFocus autoCapitalize="none" enterKeyHint="next" />
           </ModalField>
 
           {/* Sets/reps or duration */}
@@ -1433,7 +1433,7 @@ export default function MovePage() {
               <ModalField label="sets">
                 <input
                   type="text" inputMode="numeric" pattern="[0-9]*"
-                  autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
+                  autoCapitalize="none" enterKeyHint="next"
                   style={{ ...fieldStyle, textAlign: 'center' }}
                   value={exSets}
                   onChange={e => setExSets(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1442,7 +1442,7 @@ export default function MovePage() {
               <ModalField label="reps">
                 <input
                   type="text" inputMode="numeric" pattern="[0-9]*"
-                  autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
+                  autoCapitalize="none" enterKeyHint="done"
                   style={{ ...fieldStyle, textAlign: 'center' }}
                   value={exReps}
                   onChange={e => setExReps(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1454,7 +1454,7 @@ export default function MovePage() {
             <ModalField label="duration (min)">
               <input
                 type="text" inputMode="numeric" pattern="[0-9]*"
-                autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
+                autoCapitalize="none" enterKeyHint="done"
                 style={{ ...fieldStyle, textAlign: 'center' }}
                 value={exDuration}
                 onChange={e => setExDuration(Math.max(1, parseInt(e.target.value) || 1))}
@@ -1474,7 +1474,7 @@ export default function MovePage() {
               value={cycleDateDraft}
               onChange={e => setCycleDateDraft(e.target.value)}
               max={new Date().toISOString().split('T')[0]}
-              autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
+              autoCapitalize="none" enterKeyHint="done"
               style={fieldStyle}
             />
           </ModalField>
@@ -1511,10 +1511,10 @@ export default function MovePage() {
             <PillSelect options={['3', '4', '5', '6'] as const} value={String(statsDraft.daysPerWeek) as '3' | '4' | '5' | '6'} onChange={v => setStatsDraft(s => ({ ...s, daysPerWeek: Number(v) }))} />
           </ModalField>
           <ModalField label="height (optional)">
-            <input style={fieldStyle} value={statsDraft.height} onChange={e => setStatsDraft(s => ({ ...s, height: e.target.value }))} placeholder="e.g. 5ft 8in or 172 cm" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
+            <input style={fieldStyle} value={statsDraft.height} onChange={e => setStatsDraft(s => ({ ...s, height: e.target.value }))} placeholder="e.g. 5ft 8in or 172 cm" autoCapitalize="none" enterKeyHint="next" />
           </ModalField>
           <ModalField label="weight (optional)">
-            <input style={fieldStyle} value={statsDraft.weight} onChange={e => setStatsDraft(s => ({ ...s, weight: e.target.value }))} placeholder="e.g. 145 lbs or 66 kg" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
+            <input style={fieldStyle} value={statsDraft.weight} onChange={e => setStatsDraft(s => ({ ...s, weight: e.target.value }))} placeholder="e.g. 145 lbs or 66 kg" autoCapitalize="none" enterKeyHint="next" />
           </ModalField>
           <ModalField label="notes or limitations">
             <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={statsDraft.notes} onChange={e => setStatsDraft(s => ({ ...s, notes: e.target.value }))} placeholder="injuries, preferences, anything to avoid..." autoCapitalize="none" enterKeyHint="done" rows={2} />

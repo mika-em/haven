@@ -430,7 +430,7 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
                 onChange={e => setNewLabel(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') submitMilestone(); if (e.key === 'Escape') { setAdding(false); setNewLabel('') } }}
                 placeholder="step..."
-                autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                autoCapitalize="none" enterKeyHint="done"
                 style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 8, padding: '5px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
               />
               <button onClick={submitMilestone} style={{ padding: '5px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>add</button>
@@ -1159,7 +1159,7 @@ export default function GrowPage() {
         >
           <ModalField label="icon"><IconPicker selected={itemIcon} onSelect={setItemIcon} /></ModalField>
           <ModalField label="label">
-            <input style={fieldStyle} value={itemLabel} onChange={e => setItemLabel(e.target.value)} placeholder={isLearnModal ? 'e.g. Next.js' : 'e.g. launch side project'} autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
+            <input style={fieldStyle} value={itemLabel} onChange={e => setItemLabel(e.target.value)} placeholder={isLearnModal ? 'e.g. Next.js' : 'e.g. launch side project'} autoFocus autoCapitalize="none" enterKeyHint="next" />
           </ModalField>
           <ModalField label="note">
             <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={itemNote} onChange={e => setItemNote(e.target.value)} placeholder="a little context..." autoCapitalize="none" enterKeyHint="done" rows={2} />
@@ -1186,7 +1186,7 @@ export default function GrowPage() {
           saveDisabled={!readTitle.trim()}
         >
           <ModalField label="title">
-            <input style={fieldStyle} value={readTitle} onChange={e => setReadTitle(e.target.value)} placeholder="e.g. Atomic Habits" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" />
+            <input style={fieldStyle} value={readTitle} onChange={e => setReadTitle(e.target.value)} placeholder="e.g. Atomic Habits" autoFocus autoCapitalize="none" enterKeyHint="next" />
           </ModalField>
           <ModalField label="type">
             <PillSelect options={['book', 'article', 'course', 'podcast'] as ReadType[]} value={readType} onChange={setReadType} getLabel={t => READ_TYPE_STYLE[t].label} />

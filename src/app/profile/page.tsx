@@ -140,17 +140,17 @@ function RoutineCardModal({ modal, onClose, onSave }: {
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
-        <input type="time" value={time} onChange={e => setTime(e.target.value)} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={fs} />
+        <input type="time" value={time} onChange={e => setTime(e.target.value)} autoCapitalize="none" enterKeyHint="next" style={fs} />
         <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>leave blank to flow after previous step</div>
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>duration (minutes)</div>
-        <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" autoCapitalize="none" autoCorrect="off" enterKeyHint="next" style={fs} />
+        <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 20" autoCapitalize="none" enterKeyHint="next" style={fs} />
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step name *</div>
         <input value={label} onChange={e => { setLabel(e.target.value); setErr('') }} autoFocus={!ex}
-          autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next"
+          autoCapitalize="none" enterKeyHint="next"
           style={{ ...fs, borderColor: err ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
         {err && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{err}</div>}
       </div>
@@ -242,7 +242,7 @@ function HabitEditModal({ modal, onClose, onSave }: {
       </div>
       <div>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>name *</div>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. hydrate" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" style={fs} />
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. hydrate" autoFocus autoCapitalize="none" enterKeyHint="done" style={fs} />
       </div>
     </BottomModal>
   )

@@ -1482,7 +1482,7 @@ export default function SelfPage() {
                   onChange={e => setNewThought(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') addThought(); if (e.key === 'Escape') { setAddingThought(false); setNewThought('') } }}
                   placeholder="what's on your mind..."
-                  autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                  autoCapitalize="none" enterKeyHint="done"
                   style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 10, padding: '7px 11px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
                 />
                 <button onClick={addThought} style={{ padding: '7px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>park</button>
