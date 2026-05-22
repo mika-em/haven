@@ -5,7 +5,19 @@ import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import { useAffirmations } from '@/lib/affirmations'
 import { tryCreateClient } from '@/lib/supabase'
+import { useDailyContext } from '@/lib/dailyContext'
 import type { SupabaseClient } from '@supabase/supabase-js'
+
+const CARD_GRADIENTS: [string, string][] = [
+  ['rgba(200,150,160,0.55)', 'rgba(160,120,170,0.35)'],   // rose -> lavender
+  ['rgba(140,170,200,0.50)', 'rgba(100,140,180,0.30)'],   // sky -> blue
+  ['rgba(160,190,160,0.50)', 'rgba(120,160,130,0.32)'],   // sage -> green
+  ['rgba(210,180,140,0.50)', 'rgba(180,150,110,0.30)'],   // warm amber
+  ['rgba(180,150,200,0.52)', 'rgba(140,110,180,0.32)'],   // lavender -> purple
+  ['rgba(200,170,150,0.48)', 'rgba(170,140,120,0.28)'],   // peach -> terracotta
+  ['rgba(150,190,185,0.50)', 'rgba(110,160,155,0.30)'],   // teal -> seafoam
+  ['rgba(190,160,190,0.50)', 'rgba(160,130,160,0.30)'],   // mauve -> dusty rose
+]
 
 function shuffle(len: number): number[] {
   const arr = Array.from({ length: len }, (_, i) => i)
@@ -16,7 +28,14 @@ function shuffle(len: number): number[] {
   return arr
 }
 
-function HeartIcon({ filled }: { filled: boolean }) {
+function HeartIcon({ filled, white }: { filled: boolean; white?: boolean }) {
+  if (white) {
+    return (
+      <svg viewBox="0 0 24 24" width={16} height={16} fill={filled ? 'rgba(255,255,255,0.9)' : 'none'} stroke="rgba(255,255,255,0.7)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+      </svg>
+    )
+  }
   return (
     <svg viewBox="0 0 24 24" width={18} height={18} fill={filled ? 'var(--rose)' : 'none'} stroke={filled ? 'var(--rose)' : 'rgba(var(--rc),0.5)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
@@ -26,6 +45,7 @@ function HeartIcon({ filled }: { filled: boolean }) {
 
 export default function AffirmationsPage() {
   const { affirmations, pinned, add, remove, pin } = useAffirmations()
+  const { affirmation: morningAffirmation } = useDailyContext()
   const [mode,        setMode]        = useState<'cards' | 'manage'>('cards')
   const [rawIdx,      setRawIdx]      = useState(0)
   const [shuffled,    setShuffled]    = useState(false)
@@ -120,16 +140,22 @@ export default function AffirmationsPage() {
     pin(isPinned ? null : current)
   }
 
+  const cardGradient = CARD_GRADIENTS[rawIdx % CARD_GRADIENTS.length]
+
   return (
     <>
       <style>{`
-        @keyframes breatheOrb {
-          0%, 100% { opacity: 0.38; transform: translate(-50%, -55%) scale(1); }
-          50%       { opacity: 0.62; transform: translate(-50%, -55%) scale(1.28); }
+        @keyframes orbDrift1 {
+          0%   { transform: translate(0, 0) scale(1); }
+          33%  { transform: translate(18px, -22px) scale(1.04); }
+          66%  { transform: translate(-12px, 14px) scale(0.97); }
+          100% { transform: translate(0, 0) scale(1); }
         }
-        @keyframes breatheOrb2 {
-          0%, 100% { opacity: 0.22; transform: translate(-50%, -45%) scale(1.1); }
-          50%       { opacity: 0.38; transform: translate(-50%, -45%) scale(0.82); }
+        @keyframes orbDrift2 {
+          0%   { transform: translate(0, 0) scale(1); }
+          40%  { transform: translate(-20px, 18px) scale(1.05); }
+          70%  { transform: translate(10px, -10px) scale(0.96); }
+          100% { transform: translate(0, 0) scale(1); }
         }
         @keyframes affirmIn {
           from { opacity: 0; transform: translateY(14px); }
@@ -144,7 +170,7 @@ export default function AffirmationsPage() {
         .heart-pop { animation: heartPop 0.35s ease both; }
       `}</style>
 
-      <div className="min-h-screen pb-28">
+      <div className="min-h-screen pb-28 page-enter">
         <TopNav />
         <main className="page-main">
 
@@ -166,6 +192,18 @@ export default function AffirmationsPage() {
                 </button>
               </div>
 
+              {/* Morning affirmation banner */}
+              {morningAffirmation && (
+                <div style={{
+                  background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(12px)',
+                  border: '1px solid rgba(255,255,255,0.2)', borderRadius: 16,
+                  padding: '10px 16px', marginBottom: 16, textAlign: 'center',
+                }}>
+                  <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'rgba(var(--mc),0.55)', marginBottom: 4 }}>this morning you chose</div>
+                  <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)' }}>{morningAffirmation}</div>
+                </div>
+              )}
+
               {/* Card */}
               <div
                 onTouchStart={handleTouchStart}
@@ -174,11 +212,13 @@ export default function AffirmationsPage() {
                   position: 'relative',
                   borderRadius: 28,
                   overflow: 'hidden',
-                  background: 'linear-gradient(160deg, rgba(var(--bc),0.22) 0%, rgba(var(--pc),0.14) 100%)',
-                  border: '1px solid rgba(var(--rc),0.14)',
+                  background: `linear-gradient(135deg, ${cardGradient[0]}, ${cardGradient[1]})`,
+                  backdropFilter: 'blur(20px)',
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  boxShadow: '0 8px 32px rgba(61,40,48,0.12)',
                   padding: '70px 40px 64px',
                   userSelect: 'none',
-                  minHeight: 420,
+                  minHeight: 280,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -191,32 +231,48 @@ export default function AffirmationsPage() {
                 <div style={{
                   position: 'absolute', top: '50%', left: '50%',
                   width: 360, height: 360, borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(var(--bc),0.80) 0%, rgba(var(--rc),0.45) 40%, transparent 72%)',
-                  animation: 'breatheOrb 5.5s ease-in-out infinite',
+                  background: 'radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 40%, transparent 72%)',
+                  animation: 'orbDrift1 18s ease-in-out infinite',
                   pointerEvents: 'none',
+                  transform: 'translate(-50%, -55%)',
                 }} />
                 {/* Orb layer 2 */}
                 <div style={{
                   position: 'absolute', top: '50%', left: '50%',
                   width: 290, height: 290, borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(var(--mc),0.40) 0%, rgba(var(--pc),0.22) 50%, transparent 72%)',
-                  animation: 'breatheOrb2 5.5s ease-in-out infinite',
+                  background: 'radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 50%, transparent 72%)',
+                  animation: 'orbDrift2 22s ease-in-out infinite',
                   pointerEvents: 'none',
+                  transform: 'translate(-50%, -45%)',
                 }} />
 
                 {/* Counter */}
                 {total > 0 && (
-                  <div style={{ position: 'absolute', top: 20, right: 22, fontSize: 10, color: 'rgba(var(--mc),0.4)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.5px', fontWeight: 500 }}>
+                  <div style={{ position: 'absolute', top: 20, right: 22, fontSize: 10, color: 'rgba(255,255,255,0.5)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.5px', fontWeight: 500 }}>
                     {displayIdx + 1} / {total}
                   </div>
                 )}
 
                 {/* Swipe hint */}
-                <div style={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 5, alignItems: 'center', opacity: 0.3 }}>
-                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="var(--mauve)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                  <span style={{ fontSize: 9, fontFamily: 'DM Sans, sans-serif', color: 'var(--mauve)', letterSpacing: '1px' }}>swipe</span>
-                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="var(--mauve)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                <div style={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 5, alignItems: 'center', opacity: 0.4 }}>
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                  <span style={{ fontSize: 9, fontFamily: 'DM Sans, sans-serif', color: 'rgba(255,255,255,0.8)', letterSpacing: '1px' }}>swipe</span>
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </div>
+
+                {/* Saved heart indicator */}
+                {total > 0 && (
+                  <div
+                    style={{
+                      position: 'absolute', bottom: 16, right: 18,
+                      display: 'flex', alignItems: 'center', gap: 4,
+                      opacity: isPinned ? 0.9 : 0.35,
+                      transition: 'opacity 0.2s ease',
+                    }}
+                  >
+                    <HeartIcon filled={isPinned} white />
+                  </div>
+                )}
 
                 {/* Affirmation */}
                 {total > 0 && (
@@ -226,8 +282,8 @@ export default function AffirmationsPage() {
                       position: 'relative', zIndex: 1,
                       fontFamily: 'Cormorant Garamond, serif',
                       fontStyle: 'italic',
-                      fontSize: 30,
-                      color: 'var(--plum)',
+                      fontSize: 26,
+                      color: 'rgba(255,255,255,0.95)',
                       lineHeight: 1.7,
                       margin: 0,
                       textAlign: 'center',
@@ -264,7 +320,7 @@ export default function AffirmationsPage() {
                     onClick={toggleShuffle}
                     style={{ padding: '9px 16px', borderRadius: 12, border: `1.5px solid ${shuffled ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.18)'}`, background: shuffled ? 'rgba(var(--bc),0.22)' : 'transparent', fontSize: 11, fontWeight: 600, color: shuffled ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}
                   >
-                    ✦ shuffle
+                    shuffle
                   </button>
                 </div>
 
@@ -298,7 +354,7 @@ export default function AffirmationsPage() {
                     } as React.CSSProperties}
                   />
                   {reflections[current] && (
-                    <div style={{ textAlign: 'right', fontSize: 9, color: 'rgba(var(--mc),0.4)', marginTop: 4, fontFamily: 'DM Sans, sans-serif' }}>saved ✦</div>
+                    <div style={{ textAlign: 'right', fontSize: 9, color: 'rgba(var(--mc),0.4)', marginTop: 4, fontFamily: 'DM Sans, sans-serif' }}>saved</div>
                   )}
                 </div>
               )}
@@ -306,7 +362,7 @@ export default function AffirmationsPage() {
               {/* Daily label */}
               {pinned && (
                 <div style={{ textAlign: 'center', fontSize: 11, color: 'rgba(var(--mc),0.45)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', marginTop: 16 }}>
-                  ✦ showing on all pages today ✦
+                  showing on all pages today
                 </div>
               )}
             </>
@@ -324,7 +380,7 @@ export default function AffirmationsPage() {
                   onClick={() => setMode('cards')}
                   style={{ marginTop: 4, padding: '7px 14px', borderRadius: 10, border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--bc),0.15)', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
                 >
-                  ✦ practice
+                  practice
                 </button>
               </div>
 
@@ -341,7 +397,7 @@ export default function AffirmationsPage() {
                         <HeartIcon filled={isCurrentlyPinned} />
                       </button>
                       <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', lineHeight: 1.4 }}>{a}</span>
-                      <button onClick={() => { if (isCurrentlyPinned) pin(null); remove(i) }} style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.3)', cursor: 'pointer', fontSize: 14, flexShrink: 0, lineHeight: 1, padding: '0 2px' }}>✕</button>
+                      <button onClick={() => { if (isCurrentlyPinned) pin(null); remove(i) }} style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.3)', cursor: 'pointer', fontSize: 14, flexShrink: 0, lineHeight: 1, padding: '0 2px' }}>x</button>
                     </div>
                   )
                 })}

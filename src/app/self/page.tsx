@@ -773,11 +773,11 @@ const MOOD_CARD_BG: Record<MoodId, string> = {
 // ── Weekly review flow ────────────────────────────────────────────────────────
 
 const WEEK_RATINGS = [
-  { id: 'rough', label: '😔', text: 'rough' },
-  { id: 'low',   label: '😐', text: 'low'   },
-  { id: 'okay',  label: '🙂', text: 'okay'  },
-  { id: 'good',  label: '😊', text: 'good'  },
-  { id: 'great', label: '🌟', text: 'great' },
+  { id: 'rough', label: '1', text: 'rough' },
+  { id: 'low',   label: '2', text: 'low'   },
+  { id: 'okay',  label: '3', text: 'okay'  },
+  { id: 'good',  label: '4', text: 'good'  },
+  { id: 'great', label: '5', text: 'great' },
 ] as const
 
 function WeeklyReviewFlow({
@@ -1509,7 +1509,9 @@ export default function SelfPage() {
           {/* ── Breathe ── */}
           <Link href="/breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, textDecoration: 'none' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ fontSize: 18, opacity: 0.8 }}>🌬</span>
+              <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(var(--pc),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="rgba(var(--pc),0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22a7 7 0 0 1-7-7c0-2 1-3.9 3-5.5s3.5-4 3.5-6.5a3.5 3.5 0 0 1 7 0c0 2.5 1.5 4.9 3.5 6.5s3 3.5 3 5.5a7 7 0 0 1-7 7z"/></svg>
+              </div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>breathe</div>
                 <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>five patterns for any moment</div>

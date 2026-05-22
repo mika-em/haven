@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { tryCreateClient } from '@/lib/supabase'
 import { getTheme, toggleTheme, getColorTheme, setColorTheme, applyColorTheme, type Theme, type ColorTheme } from '@/lib/theme'
+import { useDailyContext } from '@/lib/dailyContext'
 
 const STORAGE_KEY = 'haven_v4'
 
@@ -23,6 +24,12 @@ function isDarkActive(theme: Theme): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 
+function energyDotColor(energy: 'high' | 'medium' | 'low'): string {
+  if (energy === 'high')   return '#b8922a'
+  if (energy === 'medium') return 'rgba(var(--pc),0.9)'
+  return 'rgba(168,148,208,0.9)'
+}
+
 export default function TopNav() {
   const [dateStr, setDateStr] = useState('')
   const [authed,  setAuthed]  = useState(false)
@@ -32,6 +39,8 @@ export default function TopNav() {
   const menuRef = useRef<HTMLDivElement>(null)
   const router   = useRouter()
   const pathname = usePathname()
+
+  const { intention, energy } = useDailyContext()
 
   useEffect(() => {
     const now = new Date()
@@ -88,6 +97,9 @@ export default function TopNav() {
   }
   const divider = <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
 
+  const intentionTruncated =
+    intention.length > 30 ? intention.slice(0, 30).trimEnd() + '…' : intention
+
   return (
     <header style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
@@ -99,19 +111,46 @@ export default function TopNav() {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 22px 12px',
       }}>
-        <h1 style={{
-          fontFamily: 'Cormorant Garamond, serif',
-          fontStyle: 'italic', fontSize: 24,
-          color: 'var(--mauve)', fontWeight: 300,
-        }}>
-          haven <span style={{ fontStyle: 'normal', fontSize: 13 }}>✦</span>
-        </h1>
+        {/* Logo area — stacks brand and intention line */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <h1 style={{
+            fontFamily: 'Cormorant Garamond, serif',
+            fontStyle: 'italic', fontSize: 24,
+            color: 'var(--mauve)', fontWeight: 300,
+            margin: 0,
+          }}>
+            haven <span style={{ fontStyle: 'normal', fontSize: 13 }}>✦</span>
+          </h1>
+          {intention && (
+            <span style={{
+              fontSize: 10,
+              fontStyle: 'italic',
+              color: 'rgba(var(--mc),0.55)',
+              fontFamily: 'Cormorant Garamond, serif',
+              lineHeight: 1.2,
+            }}>
+              {intentionTruncated}
+            </span>
+          )}
+        </div>
 
         <span style={{ fontSize: 11, color: 'var(--soft)', letterSpacing: '0.5px' }}>
           {dateStr}
         </span>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {/* Energy dot */}
+          {energy !== null && (
+            <span style={{
+              display: 'inline-block',
+              width: 7, height: 7,
+              borderRadius: '50%',
+              background: energyDotColor(energy),
+              marginRight: 4,
+              flexShrink: 0,
+            }} />
+          )}
+
           {/* Dark mode toggle — always visible */}
           <button
             onClick={handleThemeToggle}

@@ -10,7 +10,7 @@ import {
   SortableContext, useSortable, verticalListSortingStrategy, arrayMove,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Sun, Star, Moon, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { useAffirmations } from '@/lib/affirmations'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
@@ -335,6 +335,13 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate =
     { label: '1h', mins: 60 }, { label: '1.5h', mins: 90 }, { label: '2h', mins: 120 }, { label: '3h', mins: 180 },
   ]
   const hasNote = !!(card.note || card.tip)
+  const iconDef = ICONS[card.iconIdx] ?? ICONS[0]
+  const accentColor = iconDef.stroke
+  const leftBorder = card.highlight
+    ? '3px solid rgba(var(--rc),0.6)'
+    : isNextUp && !card.done
+      ? `3px solid ${accentColor}90`
+      : `3px solid ${accentColor}40`
   return (
     <div style={{ marginBottom: 6 }}>
       <div style={{
@@ -346,6 +353,7 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate =
         border: isNextUp && !card.done
           ? '1.5px solid rgba(var(--rc),0.45)'
           : card.highlight ? '1.5px solid rgba(var(--pc),0.35)' : 'none',
+        borderLeft: leftBorder,
         borderRadius: 14, padding: '11px 14px',
         opacity: card.done && !isNextUp ? 0.45 : 1, transition: 'opacity 0.2s',
         boxShadow: isNextUp && !card.done ? '0 0 0 3px rgba(var(--rc),0.10)' : 'none',
@@ -381,7 +389,7 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate =
           </div>
         </div>
 
-        <IconBubble iconIdx={card.iconIdx} size={30} />
+        <IconBubble iconIdx={card.iconIdx} size={38} />
 
         {/* Label area — tap to edit (non-routine), or inline rename in edit mode */}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1301,7 +1309,9 @@ export default function TodayPage() {
         user_id: uid, date: viewDate, sections, energy, intention,
         tasks: quickTasks, priorities,
         ...(viewDate === TODAY ? { water_glasses: waterGlasses, affirmation } : {}),
-      }, { onConflict: 'user_id,date' }).then(() => {})
+      }, { onConflict: 'user_id,date' }).then(() => {
+        window.dispatchEvent(new CustomEvent('haven-ctx-refresh'))
+      })
     }, 1000)
     return () => clearTimeout(timer)
   }, [sections, energy, intention, quickTasks, priorities, waterGlasses, affirmation, loaded, viewDate])
@@ -1387,11 +1397,21 @@ export default function TodayPage() {
   const isViewingPast  = viewDate < TODAY
   const isReadOnly     = !isViewingToday
 
-  // Next-up card: first incomplete card at or after currentMins
+  // Next-up card: card currently in progress, else next upcoming, else most recent past
   const nextUpCardId = useMemo(() => {
     const all = sections.flatMap(s => s.cards).filter(c => !c.done)
-    const future = all.filter(c => (timeToMinutes(c.time) ?? 0) >= currentMins)
-    if (future.length) return future.reduce((a, b) => (timeToMinutes(a.time) ?? 0) <= (timeToMinutes(b.time) ?? 0) ? a : b).id
+    // Priority 1: card whose time window contains currentMins
+    const inProgress = all.find(c => {
+      const start = timeToMinutes(c.time)
+      if (start === null) return false
+      const end = start + (c.dur > 0 ? c.dur : 30)
+      return start <= currentMins && currentMins < end
+    })
+    if (inProgress) return inProgress.id
+    // Priority 2: next card that hasn't started yet
+    const upcoming = all.filter(c => (timeToMinutes(c.time) ?? 0) > currentMins)
+    if (upcoming.length) return upcoming.reduce((a, b) => (timeToMinutes(a.time) ?? 0) <= (timeToMinutes(b.time) ?? 0) ? a : b).id
+    // Priority 3: most recently started card (all are past)
     if (all.length) return all.reduce((a, b) => (timeToMinutes(a.time) ?? 0) >= (timeToMinutes(b.time) ?? 0) ? a : b).id
     return null
   }, [sections, currentMins])
@@ -1681,7 +1701,7 @@ export default function TodayPage() {
         <MorningFlow initialWake={morningInitialWake} yesterdayIntention={yesterdayIntention} onDone={handleMorningFlowDone} />
       )}
 
-      <div className="min-h-screen pb-28">
+      <div className="min-h-screen pb-28 page-enter">
         <TopNav />
         <main className="page-main" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 80px)' }}>
           <div style={{ paddingTop: 80 }}>
@@ -1885,12 +1905,66 @@ export default function TodayPage() {
 
             {/* ── Energy ── */}
             {(() => {
-              const ENERGY_OPTS = [
-                { level: 'high'   as const, Icon: Sun,  accent: '#b8922a', bg: 'rgba(200,168,50,0.14)',  pill: 'rgba(200,168,50,0.1)'  },
-                { level: 'medium' as const, Icon: Star, accent: '#4868a8', bg: 'rgba(var(--pc),0.2)',  pill: 'rgba(var(--pc),0.12)'},
-                { level: 'low'    as const, Icon: Moon, accent: '#7858a8', bg: 'rgba(168,148,208,0.18)', pill: 'rgba(168,148,208,0.1)' },
+              type EnergyOpt = { level: 'high' | 'medium' | 'low'; accent: string; bg: string; label: string; icon: React.ReactNode }
+              const SunIcon = (
+                <svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="#b8922a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="5" fill="rgba(200,168,50,0.18)" />
+                  <line x1="12" y1="2" x2="12" y2="4.5" />
+                  <line x1="12" y1="19.5" x2="12" y2="22" />
+                  <line x1="2" y1="12" x2="4.5" y2="12" />
+                  <line x1="19.5" y1="12" x2="22" y2="12" />
+                  <line x1="4.93" y1="4.93" x2="6.76" y2="6.76" />
+                  <line x1="17.24" y1="17.24" x2="19.07" y2="19.07" />
+                  <line x1="4.93" y1="19.07" x2="6.76" y2="17.24" />
+                  <line x1="17.24" y1="6.76" x2="19.07" y2="4.93" />
+                </svg>
+              )
+              const WaveIcon = (
+                <svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="#6878b8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 12 Q5 8 8 12 Q11 16 14 12 Q17 8 20 12 Q21.5 14 22 12" />
+                  <path d="M4 15 Q6 13 8 15" strokeOpacity="0.45" />
+                </svg>
+              )
+              const MoonIcon = (
+                <svg viewBox="0 0 24 24" width={24} height={24} fill="rgba(168,148,208,0.18)" stroke="#7858a8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+              )
+              const SunIconSm = (
+                <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="#b8922a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="5" fill="rgba(200,168,50,0.18)" />
+                  <line x1="12" y1="2" x2="12" y2="4.5" />
+                  <line x1="12" y1="19.5" x2="12" y2="22" />
+                  <line x1="2" y1="12" x2="4.5" y2="12" />
+                  <line x1="19.5" y1="12" x2="22" y2="12" />
+                  <line x1="4.93" y1="4.93" x2="6.76" y2="6.76" />
+                  <line x1="17.24" y1="17.24" x2="19.07" y2="19.07" />
+                  <line x1="4.93" y1="19.07" x2="6.76" y2="17.24" />
+                  <line x1="17.24" y1="6.76" x2="19.07" y2="4.93" />
+                </svg>
+              )
+              const WaveIconSm = (
+                <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="#6878b8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 12 Q5 8 8 12 Q11 16 14 12 Q17 8 20 12 Q21.5 14 22 12" />
+                  <path d="M4 15 Q6 13 8 15" strokeOpacity="0.45" />
+                </svg>
+              )
+              const MoonIconSm = (
+                <svg viewBox="0 0 24 24" width={20} height={20} fill="rgba(168,148,208,0.18)" stroke="#7858a8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+              )
+              const ENERGY_OPTS: EnergyOpt[] = [
+                { level: 'high',   accent: '#b8922a', bg: 'rgba(200,168,50,0.14)',  label: 'high',   icon: SunIcon  },
+                { level: 'medium', accent: '#6878b8', bg: 'rgba(var(--pc),0.18)',   label: 'medium', icon: WaveIcon },
+                { level: 'low',    accent: '#7858a8', bg: 'rgba(168,148,208,0.18)', label: 'low',    icon: MoonIcon },
               ]
-              const selected = ENERGY_OPTS.find(o => o.level === energy)
+              const ENERGY_OPTS_SM: (EnergyOpt & { iconSm: React.ReactNode })[] = [
+                { level: 'high',   accent: '#b8922a', bg: 'rgba(200,168,50,0.14)',  label: 'high',   icon: SunIcon,  iconSm: SunIconSm  },
+                { level: 'medium', accent: '#6878b8', bg: 'rgba(var(--pc),0.18)',   label: 'medium', icon: WaveIcon, iconSm: WaveIconSm },
+                { level: 'low',    accent: '#7858a8', bg: 'rgba(168,148,208,0.18)', label: 'low',    icon: MoonIcon, iconSm: MoonIconSm },
+              ]
+              const selected = ENERGY_OPTS_SM.find(o => o.level === energy)
               return (
                 <div style={{ background: 'var(--glass)', backdropFilter: 'blur(16px)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selected ? 10 : 12 }}>
@@ -1902,19 +1976,19 @@ export default function TodayPage() {
                   {selected ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
                       <div style={{ width: 36, height: 36, borderRadius: 12, background: selected.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <selected.Icon size={18} color={selected.accent} strokeWidth={1.8} />
+                        {selected.iconSm}
                       </div>
-                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: selected.accent, fontWeight: 300 }}>{selected.level} energy</span>
+                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: selected.accent, fontWeight: 300 }}>{selected.label} energy</span>
                     </div>
                   ) : isReadOnly ? (
                     <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'rgba(var(--mc),0.35)', padding: '4px 0' }}>not recorded</div>
                   ) : (
                     <div style={{ display: 'flex', gap: 8 }}>
-                      {ENERGY_OPTS.map(({ level, Icon, accent, bg }) => (
+                      {ENERGY_OPTS.map(({ level, accent, bg, label, icon }) => (
                         <button key={level} onClick={() => setEnergy(level)}
-                          style={{ flex: 1, padding: '12px 6px', borderRadius: 13, border: 'none', background: bg, fontFamily: 'DM Sans, sans-serif', fontSize: 11.5, fontWeight: 600, color: accent, cursor: 'pointer', transition: 'all 0.2s', textAlign: 'center' }}>
-                          <Icon size={18} color={accent} strokeWidth={1.8} style={{ display: 'block', margin: '0 auto 5px' }} />
-                          {level}
+                          style={{ flex: 1, padding: '18px 8px', borderRadius: 16, border: 'none', background: bg, cursor: 'pointer', transition: 'all 0.2s', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
+                          {icon}
+                          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: accent }}>{label}</span>
                         </button>
                       ))}
                     </div>
@@ -1946,7 +2020,7 @@ export default function TodayPage() {
             {runningLate && isViewingToday && !celebrated && (
               <div style={{ background: 'rgba(var(--rc),0.07)', border: '1px solid rgba(var(--rc),0.18)', borderRadius: 12, padding: '10px 14px', marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 13 }}>⏰</span>
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--rose)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                   <span style={{ fontSize: 12, color: 'var(--rose)', fontWeight: 500, fontFamily: 'DM Sans,sans-serif' }}>running behind — reschedule?</span>
                 </div>
                 <button
@@ -2175,7 +2249,9 @@ export default function TodayPage() {
               <FocusTimer />
               <Link href="/breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18, padding: '13px 18px', textDecoration: 'none', marginBottom: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ fontSize: 18, opacity: 0.8 }}>🌬</span>
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(var(--pc),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="rgba(var(--pc),0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22a7 7 0 0 1-7-7c0-2 1-3.9 3-5.5s3.5-4 3.5-6.5a3.5 3.5 0 0 1 7 0c0 2.5 1.5 4.9 3.5 6.5s3 3.5 3 5.5a7 7 0 0 1-7 7z"/></svg>
+                  </div>
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>breathe</div>
                     <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>box · 4-7-8 · physiological sigh</div>

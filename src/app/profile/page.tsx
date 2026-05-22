@@ -18,6 +18,7 @@ import { ICONS } from '@/lib/icons'
 import { tryCreateClient } from '@/lib/supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { requestAndSubscribe, getExistingSubscription, unsubscribeFromPush, notificationPermission } from '@/lib/push'
+import { useDailyContext } from '@/lib/dailyContext'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const DEFAULT_EVENING_CUTOFF = 21 * 60 + 30
@@ -51,6 +52,14 @@ interface DayEntry {
   tasksTotal: number
   morningDone: boolean
   eveningDone: boolean
+}
+
+interface WeekStat {
+  date: string
+  intention: string | null
+  energy: string | null
+  tasksDone: number
+  tasksTotal: number
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -373,6 +382,7 @@ export default function ProfilePage() {
 function ProfilePageContent() {
   const searchParams = useSearchParams()
   const backHref = searchParams.get('from') ?? '/today'
+  const { affirmation } = useDailyContext()
 
   const [email,         setEmail]         = useState('')
   const [displayName,   setDisplayName]   = useState('')
@@ -390,6 +400,7 @@ function ProfilePageContent() {
   const [habits,        setHabits]        = useState<Habit[]>([])
   const [dayLog,        setDayLog]        = useState<DayEntry[]>([])
   const [moodData,      setMoodData]      = useState<{ date: string; mood: string | null; energy: string | null }[]>([])
+  const [weekStats,     setWeekStats]     = useState<WeekStat[]>([])
   const [routineModal,  setRoutineModal]  = useState<RoutineModal>(null)
   const [habitModal,    setHabitModal]    = useState<HabitModal>(null)
   const [saved,         setSaved]         = useState(false)
@@ -489,6 +500,32 @@ function ProfilePageContent() {
         })
         .filter(e => e.tasksDone > 0 || e.energy || e.intention))
     }
+
+    // Load week-in-review data (past 7 days)
+    const weekStart = (() => {
+      const d = new Date(); d.setDate(d.getDate() - 6)
+      return d.toISOString().split('T')[0]
+    })()
+    const { data: weekData } = await sb.from('schedules')
+      .select('date, intention, energy, sections')
+      .eq('user_id', user.id)
+      .gte('date', weekStart)
+      .order('date', { ascending: false })
+    if (weekData) {
+      setWeekStats((weekData as { date: string; intention: string | null; energy: string | null; sections: unknown }[])
+        .map(r => {
+          const secs = (r.sections as { id: string; cards: { done: boolean }[] }[] | null) ?? []
+          const allCards = secs.flatMap(s => s.cards ?? [])
+          return {
+            date: r.date,
+            intention: r.intention,
+            energy: r.energy,
+            tasksDone: allCards.filter(c => c.done).length,
+            tasksTotal: allCards.length,
+          }
+        }))
+    }
+
     setHistoryReady(true)
   }
 
@@ -613,7 +650,7 @@ function ProfilePageContent() {
   return (
     <>
       <TopNav />
-      <div className="min-h-screen pb-28">
+      <div className="min-h-screen pb-28 page-enter">
         <main className="page-main" style={{ maxWidth: 430, margin: '0 auto', padding: 'calc(env(safe-area-inset-top,0px) + 80px) 22px 48px' }}>
 
           {/* Back link + saved indicator */}
@@ -667,6 +704,51 @@ function ProfilePageContent() {
               <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{email}</div>
             </div>
           </div>
+
+          {/* ── Affirmation ── */}
+          {affirmation && (
+            <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
+              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'rgba(var(--mc),0.50)', letterSpacing: '0.3px' }}>
+                {affirmation}
+              </div>
+            </div>
+          )}
+
+          {/* ── Week in review ── */}
+          {weekStats.length > 0 && (
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
+              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 16 }}>this week</div>
+
+              {/* 7-day completion grid */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
+                {weekStats.map(day => {
+                  const pct = day.tasksTotal > 0 ? day.tasksDone / day.tasksTotal : 0
+                  const d = new Date(day.date + 'T00:00:00')
+                  const dayLabel = ['su','mo','tu','we','th','fr','sa'][d.getDay()]
+                  return (
+                    <div key={day.date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                      <div style={{ width: '100%', aspectRatio: '1', borderRadius: 8, background: pct > 0.8 ? 'var(--sage)' : pct > 0.5 ? 'rgba(var(--rc),0.35)' : pct > 0 ? 'rgba(var(--rc),0.15)' : 'rgba(var(--rc),0.06)' }} />
+                      <span style={{ fontSize: 8, color: 'var(--soft)', opacity: 0.6, fontFamily: 'DM Sans, sans-serif' }}>{dayLabel}</span>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Summary stats */}
+              <div style={{ display: 'flex', gap: 8 }}>
+                {[
+                  { label: 'avg tasks done', value: weekStats.length ? `${Math.round(weekStats.reduce((s, d) => s + (d.tasksTotal > 0 ? d.tasksDone / d.tasksTotal : 0), 0) / weekStats.length * 100)}%` : '—' },
+                  { label: 'days with intention', value: `${weekStats.filter(d => d.intention).length}` },
+                  { label: 'energy logged', value: `${weekStats.filter(d => d.energy).length}d` },
+                ].map(stat => (
+                  <div key={stat.label} style={{ flex: 1, background: 'rgba(var(--rc),0.05)', borderRadius: 12, padding: '10px 12px' }}>
+                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--plum)', fontWeight: 300 }}>{stat.value}</div>
+                    <div style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.7, fontFamily: 'DM Sans, sans-serif', marginTop: 2, lineHeight: 1.3 }}>{stat.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* ── Mood / Energy chart ── */}
           {moodData.length > 0 && <MoodEnergyChart data={moodData} />}

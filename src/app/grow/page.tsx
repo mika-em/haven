@@ -176,6 +176,63 @@ function dueDateLabel(dueDate: string): { text: string; overdue: boolean } {
   return { text: `in ${Math.ceil(diff / 7)}w`, overdue: false }
 }
 
+// ── Milestone card ────────────────────────────────────────────────────────────
+
+const STREAK_MILESTONES = [3, 7, 14, 30]
+
+function MilestoneCard({ habit, onDismiss }: { habit: { id: string; name: string; streak: number }; onDismiss: () => void }) {
+  const milestone = STREAK_MILESTONES.find(m => habit.streak === m)
+  if (!milestone) return null
+  const labels: Record<number, string> = { 3: 'three days', 7: 'one week', 14: 'two weeks', 30: 'one month' }
+  return (
+    <div style={{
+      background: 'linear-gradient(135deg, rgba(var(--bc),0.4), rgba(var(--mc),0.2))',
+      border: '1px solid rgba(var(--rc),0.2)',
+      borderRadius: 18, padding: '14px 18px',
+      display: 'flex', alignItems: 'center', gap: 12,
+      marginBottom: 8, position: 'relative',
+    }}>
+      <div style={{ width: 40, height: 40, borderRadius: 14, background: 'rgba(var(--rc),0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="var(--rose)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
+        </svg>
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--rose)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.3px' }}>{labels[milestone]} streak</div>
+        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', marginTop: 2 }}>{habit.name}</div>
+      </div>
+      <button onClick={onDismiss} style={{ width: 24, height: 24, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  )
+}
+
+// ── Illustrated empty state ────────────────────────────────────────────────────
+
+function EmptyState({ message, sub }: { message: string; sub?: string }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 16px', opacity: 0.7 }}>
+      <svg width={56} height={64} viewBox="0 0 56 64" fill="none" style={{ marginBottom: 12, color: 'var(--soft)' }}>
+        {/* Stem */}
+        <path d="M28 60 Q26 40 28 20 Q30 10 28 2" stroke="currentColor" strokeWidth="1.2" fill="none" opacity="0.5"/>
+        {/* Left leaf */}
+        <path d="M28 40 Q16 32 18 44 Q24 48 28 40Z" stroke="currentColor" strokeWidth="1" fill="currentColor" fillOpacity="0.12" opacity="0.6"/>
+        {/* Right leaf */}
+        <path d="M28 28 Q40 20 38 32 Q32 36 28 28Z" stroke="currentColor" strokeWidth="1" fill="currentColor" fillOpacity="0.12" opacity="0.6"/>
+        {/* Small top leaf */}
+        <path d="M28 14 Q36 8 34 18 Q30 20 28 14Z" stroke="currentColor" strokeWidth="1" fill="currentColor" fillOpacity="0.12" opacity="0.5"/>
+        {/* Ground dots */}
+        <circle cx="22" cy="62" r="1.5" fill="currentColor" opacity="0.25"/>
+        <circle cx="28" cy="63" r="2" fill="currentColor" opacity="0.2"/>
+        <circle cx="34" cy="62" r="1.5" fill="currentColor" opacity="0.25"/>
+      </svg>
+      <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', margin: 0, textAlign: 'center' }}>{message}</p>
+      {sub && <p style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.6, marginTop: 6, textAlign: 'center', fontFamily: 'DM Sans, sans-serif' }}>{sub}</p>}
+    </div>
+  )
+}
+
 // ── Shared small UI ───────────────────────────────────────────────────────────
 
 function EditToggle({ editing, onToggle }: { editing: boolean; onToggle: () => void }) {
@@ -247,11 +304,14 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
   const category  = item.category ?? 'other'
   const { sparkleKey, trigger } = useSparkle()
   const [completing, setCompleting] = useState(false)
+  const [blooming,   setBlooming]   = useState(false)
 
   function handleComplete() {
     if (done || completing) return
     trigger()
     setCompleting(true)
+    setBlooming(true)
+    setTimeout(() => setBlooming(false), 500)
     onToggleDone()
   }
 
@@ -280,6 +340,7 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
         </div>
       ) : (
         <div style={{ position: 'relative', flexShrink: 0 }}>
+          <style>{`@keyframes bloomRipple { 0% { transform: scale(0.8); opacity: 0.8; } 50% { transform: scale(1.4); opacity: 0.3; } 100% { transform: scale(2.0); opacity: 0; } }`}</style>
           <button
             onClick={handleComplete}
             disabled={showDoneState}
@@ -301,6 +362,9 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
             )}
             {showDoneState ? 'done' : 'complete'}
           </button>
+          {blooming && (
+            <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'rgba(var(--rc),0.25)', animation: 'bloomRipple 0.5s ease-out forwards', pointerEvents: 'none' }} />
+          )}
           <SparkleParticles sparkleKey={sparkleKey} />
         </div>
       )}
@@ -540,9 +604,10 @@ export default function GrowPage() {
   const [readStatus,  setReadStatus]  = useState<ReadStatus>('want')
   const [readNote,    setReadNote]    = useState('')
 
-  const [reflection,        setReflection]        = useState('')
-  const [reflectionLoading, setReflectionLoading] = useState(false)
-  const [loaded,            setLoaded]            = useState(false)
+  const [reflection,          setReflection]          = useState('')
+  const [reflectionLoading,   setReflectionLoading]   = useState(false)
+  const [loaded,              setLoaded]              = useState(false)
+  const [dismissedMilestones, setDismissedMilestones] = useState<Set<string>>(new Set())
   const { toast, showToast } = useToast()
 
 
@@ -803,7 +868,7 @@ export default function GrowPage() {
     <>
       <style>{`@keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }`}</style>
 
-      <div className="min-h-screen pb-28">
+      <div className="min-h-screen pb-28 page-enter">
         <TopNav />
         <main className="page-main">
 
@@ -843,17 +908,28 @@ export default function GrowPage() {
             action={<EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />}
           />
           {intents.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>what do you want to grow toward this month? set your first intention.</p>
-          ) : intents.map(item => (
-            <IntentionRow
-              key={item.id} item={item} editing={intentsEditing}
-              onEdit={() => openModal({ type: 'edit-intent', item })}
-              onDelete={() => deleteGrowItem(item.id, false)}
-              onToggleMilestone={mId => toggleMilestone(item.id, mId)}
-              onAddMilestone={label => addMilestone(item.id, label)}
-              onDeleteMilestone={mId => deleteMilestone(item.id, mId)}
-            />
-          ))}
+            <EmptyState message="what do you want to grow toward this month?" sub="set your first intention" />
+          ) : intents.map(item => {
+            const doneSteps = (item.milestones ?? []).filter(m => m.done).length
+            return (
+              <div key={item.id}>
+                {!dismissedMilestones.has(`${item.id}-${doneSteps}`) && (
+                  <MilestoneCard
+                    habit={{ id: item.id, name: item.label, streak: doneSteps }}
+                    onDismiss={() => setDismissedMilestones(prev => new Set([...prev, `${item.id}-${doneSteps}`]))}
+                  />
+                )}
+                <IntentionRow
+                  item={item} editing={intentsEditing}
+                  onEdit={() => openModal({ type: 'edit-intent', item })}
+                  onDelete={() => deleteGrowItem(item.id, false)}
+                  onToggleMilestone={mId => toggleMilestone(item.id, mId)}
+                  onAddMilestone={label => addMilestone(item.id, label)}
+                  onDeleteMilestone={mId => deleteMilestone(item.id, mId)}
+                />
+              </div>
+            )
+          })}
           <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />
 
           {/* ── What I'm working on ── */}
@@ -883,9 +959,7 @@ export default function GrowPage() {
                 </p>
               </div>
             ) : (
-              <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px', opacity: 0.7 }}>
-                nothing in {learnFilter} yet
-              </p>
+              <EmptyState message={`nothing in ${learnFilter} yet`} />
             )
           ) : activeLearn.map(item => (
             <LearnItemRow
@@ -934,9 +1008,10 @@ export default function GrowPage() {
             })}
           </div>
           {filteredReading.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
-              {readFilter === 'all' ? 'your reading list is empty — add a book, article, or anything worth your time.' : readFilter === 'want' ? "nothing on the want-to-read list yet — add what's calling to you" : readFilter === 'reading' ? "you're not actively reading anything — start something" : "nothing marked as finished yet — keep going"}
-            </p>
+            <EmptyState
+              message={readFilter === 'all' ? 'your reading list is empty' : readFilter === 'want' ? "nothing on the want-to-read list yet" : readFilter === 'reading' ? "not actively reading anything" : "nothing marked as finished yet"}
+              sub={readFilter === 'all' ? 'add a book, article, or anything worth your time' : readFilter === 'want' ? "add what's calling to you" : readFilter === 'reading' ? 'start something' : 'keep going'}
+            />
           ) : filteredReading.map(item => (
             <ReadingItemRow
               key={item.id} item={item} editing={readEditing}
@@ -958,7 +1033,7 @@ export default function GrowPage() {
             }
           />
           {thisWeekWins.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>every step forward counts — what did you do well this week?</p>
+            <EmptyState message="every step forward counts" sub="what did you do well this week?" />
           ) : [...thisWeekWins].reverse().map(w => (
             <WinRow key={w.id} win={w} editing={winsEditing} onDelete={() => deleteWin(w.id)} />
           ))}

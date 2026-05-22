@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import LoadingScreen from '@/components/ui/LoadingScreen'
+import PageBg from '@/components/ui/PageBg'
+import { DailyContextProvider } from '@/lib/dailyContext'
 import { getTheme, applyTheme } from '@/lib/theme'
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -13,7 +15,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       {!ready && <LoadingScreen onDone={() => setReady(true)} />}
-      {children}
+      <PageBg />
+      <DailyContextProvider>
+        {children}
+      </DailyContextProvider>
     </>
   )
 }
