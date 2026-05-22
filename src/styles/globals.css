@@ -177,6 +177,61 @@ html[data-theme="dark"] .bg-haven {
   html:not([data-theme="light"])[data-color="bloom"] { --rose: #B89AE0; --mauve: #9878C8; --soft: #A888CC; --rc: 184,154,224; --mc: 152,120,200; --bc: 196,178,232; }
 }
 
+/* ── Dynamic background per color theme ─────────────────────────────────── */
+
+[data-color="sage"] .bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(140,200,140,0.40) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(168,208,168,0.20) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 10%, rgba(200,220,160,0.16) 0%, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, rgba(120,180,120,0.18) 0%, transparent 45%),
+    #F0F7F0;
+}
+[data-color="ocean"] .bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(140,190,220,0.42) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(160,200,230,0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 10%, rgba(140,210,200,0.14) 0%, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, rgba(120,170,210,0.18) 0%, transparent 45%),
+    #EEF5FA;
+}
+[data-color="bloom"] .bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(200,170,230,0.40) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(180,170,220,0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 10%, rgba(210,190,240,0.16) 0%, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, rgba(190,160,220,0.18) 0%, transparent 45%),
+    #F5F0FC;
+}
+
+/* Dark + theme backgrounds */
+[data-theme="dark"][data-color="sage"] .bg-haven,
+@media (prefers-color-scheme: dark) { html:not([data-theme="light"])[data-color="sage"] .bg-haven {} }
+
+[data-theme="dark"][data-color="sage"] .bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(70,110,70,0.42) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(50,80,50,0.24) 0%, transparent 55%),
+    #141A14;
+}
+[data-theme="dark"][data-color="ocean"] .bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(48,90,120,0.42) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(40,70,100,0.24) 0%, transparent 55%),
+    #121820;
+}
+[data-theme="dark"][data-color="bloom"] .bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(90,60,130,0.42) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(70,50,110,0.24) 0%, transparent 55%),
+    #16121C;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"])[data-color="sage"]  .bg-haven { background: radial-gradient(ellipse at 15% 15%, rgba(70,110,70,0.42) 0%, transparent 55%), radial-gradient(ellipse at 85% 85%, rgba(50,80,50,0.24) 0%, transparent 55%), #141A14; }
+  html:not([data-theme="light"])[data-color="ocean"] .bg-haven { background: radial-gradient(ellipse at 15% 15%, rgba(48,90,120,0.42) 0%, transparent 55%), radial-gradient(ellipse at 85% 85%, rgba(40,70,100,0.24) 0%, transparent 55%), #121820; }
+  html:not([data-theme="light"])[data-color="bloom"] .bg-haven { background: radial-gradient(ellipse at 15% 15%, rgba(90,60,130,0.42) 0%, transparent 55%), radial-gradient(ellipse at 85% 85%, rgba(70,50,110,0.24) 0%, transparent 55%), #16121C; }
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar { width: 0px; }
 

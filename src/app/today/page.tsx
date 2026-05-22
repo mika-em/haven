@@ -1795,7 +1795,7 @@ export default function TodayPage() {
               </div>
               <WaterTracker glasses={waterGlasses} goal={WATER_GOAL} onAdd={addWater} onRemove={removeWater} />
               <FocusTimer />
-              <Link href="/self#breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18, padding: '13px 18px', textDecoration: 'none', marginBottom: 10 }}>
+              <Link href="/breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18, padding: '13px 18px', textDecoration: 'none', marginBottom: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <span style={{ fontSize: 18, opacity: 0.8 }}>🌬</span>
                   <div>

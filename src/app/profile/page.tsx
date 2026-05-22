@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import BottomNav from '@/components/layout/BottomNav'
 import TopNav from '@/components/layout/TopNav'
+import { getColorTheme, setColorTheme, type ColorTheme } from '@/lib/theme'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import {
@@ -772,6 +773,45 @@ function ProfilePageContent() {
                 }}
                 style={{ background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
               />
+            </div>
+          </div>
+
+          {/* ── Appearance ── */}
+          <div style={{ marginBottom: 32 }}>
+            <SectionLabel eyebrow="appearance" title="theme & colour" />
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '16px 18px' }}>
+              {(() => {
+                const themes: { id: ColorTheme; label: string; color: string; desc: string }[] = [
+                  { id: 'haven', label: 'haven',  color: '#C47880', desc: 'rose & mauve' },
+                  { id: 'sage',  label: 'sage',   color: '#6B9E78', desc: 'earthy greens' },
+                  { id: 'ocean', label: 'ocean',  color: '#4A8EB0', desc: 'blue & teal' },
+                  { id: 'bloom', label: 'bloom',  color: '#9878C8', desc: 'lavender & plum' },
+                ]
+                const [active, setActive] = [getColorTheme(), (c: ColorTheme) => { setColorTheme(c); window.location.reload() }]
+                return (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    {themes.map(t => (
+                      <button
+                        key={t.id}
+                        onClick={() => setActive(t.id)}
+                        style={{
+                          background: active === t.id ? `${t.color}22` : 'transparent',
+                          border: `1.5px solid ${active === t.id ? t.color : 'var(--line)'}`,
+                          borderRadius: 12, padding: '10px 12px', cursor: 'pointer',
+                          textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10,
+                          transition: 'all 0.15s',
+                        }}
+                      >
+                        <div style={{ width: 18, height: 18, borderRadius: '50%', background: t.color, flexShrink: 0 }} />
+                        <div>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: active === t.id ? t.color : 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>{t.label}</div>
+                          <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>{t.desc}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )
+              })()}
             </div>
           </div>
 
