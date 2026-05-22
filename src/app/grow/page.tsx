@@ -581,7 +581,6 @@ export default function GrowPage() {
   const [intentsEditing,      setIntentsEditing]      = useState(false)
   const [readEditing,         setReadEditing]         = useState(false)
   const [learnFilter,         setLearnFilter]         = useState<GrowCategory | 'all'>('all')
-  const [readFilter,          setReadFilter]          = useState<ReadStatus | 'all'>('all')
   const [showCompletedLearn,  setShowCompletedLearn]  = useState(false)
   const [showWinsHistory,     setShowWinsHistory]     = useState(false)
 
@@ -855,7 +854,6 @@ export default function GrowPage() {
   const filteredLearn    = learnFilter === 'all' ? learn   : learn.filter(l => l.category === learnFilter)
   const activeLearn      = filteredLearn.filter(item => (item.stage ?? 'exploring') !== 'done')
   const completedLearn   = learn.filter(item => (item.stage ?? 'exploring') === 'done')
-  const filteredReading  = readFilter  === 'all' ? reading : reading.filter(r => r.status  === readFilter)
   const monday           = getMondayOfWeek()
   const thisWeekWins     = wins.filter(w => w.date && w.date >= monday)
   const pastWins         = wins.filter(w => !w.date || w.date < monday)
@@ -996,30 +994,36 @@ export default function GrowPage() {
             title="reading list"
             action={<EditToggle editing={readEditing} onToggle={() => setReadEditing(e => !e)} />}
           />
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
-            {(['all', 'want', 'reading', 'done'] as const).map(s => {
-              const active = readFilter === s
-              const sStyle = s !== 'all' ? READ_STATUS_STYLE[s] : null
-              return (
-                <button key={s} onClick={() => setReadFilter(s)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (sStyle?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (sStyle?.bg ?? 'rgba(var(--bc),0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (sStyle?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-                  {s === 'all' ? 'all' : sStyle!.label}
-                </button>
-              )
-            })}
-          </div>
-          {filteredReading.length === 0 ? (
-            <EmptyState
-              message={readFilter === 'all' ? 'your reading list is empty' : readFilter === 'want' ? "nothing on the want-to-read list yet" : readFilter === 'reading' ? "not actively reading anything" : "nothing marked as finished yet"}
-              sub={readFilter === 'all' ? 'add a book, article, or anything worth your time' : readFilter === 'want' ? "add what's calling to you" : readFilter === 'reading' ? 'start something' : 'keep going'}
-            />
-          ) : filteredReading.map(item => (
-            <ReadingItemRow
-              key={item.id} item={item} editing={readEditing}
-              onEdit={() => openModal({ type: 'edit-read', item })}
-              onDelete={() => deleteReading(item.id)}
-              onAdvanceStatus={() => advanceReadStatus(item.id)}
-            />
-          ))}
+          {reading.length === 0 ? (
+            <EmptyState message="your reading list is empty" sub="add a book, article, or anything worth your time" />
+          ) : (
+            <>
+              {reading.filter(r => r.status === 'reading').length > 0 && (
+                <>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: READ_STATUS_STYLE.reading.color, marginBottom: 6, marginTop: 2 }}>reading now</div>
+                  {reading.filter(r => r.status === 'reading').map(item => (
+                    <ReadingItemRow key={item.id} item={item} editing={readEditing} onEdit={() => openModal({ type: 'edit-read', item })} onDelete={() => deleteReading(item.id)} onAdvanceStatus={() => advanceReadStatus(item.id)} />
+                  ))}
+                </>
+              )}
+              {reading.filter(r => r.status === 'want').length > 0 && (
+                <>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6, marginTop: reading.filter(r => r.status === 'reading').length > 0 ? 12 : 2 }}>want to read</div>
+                  {reading.filter(r => r.status === 'want').map(item => (
+                    <ReadingItemRow key={item.id} item={item} editing={readEditing} onEdit={() => openModal({ type: 'edit-read', item })} onDelete={() => deleteReading(item.id)} onAdvanceStatus={() => advanceReadStatus(item.id)} />
+                  ))}
+                </>
+              )}
+              {reading.filter(r => r.status === 'done').length > 0 && (
+                <>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: READ_STATUS_STYLE.done.color, marginBottom: 6, marginTop: reading.filter(r => r.status !== 'done').length > 0 ? 12 : 2 }}>done</div>
+                  {reading.filter(r => r.status === 'done').map(item => (
+                    <ReadingItemRow key={item.id} item={item} editing={readEditing} onEdit={() => openModal({ type: 'edit-read', item })} onDelete={() => deleteReading(item.id)} onAdvanceStatus={() => advanceReadStatus(item.id)} />
+                  ))}
+                </>
+              )}
+            </>
+          )}
           <DashedAddBtn label="+ add to reading list" onClick={() => openModal({ type: 'add-read' })} />
 
           {/* ── Small wins ── */}

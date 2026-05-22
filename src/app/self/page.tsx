@@ -1510,7 +1510,7 @@ export default function SelfPage() {
           <Link href="/breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, textDecoration: 'none' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(var(--pc),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="rgba(var(--pc),0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22a7 7 0 0 1-7-7c0-2 1-3.9 3-5.5s3.5-4 3.5-6.5a3.5 3.5 0 0 1 7 0c0 2.5 1.5 4.9 3.5 6.5s3 3.5 3 5.5a7 7 0 0 1-7 7z"/></svg>
+                <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="rgba(var(--pc),0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2"/><path d="M14.83 14.83A2.5 2.5 0 1 0 16.5 12H2"/><path d="M9.59 19.41A2 2 0 1 0 11 16H2"/></svg>
               </div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>breathe</div>

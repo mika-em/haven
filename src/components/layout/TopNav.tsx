@@ -24,12 +24,6 @@ function isDarkActive(theme: Theme): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 
-function energyDotColor(energy: 'high' | 'medium' | 'low'): string {
-  if (energy === 'high')   return '#b8922a'
-  if (energy === 'medium') return 'rgba(var(--pc),0.9)'
-  return 'rgba(168,148,208,0.9)'
-}
-
 export default function TopNav() {
   const [dateStr, setDateStr] = useState('')
   const [authed,  setAuthed]  = useState(false)
@@ -40,7 +34,7 @@ export default function TopNav() {
   const router   = useRouter()
   const pathname = usePathname()
 
-  const { intention, energy } = useDailyContext()
+  const { intention } = useDailyContext()
 
   useEffect(() => {
     const now = new Date()
@@ -139,18 +133,6 @@ export default function TopNav() {
         </span>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          {/* Energy dot */}
-          {energy !== null && (
-            <span style={{
-              display: 'inline-block',
-              width: 7, height: 7,
-              borderRadius: '50%',
-              background: energyDotColor(energy),
-              marginRight: 4,
-              flexShrink: 0,
-            }} />
-          )}
-
           {/* Dark mode toggle — always visible */}
           <button
             onClick={handleThemeToggle}
@@ -209,14 +191,13 @@ export default function TopNav() {
                 {authed ? (
                   <>
                     <button
-                      onClick={() => { setMenuOpen(false); router.push(`/profile?from=${encodeURIComponent(pathname)}`) }}
+                      onClick={() => { setMenuOpen(false); router.push('/self') }}
                       style={menuBtnStyle}
                     >
                       <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                        <circle cx="12" cy="7" r="4"/>
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
                       </svg>
-                      my profile
+                      check in
                     </button>
 
                     {divider}

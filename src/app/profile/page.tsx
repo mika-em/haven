@@ -705,6 +705,28 @@ function ProfilePageContent() {
             </div>
           </div>
 
+          {/* ── Wellness tools ── */}
+          <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+            <a href="/self" style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '13px 14px', textDecoration: 'none' }}>
+              <div style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(var(--rc),0.10)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--rose)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>check in</div>
+                <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>mood · body · self</div>
+              </div>
+            </a>
+            <a href="/move" style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '13px 14px', textDecoration: 'none' }}>
+              <div style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(168,187,160,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="rgba(100,160,120,0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="5" r="2"/><path d="M12 7v6"/><path d="M8 14l4 4 4-4"/><path d="M7 9h2M15 9h2"/></svg>
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>movement</div>
+                <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>workouts · log</div>
+              </div>
+            </a>
+          </div>
+
           {/* ── Affirmation ── */}
           {affirmation && (
             <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>

@@ -218,14 +218,22 @@ function CheckButton({ done, onToggle }: { done: boolean; onToggle: () => void }
         onClick={handleToggle}
         className={popping ? 'check-pop' : ''}
         style={{
+          position: 'absolute', top: -8, left: -8,
+          width: 36, height: 36, borderRadius: '50%',
+          border: 'none', background: 'transparent',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          cursor: 'pointer',
+        }}
+      >
+        <div style={{
           width: 20, height: 20, borderRadius: '50%',
           border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(var(--rc),0.2)'}`,
           background: done ? 'var(--sage)' : 'transparent',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          cursor: 'pointer', transition: 'background 0.2s, border-color 0.2s',
-        }}
-      >
-        {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
+          transition: 'background 0.2s, border-color 0.2s',
+        }}>
+          {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
+        </div>
       </button>
       <SparkleParticles sparkleKey={sparkleKey} />
     </div>
@@ -1701,7 +1709,7 @@ export default function TodayPage() {
         <MorningFlow initialWake={morningInitialWake} yesterdayIntention={yesterdayIntention} onDone={handleMorningFlowDone} />
       )}
 
-      <div className="min-h-screen pb-28 page-enter">
+      <div className="min-h-screen pb-48 page-enter">
         <TopNav />
         <main className="page-main" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 80px)' }}>
           <div style={{ paddingTop: 80 }}>
@@ -2250,7 +2258,7 @@ export default function TodayPage() {
               <Link href="/breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18, padding: '13px 18px', textDecoration: 'none', marginBottom: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(var(--pc),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="rgba(var(--pc),0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22a7 7 0 0 1-7-7c0-2 1-3.9 3-5.5s3.5-4 3.5-6.5a3.5 3.5 0 0 1 7 0c0 2.5 1.5 4.9 3.5 6.5s3 3.5 3 5.5a7 7 0 0 1-7 7z"/></svg>
+                    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="rgba(var(--pc),0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2"/><path d="M14.83 14.83A2.5 2.5 0 1 0 16.5 12H2"/><path d="M9.59 19.41A2 2 0 1 0 11 16H2"/></svg>
                   </div>
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>breathe</div>

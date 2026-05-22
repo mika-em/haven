@@ -17,82 +17,42 @@ const TABS: { href: string; label: string; Icon: LucideIcon }[] = [
 const FG_ON  = 'rgba(var(--mc),0.85)'
 const FG_OFF = 'rgba(var(--mc),0.28)'
 
-function energyDotColor(energy: 'high' | 'medium' | 'low'): string {
-  if (energy === 'high')   return '#b8922a'
-  if (energy === 'medium') return 'rgba(var(--pc),0.9)'
-  return 'rgba(168,148,208,0.9)'
-}
-
 interface TodayIconProps {
   active: boolean
   completionPct: number
-  energy: 'high' | 'medium' | 'low' | null
   size: number
 }
 
-function TodayIcon({ active, completionPct, energy, size }: TodayIconProps) {
+function TodayIcon({ active, completionPct, size }: TodayIconProps) {
   const fg = active ? FG_ON : FG_OFF
 
-  if (completionPct <= 0 && energy === null) {
+  if (completionPct <= 0) {
     return <Sun size={size} color={fg} strokeWidth={1.7} />
   }
 
-  // SVG ring around the sun icon
-  const outerSize = size + 8  // 28 when size=20
+  const outerSize = size + 8
   const radius = (outerSize - 4) / 2
   const circumference = 2 * Math.PI * radius
   const dash = (completionPct / 100) * circumference
 
   return (
     <div style={{ position: 'relative', width: outerSize, height: outerSize, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      {completionPct > 0 && (
-        <svg
-          width={outerSize}
-          height={outerSize}
-          style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)' }}
-        >
-          {/* Track */}
-          <circle
-            cx={outerSize / 2}
-            cy={outerSize / 2}
-            r={radius}
-            fill="none"
-            stroke="var(--line)"
-            strokeWidth={1.5}
-          />
-          {/* Progress */}
-          <circle
-            cx={outerSize / 2}
-            cy={outerSize / 2}
-            r={radius}
-            fill="none"
-            stroke="var(--rose)"
-            strokeWidth={1.5}
-            strokeLinecap="round"
-            strokeDasharray={`${dash} ${circumference}`}
-          />
-        </svg>
-      )}
+      <svg
+        width={outerSize}
+        height={outerSize}
+        style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)' }}
+      >
+        <circle cx={outerSize / 2} cy={outerSize / 2} r={radius} fill="none" stroke="var(--line)" strokeWidth={1.5} />
+        <circle cx={outerSize / 2} cy={outerSize / 2} r={radius} fill="none" stroke="var(--rose)" strokeWidth={1.5} strokeLinecap="round" strokeDasharray={`${dash} ${circumference}`} />
+      </svg>
       <Sun size={size} color={fg} strokeWidth={1.7} />
-      {energy !== null && (
-        <span style={{
-          position: 'absolute',
-          top: 0,
-          right: 0,
-          width: 5,
-          height: 5,
-          borderRadius: '50%',
-          background: energyDotColor(energy),
-          display: 'block',
-        }} />
-      )}
     </div>
   )
 }
 
 export default function BottomNav() {
   const pathname = usePathname()
-  const { completionPct, energy } = useDailyContext()
+  const { completionPct } = useDailyContext()
 
   const tabs = TABS.map(tab => ({
     ...tab,
@@ -125,7 +85,7 @@ export default function BottomNav() {
               }}
             >
               {tab.href === '/today' ? (
-                <TodayIcon active={tab.active} completionPct={completionPct} energy={energy} size={18} />
+                <TodayIcon active={tab.active} completionPct={completionPct} size={18} />
               ) : (
                 <tab.Icon size={18} color={fg} strokeWidth={1.7} style={{ flexShrink: 0 }} />
               )}
@@ -164,7 +124,7 @@ export default function BottomNav() {
                 }}
               >
                 {tab.href === '/today' ? (
-                  <TodayIcon active={tab.active} completionPct={completionPct} energy={energy} size={20} />
+                  <TodayIcon active={tab.active} completionPct={completionPct} size={20} />
                 ) : (
                   <tab.Icon size={20} color={fg} strokeWidth={1.7} />
                 )}
