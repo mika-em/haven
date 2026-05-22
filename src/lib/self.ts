@@ -40,8 +40,8 @@ export interface Thought {
 export const MOOD_STYLE: Record<MoodId, { label: string; color: string; bg: string }> = {
   great: { label: 'great', color: '#487850',     bg: 'rgba(168,187,160,0.35)' },
   good:  { label: 'good',  color: '#987020',     bg: 'rgba(200,168,112,0.3)'  },
-  okay:  { label: 'okay',  color: '#4868a8',     bg: 'rgba(168,184,208,0.3)'  },
-  low:   { label: 'low',   color: '#b85868',     bg: 'rgba(238,200,200,0.4)'  },
+  okay:  { label: 'okay',  color: '#4868a8',     bg: 'rgba(var(--pc),0.3)'  },
+  low:   { label: 'low',   color: '#b85868',     bg: 'rgba(var(--bc),0.4)'  },
   rough: { label: 'rough', color: 'var(--soft)', bg: 'rgba(61,40,48,0.08)'    },
 }
 

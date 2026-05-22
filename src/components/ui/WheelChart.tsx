@@ -39,8 +39,8 @@ export default function WheelChart({
   return (
     <svg width={size} height={size} style={{ overflow: 'visible' }}>
       {/* Grid rings */}
-      <circle cx={C} cy={C} r={R}       fill="none" stroke="rgba(196,120,128,0.12)" strokeWidth="1" />
-      <circle cx={C} cy={C} r={R * 0.5} fill="none" stroke="rgba(196,120,128,0.07)" strokeWidth="0.5" strokeDasharray="2 3" />
+      <circle cx={C} cy={C} r={R}       fill="none" stroke="rgba(var(--rc),0.12)" strokeWidth="1" />
+      <circle cx={C} cy={C} r={R * 0.5} fill="none" stroke="rgba(var(--rc),0.07)" strokeWidth="0.5" strokeDasharray="2 3" />
 
       {WHEEL_AREAS.map((area, i) => {
         const midA      = step * i - Math.PI / 2
@@ -78,7 +78,7 @@ export default function WheelChart({
           </g>
         )
       })}
-      <circle cx={C} cy={C} r="2.5" fill="rgba(196,120,128,0.25)" />
+      <circle cx={C} cy={C} r="2.5" fill="rgba(var(--rc),0.25)" />
     </svg>
   )
 }

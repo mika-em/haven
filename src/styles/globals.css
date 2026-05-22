@@ -24,6 +24,14 @@
   --surface:    rgba(253,240,240,0.97);
   --surface-hi: rgba(253,240,240,0.98);
   --field:      rgba(255,248,248,0.6);
+
+  /* RGB component variables — used as rgba(var(--rc),opacity) so
+     dark mode can brighten the base color, making tints visible at
+     the same opacity values without touching every inline style.     */
+  --rc: 196, 120, 128;   /* rose */
+  --pc: 168, 184, 208;   /* periwinkle */
+  --mc: 138, 88,  104;   /* mauve */
+  --bc: 238, 200, 200;   /* blush */
 }
 
 body {
@@ -60,31 +68,36 @@ body {
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) {
     --cream:       #1C1418;
-    --blush:       #3D2830;
-    --blush-mid:   #4A3038;
-    --rose:        #D49098;
-    --mauve:       #C8A0B4;
-    --plum:        #F0E4E8;
+    --blush:       #503040;
+    --blush-mid:   #5C3C4C;
+    --rose:        #D9969E;
+    --mauve:       #CC9CB8;
+    --plum:        #F2E6EA;
     --sage:        #7A9870;
     --sage-d:      #9ABB90;
-    --periwinkle:  #8898B8;
+    --periwinkle:  #94A8CC;
     --gold:        #C8A870;
-    --soft:        #9A7888;
-    --line:        rgba(196,120,128,0.18);
-    --glass:       rgba(40,26,32,0.72);
-    --nav-bg:      rgba(28,20,24,0.92);
-    --surface:     rgba(36,26,32,0.97);
-    --surface-hi:  rgba(36,26,32,0.98);
-    --field:       rgba(255,255,255,0.07);
+    --soft:        #B89098;
+    --line:        rgba(196,120,128,0.22);
+    --glass:       rgba(48,32,40,0.90);
+    --nav-bg:      rgba(26,18,22,0.95);
+    --surface:     rgba(34,24,30,0.98);
+    --surface-hi:  rgba(38,28,34,1);
+    --field:       rgba(255,255,255,0.09);
+    /* Brighter base colors so tints are visible at same opacities */
+    --rc: 228, 155, 168;
+    --pc: 152, 176, 224;
+    --mc: 200, 138, 165;
+    --bc: 210, 148, 162;
     color-scheme: dark;
   }
   html:not([data-theme="light"]) body { background-color: var(--cream); }
   html:not([data-theme="light"]) .bg-haven {
     background:
-      radial-gradient(ellipse at 15% 15%, rgba(100,55,68,0.38) 0%, transparent 55%),
-      radial-gradient(ellipse at 85% 85%, rgba(55,65,90,0.22) 0%, transparent 55%),
-      radial-gradient(ellipse at 70% 10%, rgba(80,58,36,0.14) 0%, transparent 45%),
-      radial-gradient(ellipse at 30% 90%, rgba(55,70,52,0.16) 0%, transparent 45%),
+      radial-gradient(ellipse at 15% 15%, rgba(110,58,75,0.45) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 85%, rgba(52,65,100,0.28) 0%, transparent 55%),
+      radial-gradient(ellipse at 70% 10%, rgba(85,60,38,0.18) 0%, transparent 45%),
+      radial-gradient(ellipse at 30% 90%, rgba(52,72,50,0.20) 0%, transparent 45%),
       #1C1418;
   }
 }
@@ -92,31 +105,35 @@ body {
 /* Manual dark override — works even when system is in light mode */
 html[data-theme="dark"] {
   --cream:       #1C1418;
-  --blush:       #3D2830;
-  --blush-mid:   #4A3038;
-  --rose:        #D49098;
-  --mauve:       #C8A0B4;
-  --plum:        #F0E4E8;
+  --blush:       #503040;
+  --blush-mid:   #5C3C4C;
+  --rose:        #D9969E;
+  --mauve:       #CC9CB8;
+  --plum:        #F2E6EA;
   --sage:        #7A9870;
   --sage-d:      #9ABB90;
-  --periwinkle:  #8898B8;
+  --periwinkle:  #94A8CC;
   --gold:        #C8A870;
-  --soft:        #9A7888;
-  --line:        rgba(196,120,128,0.18);
-  --glass:       rgba(40,26,32,0.72);
-  --nav-bg:      rgba(28,20,24,0.92);
-  --surface:     rgba(36,26,32,0.97);
-  --surface-hi:  rgba(36,26,32,0.98);
-  --field:       rgba(255,255,255,0.07);
+  --soft:        #B89098;
+  --line:        rgba(196,120,128,0.22);
+  --glass:       rgba(48,32,40,0.90);
+  --nav-bg:      rgba(26,18,22,0.95);
+  --surface:     rgba(34,24,30,0.98);
+  --surface-hi:  rgba(38,28,34,1);
+  --field:       rgba(255,255,255,0.09);
+  --rc: 228, 155, 168;
+  --pc: 152, 176, 224;
+  --mc: 200, 138, 165;
+  --bc: 210, 148, 162;
   color-scheme: dark;
 }
 html[data-theme="dark"] body { background-color: var(--cream); }
 html[data-theme="dark"] .bg-haven {
   background:
-    radial-gradient(ellipse at 15% 15%, rgba(100,55,68,0.38) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 85%, rgba(55,65,90,0.22) 0%, transparent 55%),
-    radial-gradient(ellipse at 70% 10%, rgba(80,58,36,0.14) 0%, transparent 45%),
-    radial-gradient(ellipse at 30% 90%, rgba(55,70,52,0.16) 0%, transparent 45%),
+    radial-gradient(ellipse at 15% 15%, rgba(110,58,75,0.45) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(52,65,100,0.28) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 10%, rgba(85,60,38,0.18) 0%, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, rgba(52,72,50,0.20) 0%, transparent 45%),
     #1C1418;
 }
 

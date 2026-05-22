@@ -13,8 +13,8 @@ const TABS: { href: string; label: string; Icon: LucideIcon }[] = [
   { href: '/affirmations', label: 'affirm', Icon: Heart  },
 ]
 
-const FG_ON  = 'rgba(138,88,104,0.80)'
-const FG_OFF = 'rgba(138,88,104,0.28)'
+const FG_ON  = 'rgba(var(--mc),0.80)'
+const FG_OFF = 'rgba(var(--mc),0.28)'
 
 export default function BottomNav() {
   const pathname = usePathname()

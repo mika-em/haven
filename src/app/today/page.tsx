@@ -141,7 +141,7 @@ function SwipeRow({ onComplete, done, children }: { onComplete: () => void; done
   const THRESHOLD = 72
   return (
     <div style={{ position: 'relative', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `rgba(196,120,128,${Math.min(swipeX / THRESHOLD, 1) * 0.18})`, display: 'flex', alignItems: 'center', paddingLeft: 18 }}>
+      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `rgba(var(--rc),${Math.min(swipeX / THRESHOLD, 1) * 0.18})`, display: 'flex', alignItems: 'center', paddingLeft: 18 }}>
         {swipeX > 16 && (
           <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--sage-d)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         )}
@@ -183,7 +183,7 @@ function CheckButton({ done, onToggle }: { done: boolean; onToggle: () => void }
         className={popping ? 'check-pop' : ''}
         style={{
           width: 20, height: 20, borderRadius: '50%',
-          border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(196,120,128,0.2)'}`,
+          border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(var(--rc),0.2)'}`,
           background: done ? 'var(--sage)' : 'transparent',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           cursor: 'pointer', transition: 'background 0.2s, border-color 0.2s',
@@ -205,7 +205,7 @@ function PriorityCheckbox({ done, onToggle }: { done: boolean; onToggle: () => v
   return (
     <div style={{ position: 'relative', flexShrink: 0 }}>
       <button onClick={handleToggle}
-        style={{ width: 18, height: 18, borderRadius: 5, border: done ? 'none' : '1.5px solid rgba(196,120,128,0.3)', background: done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+        style={{ width: 18, height: 18, borderRadius: 5, border: done ? 'none' : '1.5px solid rgba(var(--rc),0.3)', background: done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
         {done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
       </button>
       <SparkleParticles sparkleKey={sparkleKey} />
@@ -222,7 +222,7 @@ function QuickTaskCheckbox({ done, onToggle }: { done: boolean; onToggle: () => 
   return (
     <div style={{ position: 'relative', flexShrink: 0 }}>
       <button onClick={handleToggle}
-        style={{ width: 18, height: 18, borderRadius: 5, border: done ? 'none' : '1.5px solid rgba(196,120,128,0.3)', background: done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+        style={{ width: 18, height: 18, borderRadius: 5, border: done ? 'none' : '1.5px solid rgba(var(--rc),0.3)', background: done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
         {done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
       </button>
       <SparkleParticles sparkleKey={sparkleKey} />
@@ -241,17 +241,17 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, dragHandlePro
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10,
       background: card.highlight
-        ? 'linear-gradient(135deg,rgba(168,184,208,0.2),rgba(196,120,128,0.08))'
+        ? 'linear-gradient(135deg,rgba(var(--pc),0.2),rgba(var(--rc),0.08))'
         : 'var(--glass)',
       backdropFilter: 'blur(12px)',
-      border: card.highlight ? '1.5px solid rgba(168,184,208,0.35)' : 'none',
+      border: card.highlight ? '1.5px solid rgba(var(--pc),0.35)' : 'none',
       borderRadius: 14, padding: '11px 14px', marginBottom: 6,
       opacity: card.done ? 0.28 : 1, transition: 'opacity 0.2s',
     }}>
       {dragHandleProps && (
         <div
           {...(dragHandleProps as React.HTMLAttributes<HTMLDivElement>)}
-          style={{ cursor: 'grab', padding: '2px 4px', color: 'rgba(196,120,128,0.25)', display: 'flex', alignItems: 'center', flexShrink: 0, touchAction: 'none' }}
+          style={{ cursor: 'grab', padding: '2px 4px', color: 'rgba(var(--rc),0.25)', display: 'flex', alignItems: 'center', flexShrink: 0, touchAction: 'none' }}
         >
           <svg viewBox="0 0 8 14" width={8} height={14} fill="currentColor">
             <circle cx="2" cy="2"  r="1.3"/><circle cx="6" cy="2"  r="1.3"/>
@@ -276,17 +276,17 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, dragHandlePro
         {editing && (
           card.routine ? (
             // Routine cards can't be deleted here — use the routines settings page
-            <div title="edit in routines settings" style={{ width: 26, height: 26, borderRadius: 8, background: 'rgba(196,120,128,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div title="edit in routines settings" style={{ width: 26, height: 26, borderRadius: 8, background: 'rgba(var(--rc),0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.4 }}>
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
               </svg>
             </div>
           ) : (
             <>
-              <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
-              <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
               </button>
             </>
@@ -346,7 +346,7 @@ function SectionBlock({ section, title, subtitle, editing, onToggleEdit, onToggl
           </button>
           <button
             onClick={onToggleEdit}
-            style={{ background: editing ? 'rgba(196,120,128,0.08)' : 'none', border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editing ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}
+            style={{ background: editing ? 'rgba(var(--rc),0.08)' : 'none', border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editing ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}
           >
             {editing ? 'done' : 'edit'}
           </button>
@@ -456,7 +456,7 @@ function Modal({ modal, onClose, onSaveCard }: {
 
   const mf: React.CSSProperties = {
     width: '100%', background: 'var(--field)',
-    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
     padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
     WebkitAppearance: 'none', appearance: 'none',
@@ -486,17 +486,17 @@ function Modal({ modal, onClose, onSaveCard }: {
         <ModalRow label="icon"><IconPicker selected={iconIdx} onSelect={setIconIdx} /></ModalRow>
 
         <ModalRow label="time *">
-          <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.time ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.time ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
           <FieldError msg={errors.time} />
         </ModalRow>
 
         <ModalRow label="duration (minutes)">
-          <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 30" autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.dur ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input type="text" inputMode="numeric" pattern="[0-9]*" value={dur || ''} onChange={e => setDur(Math.max(0, parseInt(e.target.value) || 0))} placeholder="e.g. 30" autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.dur ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
           <FieldError msg={errors.dur} />
         </ModalRow>
 
         <ModalRow label="task *">
-          <input value={label} onChange={e => { setLabel(e.target.value); setErrors(p => ({ ...p, label: undefined })) }} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.label ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          <input value={label} onChange={e => { setLabel(e.target.value); setErrors(p => ({ ...p, label: undefined })) }} placeholder="what are you doing?" autoFocus={!existing} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.label ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
           <FieldError msg={errors.label} />
         </ModalRow>
 
@@ -516,7 +516,7 @@ function Modal({ modal, onClose, onSaveCard }: {
         </ModalRow>
 
         <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
+          <button onClick={onClose} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
           <button onClick={handleSave} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>save</button>
         </div>
       </div>
@@ -565,7 +565,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
 
   const inputSt: React.CSSProperties = {
     width: '100%', background: 'var(--glass)', backdropFilter: 'blur(16px)',
-    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 14,
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 14,
     padding: '13px 16px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
     WebkitAppearance: 'none', appearance: 'none',
@@ -589,7 +589,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px', animation: 'fadeIn 0.45s ease both' }}>
       <div style={{ display: 'flex', gap: 6, marginBottom: 44 }}>
         {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--rose)' : 'rgba(var(--rc),0.2)', transition: 'background 0.3s' }} />
         ))}
       </div>
 
@@ -609,7 +609,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               style={{ ...inputSt, textAlign: 'center', fontSize: 28, padding: '16px', marginBottom: 20 }}
             />
             <button onClick={() => setStep(2)} disabled={!wake}
-              style={{ ...primaryBtn, background: wake ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(196,120,128,0.3)', cursor: wake ? 'pointer' : 'not-allowed' }}>
+              style={{ ...primaryBtn, background: wake ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(var(--rc),0.3)', cursor: wake ? 'pointer' : 'not-allowed' }}>
               next
             </button>
             <button onClick={() => finish()} style={skipBtn}>skip morning check-in</button>
@@ -627,10 +627,10 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
               {SLEEP_OPTS.map(({ id, label, dots }) => (
                 <button key={id} onClick={() => setSleep(id)}
-                  style={{ padding: '13px 18px', borderRadius: 14, border: `1.5px solid ${id === sleep ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.15)'}`, background: id === sleep ? 'rgba(238,200,200,0.3)' : 'var(--glass)', fontSize: 15, color: id === sleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === sleep ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12 }}>
+                  style={{ padding: '13px 18px', borderRadius: 14, border: `1.5px solid ${id === sleep ? 'rgba(var(--rc),0.6)' : 'rgba(var(--rc),0.15)'}`, background: id === sleep ? 'rgba(var(--bc),0.3)' : 'var(--glass)', fontSize: 15, color: id === sleep ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === sleep ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12 }}>
                   <span style={{ display: 'flex', gap: 3 }}>
                     {[1,2,3,4].map(n => (
-                      <span key={n} style={{ width: 7, height: 7, borderRadius: '50%', background: n <= dots ? (id === sleep ? 'var(--rose)' : 'rgba(196,120,128,0.5)') : 'rgba(196,120,128,0.15)', display: 'inline-block', transition: 'background 0.15s' }} />
+                      <span key={n} style={{ width: 7, height: 7, borderRadius: '50%', background: n <= dots ? (id === sleep ? 'var(--rose)' : 'rgba(var(--rc),0.5)') : 'rgba(var(--rc),0.15)', display: 'inline-block', transition: 'background 0.15s' }} />
                     ))}
                   </span>
                   <span>{label}</span>
@@ -651,8 +651,8 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               describe the person you&apos;re choosing to be
             </p>
             {yesterdayIntention && (
-              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(196,120,128,0.12)', borderRadius: 14, padding: '12px 16px', marginBottom: 20 }}>
-                <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'rgba(196,120,128,0.5)', marginBottom: 6 }}>last night you said</div>
+              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(var(--rc),0.12)', borderRadius: 14, padding: '12px 16px', marginBottom: 20 }}>
+                <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'rgba(var(--rc),0.5)', marginBottom: 6 }}>last night you said</div>
                 <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', margin: 0, lineHeight: 1.5 }}>{yesterdayIntention}</p>
               </div>
             )}
@@ -679,7 +679,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
             </p>
             {([{ val: p1, set: setP1, ph: 'first commitment...' }, { val: p2, set: setP2, ph: 'second commitment...' }, { val: p3, set: setP3, ph: 'third commitment...' }]).map(({ val, set, ph }, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(196,120,128,0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(var(--rc),0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
                 <input value={val} onChange={e => set(e.target.value)} placeholder={ph} autoFocus={i === 0}
                   autoCapitalize="none"
                   enterKeyHint={i < 2 ? 'next' : 'done'}
@@ -703,7 +703,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
             </p>
             {affirmations.length > 0 ? (
               <>
-                <div style={{ position: 'relative', background: 'var(--glass)', backdropFilter: 'blur(16px)', borderRadius: 20, padding: '28px 24px', marginBottom: 16, minHeight: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(196,120,128,0.12)' }}>
+                <div style={{ position: 'relative', background: 'var(--glass)', backdropFilter: 'blur(16px)', borderRadius: 20, padding: '28px 24px', marginBottom: 16, minHeight: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(var(--rc),0.12)' }}>
                   <div style={{ position: 'absolute', top: 12, right: 16, fontSize: 10, color: 'var(--soft)', opacity: 0.5 }}>
                     {affirmIdx + 1} / {affirmations.length}
                   </div>
@@ -713,9 +713,9 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginBottom: 24 }}>
                   <button onClick={() => setAffirmIdx(i => (i - 1 + affirmations.length) % affirmations.length)}
-                    style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(196,120,128,0.22)', background: 'var(--glass)', cursor: 'pointer', fontSize: 16, color: 'var(--mauve)' }}>←</button>
+                    style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(var(--rc),0.22)', background: 'var(--glass)', cursor: 'pointer', fontSize: 16, color: 'var(--mauve)' }}>←</button>
                   <button onClick={() => setAffirmIdx(i => (i + 1) % affirmations.length)}
-                    style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(196,120,128,0.22)', background: 'var(--glass)', cursor: 'pointer', fontSize: 16, color: 'var(--mauve)' }}>→</button>
+                    style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(var(--rc),0.22)', background: 'var(--glass)', cursor: 'pointer', fontSize: 16, color: 'var(--mauve)' }}>→</button>
                 </div>
                 <button onClick={() => finish(affirmations[affirmIdx])} style={primaryBtn}>carry this with me ✦</button>
               </>
@@ -807,9 +807,9 @@ function FocusTimer() {
   const dashOffset = circ * (1 - pct)
   const isWork = mode === 'work'
   const color  = isWork ? 'var(--rose)' : 'var(--sage-d)'
-  const bg     = isWork ? 'rgba(196,120,128,0.12)' : 'rgba(168,187,160,0.2)'
+  const bg     = isWork ? 'rgba(var(--rc),0.12)' : 'rgba(168,187,160,0.2)'
   const btnBg  = isWork
-    ? 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.5))'
+    ? 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.5))'
     : 'linear-gradient(135deg, rgba(168,187,160,0.4), rgba(168,187,160,0.7))'
 
   return (
@@ -818,7 +818,7 @@ function FocusTimer() {
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>focus timer</div>
         <div style={{ display: 'flex', gap: 4 }}>
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < (pomodoros % 4 || (pomodoros > 0 && pomodoros % 4 === 0 ? 4 : 0)) ? color : 'rgba(196,120,128,0.15)', transition: 'background 0.3s' }} />
+            <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < (pomodoros % 4 || (pomodoros > 0 && pomodoros % 4 === 0 ? 4 : 0)) ? color : 'rgba(var(--rc),0.15)', transition: 'background 0.3s' }} />
           ))}
         </div>
       </div>
@@ -1380,9 +1380,9 @@ export default function TodayPage() {
     <>
       <style>{`
         @keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }
-        .modal-field { width:100%; background:var(--field); border:1px solid rgba(196,120,128,0.15); border-radius:12px; padding:10px 13px; font-size:14px; color:var(--plum); outline:none; font-family:DM Sans,sans-serif; }
-        .modal-field:focus { border-color:rgba(196,120,128,0.4); }
-        .modal-field::placeholder { color:rgba(138,88,104,0.32); }
+        .modal-field { width:100%; background:var(--field); border:1px solid rgba(var(--rc),0.15); border-radius:12px; padding:10px 13px; font-size:14px; color:var(--plum); outline:none; font-family:DM Sans,sans-serif; }
+        .modal-field:focus { border-color:rgba(var(--rc),0.4); }
+        .modal-field::placeholder { color:rgba(var(--mc),0.32); }
       `}</style>
 
       {showMorningFlow && isViewingToday && (
@@ -1418,7 +1418,7 @@ export default function TodayPage() {
                   <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                 </button>
                 {!isViewingToday && (
-                  <button onClick={() => setViewDate(TODAY)} style={{ padding: '3px 9px', borderRadius: 8, border: '1px solid var(--rose)', background: 'rgba(196,120,128,0.08)', fontSize: 9, fontWeight: 700, color: 'var(--rose)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>
+                  <button onClick={() => setViewDate(TODAY)} style={{ padding: '3px 9px', borderRadius: 8, border: '1px solid var(--rose)', background: 'rgba(var(--rc),0.08)', fontSize: 9, fontWeight: 700, color: 'var(--rose)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>
                     today
                   </button>
                 )}
@@ -1446,13 +1446,13 @@ export default function TodayPage() {
 
             {/* Banner for past / future */}
             {isViewingPast && (
-              <div style={{ background: 'rgba(196,120,128,0.06)', borderRadius: 12, padding: '8px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ background: 'rgba(var(--rc),0.06)', borderRadius: 12, padding: '8px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.6, flexShrink: 0 }}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.7 }}>viewing past day — read only</span>
               </div>
             )}
             {!isViewingToday && !isViewingPast && (
-              <div style={{ background: 'rgba(168,184,208,0.1)', borderRadius: 12, padding: '8px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ background: 'rgba(var(--pc),0.1)', borderRadius: 12, padding: '8px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.6, flexShrink: 0 }}><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.7 }}>this day hasn&apos;t come yet — check back then</span>
               </div>
@@ -1482,7 +1482,7 @@ export default function TodayPage() {
                     style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', cursor: 'pointer', padding: '4px 2px', width: '100%', textAlign: 'left' }}
                   >
                     <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', whiteSpace: 'nowrap', opacity: 0.7 }}>this week</span>
-                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: weeklyIntention ? 'rgba(138,88,104,0.7)' : 'rgba(138,88,104,0.3)' }}>
+                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: weeklyIntention ? 'rgba(var(--mc),0.7)' : 'rgba(var(--mc),0.3)' }}>
                       {weeklyIntention || 'set a weekly intention...'}
                     </span>
                   </button>
@@ -1497,11 +1497,11 @@ export default function TodayPage() {
                 {intentionSet && !isReadOnly && <button onClick={() => { setDraft(intention); setIntentionSet(false) }} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>edit</button>}
               </div>
               {(intentionSet || isReadOnly) ? (
-                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: intention ? 'var(--plum)' : 'rgba(138,88,104,0.3)', lineHeight: 1.5, minHeight: 28 }}>{intention || 'no intention set'}</div>
+                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: intention ? 'var(--plum)' : 'rgba(var(--mc),0.3)', lineHeight: 1.5, minHeight: 28 }}>{intention || 'no intention set'}</div>
               ) : (
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="I intend to..." rows={2} autoCapitalize="none" enterKeyHint="done" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setIntentionValue() } }} style={{ flex: 1, height: 56, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', color: 'var(--plum)', outline: 'none', lineHeight: 1.5 }} />
-                  <button onClick={setIntentionValue} style={{ padding: '0 14px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>set</button>
+                  <textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="I intend to..." rows={2} autoCapitalize="none" enterKeyHint="done" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setIntentionValue() } }} style={{ flex: 1, height: 56, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12, padding: '10px 13px', color: 'var(--plum)', outline: 'none', lineHeight: 1.5 }} />
+                  <button onClick={setIntentionValue} style={{ padding: '0 14px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>set</button>
                 </div>
               )}
             </div>
@@ -1509,7 +1509,7 @@ export default function TodayPage() {
             {/* ── Morning affirmation (shown when set) ── */}
             {affirmation && isViewingToday && (
               <div style={{ textAlign: 'center', padding: '4px 8px 12px', marginBottom: 0 }}>
-                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'rgba(138,88,104,0.55)', letterSpacing: '0.3px' }}>✦ {affirmation} ✦</span>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'rgba(var(--mc),0.55)', letterSpacing: '0.3px' }}>✦ {affirmation} ✦</span>
               </div>
             )}
 
@@ -1519,14 +1519,14 @@ export default function TodayPage() {
               <div style={{ padding: '18px 20px 14px' }}>
                 <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>top 3</div>
                 {priorities.map((pr, idx) => (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: idx < 2 ? '1px solid rgba(196,120,128,0.07)' : 'none' }}>
-                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 300, color: pr.text ? 'var(--rose)' : 'rgba(196,120,128,0.25)', flexShrink: 0, width: 16, textAlign: 'center', lineHeight: 1 }}>
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: idx < 2 ? '1px solid rgba(var(--rc),0.07)' : 'none' }}>
+                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 300, color: pr.text ? 'var(--rose)' : 'rgba(var(--rc),0.25)', flexShrink: 0, width: 16, textAlign: 'center', lineHeight: 1 }}>
                       {idx + 1}
                     </span>
                     {pr.text ? (
                       <PriorityCheckbox done={pr.done} onToggle={() => togglePriority(idx)} />
                     ) : (
-                      <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.2)', flexShrink: 0 }} />
+                      <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(var(--rc),0.2)', flexShrink: 0 }} />
                     )}
                     {!isReadOnly && editingPriority === idx ? (
                       <input autoFocus value={priorityDraft} onChange={e => setPriorityDraft(e.target.value)}
@@ -1537,7 +1537,7 @@ export default function TodayPage() {
                     ) : (
                       <button onClick={() => { if (!isReadOnly) { setEditingPriority(idx); setPriorityDraft(pr.text) } }}
                         style={{ flex: 1, background: 'none', border: 'none', cursor: isReadOnly ? 'default' : 'pointer', textAlign: 'left', padding: 0 }}>
-                        <span style={{ fontSize: 13, color: pr.text ? 'var(--plum)' : 'rgba(196,120,128,0.35)', textDecoration: pr.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', opacity: pr.done ? 0.5 : 1 }}>
+                        <span style={{ fontSize: 13, color: pr.text ? 'var(--plum)' : 'rgba(var(--rc),0.35)', textDecoration: pr.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', opacity: pr.done ? 0.5 : 1 }}>
                           {pr.text || (isReadOnly ? '—' : `add priority ${idx + 1}...`)}
                         </span>
                       </button>
@@ -1547,7 +1547,7 @@ export default function TodayPage() {
               </div>
 
               {/* Divider */}
-              <div style={{ height: 1, background: 'rgba(196,120,128,0.08)', margin: '0 20px' }} />
+              <div style={{ height: 1, background: 'rgba(var(--rc),0.08)', margin: '0 20px' }} />
 
               {/* Tasks */}
               <div style={{ padding: '10px 0 0' }}>
@@ -1559,11 +1559,11 @@ export default function TodayPage() {
                 </div>
                 {quickTasks.map(task => (
                   <SwipeRow key={task.id} onComplete={() => toggleQuickTask(task.id)} done={task.done}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(196,120,128,0.07)', opacity: task.done ? 0.4 : 1, transition: 'opacity 0.2s' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(var(--rc),0.07)', opacity: task.done ? 0.4 : 1, transition: 'opacity 0.2s' }}>
                       <QuickTaskCheckbox done={task.done} onToggle={() => toggleQuickTask(task.id)} />
                       <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', textDecoration: task.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', lineHeight: 1.4 }}>{task.text}</span>
                       {!isReadOnly && (
-                        <button onClick={() => deleteQuickTask(task.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.35)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                        <button onClick={() => deleteQuickTask(task.id)} style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.35)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                           <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                         </button>
                       )}
@@ -1571,8 +1571,8 @@ export default function TodayPage() {
                   </SwipeRow>
                 ))}
                 {!isReadOnly && (taskAdding ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(196,120,128,0.07)' }}>
-                    <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.25)', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid rgba(var(--rc),0.07)' }}>
+                    <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(var(--rc),0.25)', flexShrink: 0 }} />
                     <input autoFocus value={taskDraft} onChange={e => setTaskDraft(e.target.value)}
                       autoCapitalize="none" enterKeyHint="done"
                       onKeyDown={e => { if (e.key === 'Enter') { addQuickTask(); setTaskAdding(true) } if (e.key === 'Escape') { setTaskAdding(false); setTaskDraft('') } }}
@@ -1583,8 +1583,8 @@ export default function TodayPage() {
                   </div>
                 ) : (
                   <button onClick={() => { setTaskAdding(true); setTaskDraft('') }}
-                    style={{ width: '100%', padding: '10px 20px', background: 'none', border: 'none', borderTop: '1px solid rgba(196,120,128,0.07)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}>
-                    <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(196,120,128,0.22)', flexShrink: 0 }} />
+                    style={{ width: '100%', padding: '10px 20px', background: 'none', border: 'none', borderTop: '1px solid rgba(var(--rc),0.07)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}>
+                    <div style={{ width: 18, height: 18, borderRadius: 5, border: '1.5px dashed rgba(var(--rc),0.22)', flexShrink: 0 }} />
                     <span style={{ fontSize: 13, color: 'var(--soft)', opacity: 0.6, fontFamily: 'DM Sans, sans-serif' }}>add a task...</span>
                   </button>
                 ))}
@@ -1595,7 +1595,7 @@ export default function TodayPage() {
             {(() => {
               const ENERGY_OPTS = [
                 { level: 'high'   as const, Icon: Sun,  accent: '#b8922a', bg: 'rgba(200,168,50,0.14)',  pill: 'rgba(200,168,50,0.1)'  },
-                { level: 'medium' as const, Icon: Star, accent: '#4868a8', bg: 'rgba(168,184,208,0.2)',  pill: 'rgba(168,184,208,0.12)'},
+                { level: 'medium' as const, Icon: Star, accent: '#4868a8', bg: 'rgba(var(--pc),0.2)',  pill: 'rgba(var(--pc),0.12)'},
                 { level: 'low'    as const, Icon: Moon, accent: '#7858a8', bg: 'rgba(168,148,208,0.18)', pill: 'rgba(168,148,208,0.1)' },
               ]
               const selected = ENERGY_OPTS.find(o => o.level === energy)
@@ -1615,7 +1615,7 @@ export default function TodayPage() {
                       <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: selected.accent, fontWeight: 300 }}>{selected.level} energy</span>
                     </div>
                   ) : isReadOnly ? (
-                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'rgba(138,88,104,0.35)', padding: '4px 0' }}>not recorded</div>
+                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'rgba(var(--mc),0.35)', padding: '4px 0' }}>not recorded</div>
                   ) : (
                     <div style={{ display: 'flex', gap: 8 }}>
                       {ENERGY_OPTS.map(({ level, Icon, accent, bg }) => (
@@ -1636,7 +1636,7 @@ export default function TodayPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--soft)', marginBottom: 5 }}>
                 <span>progress</span><span>{doneCount} of {total}</span>
               </div>
-              <div style={{ height: 4, borderRadius: 4, background: 'rgba(196,120,128,0.1)', overflow: 'hidden' }}>
+              <div style={{ height: 4, borderRadius: 4, background: 'rgba(var(--rc),0.1)', overflow: 'hidden' }}>
                 <div style={{ height: '100%', borderRadius: 4, background: 'linear-gradient(90deg, var(--blush), var(--rose))', width: `${pct}%`, transition: 'width 0.4s ease' }} />
               </div>
             </div>
@@ -1702,7 +1702,7 @@ export default function TodayPage() {
                           +
                         </button>
                         <button onClick={() => setEditingId(prev => prev === section.id ? null : section.id)}
-                          style={{ background: editingId === section.id ? 'rgba(196,120,128,0.08)' : 'none', border: `1px solid ${editingId === section.id ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editingId === section.id ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>
+                          style={{ background: editingId === section.id ? 'rgba(var(--rc),0.08)' : 'none', border: `1px solid ${editingId === section.id ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editingId === section.id ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>
                           {editingId === section.id ? 'done' : 'edit'}
                         </button>
                         {isRoutine && (
@@ -1720,7 +1720,7 @@ export default function TodayPage() {
                   {/* Card — just the schedule items */}
                   <div style={{
                     background: isRoutine
-                      ? 'linear-gradient(135deg, rgba(238,200,200,0.12), rgba(168,184,208,0.08))'
+                      ? 'linear-gradient(135deg, rgba(var(--bc),0.12), rgba(var(--pc),0.08))'
                       : 'var(--glass)',
                     backdropFilter: 'blur(12px)',
                     border: 'none',
@@ -1806,7 +1806,7 @@ export default function TodayPage() {
               </div>
 
               {generating ? (
-                <div style={{ background: 'linear-gradient(135deg, rgba(238,200,200,0.2), rgba(168,184,208,0.12))', borderRadius: 16, padding: '28px 20px', textAlign: 'center' }}>
+                <div style={{ background: 'linear-gradient(135deg, rgba(var(--bc),0.2), rgba(var(--pc),0.12))', borderRadius: 16, padding: '28px 20px', textAlign: 'center' }}>
                   <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
                   <Sparkles size={26} color="var(--rose)" style={{ display: 'block', margin: '0 auto 12px', animation: 'sparkle-pulse 1.6s ease-in-out infinite' }} />
                   <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: 0 }}>
@@ -1843,10 +1843,10 @@ export default function TodayPage() {
             <input
               type="time" value={eveningDraft} onChange={e => setEveningDraft(e.target.value)}
               autoCapitalize="none" enterKeyHint="done"
-              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
+              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
             />
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setEveningModalOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
+              <button onClick={() => setEveningModalOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
               <button onClick={saveEveningCutoff} disabled={!eveningDraft} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: eveningDraft ? 'pointer' : 'not-allowed', opacity: eveningDraft ? 1 : 0.5 }}>save</button>
             </div>
           </div>
@@ -1865,10 +1865,10 @@ export default function TodayPage() {
             <input
               type="time" value={rescheduleDraft} onChange={e => setRescheduleDraft(e.target.value)}
               autoCapitalize="none" enterKeyHint="done"
-              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
+              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', marginBottom: 18, boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none' }}
             />
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setRescheduleOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
+              <button onClick={() => setRescheduleOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
               <button onClick={rescheduleFrom} disabled={!rescheduleDraft} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: rescheduleDraft ? 'pointer' : 'not-allowed', opacity: rescheduleDraft ? 1 : 0.5 }}>reschedule</button>
             </div>
           </div>

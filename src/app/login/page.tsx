@@ -66,7 +66,7 @@ export default function LoginPage() {
             background: 'var(--glass)', backdropFilter: 'blur(20px)',
             border: 'none', borderRadius: 24,
             padding: '28px 26px',
-            boxShadow: '0 4px 32px rgba(196,120,128,0.1)',
+            boxShadow: '0 4px 32px rgba(var(--rc),0.1)',
           }}
         >
           <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--plum)', marginBottom: 22, fontWeight: 300 }}>
@@ -90,7 +90,7 @@ export default function LoginPage() {
                 enterKeyHint="next"
                 style={{
                   width: '100%', background: 'var(--field)',
-                  border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+                  border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
                   padding: '11px 14px', fontSize: 16, color: 'var(--plum)', outline: 'none',
                   fontFamily: 'DM Sans, sans-serif',
                 }}
@@ -112,7 +112,7 @@ export default function LoginPage() {
                 enterKeyHint="done"
                 style={{
                   width: '100%', background: 'var(--field)',
-                  border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+                  border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
                   padding: '11px 14px', fontSize: 16, color: 'var(--plum)', outline: 'none',
                   fontFamily: 'DM Sans, sans-serif',
                 }}
@@ -120,7 +120,7 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div style={{ fontSize: 12, color: 'var(--rose)', marginBottom: 14, padding: '8px 12px', background: 'rgba(196,120,128,0.08)', borderRadius: 10 }}>
+              <div style={{ fontSize: 12, color: 'var(--rose)', marginBottom: 14, padding: '8px 12px', background: 'rgba(var(--rc),0.08)', borderRadius: 10 }}>
                 {error}
               </div>
             )}
@@ -135,7 +135,7 @@ export default function LoginPage() {
               disabled={loading}
               style={{
                 width: '100%', padding: '13px', borderRadius: 14, border: 'none',
-                background: loading ? 'rgba(196,120,128,0.4)' : 'linear-gradient(135deg, var(--rose), var(--mauve))',
+                background: loading ? 'rgba(var(--rc),0.4)' : 'linear-gradient(135deg, var(--rose), var(--mauve))',
                 color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600,
                 cursor: loading ? 'not-allowed' : 'pointer', transition: 'opacity 0.2s',
               }}

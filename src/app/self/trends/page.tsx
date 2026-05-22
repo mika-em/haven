@@ -80,8 +80,8 @@ function MoodGrid({ checkIns }: { checkIns: CheckIn[] }) {
                 title={ci ? `${date}: ${ci.mood}` : date}
                 style={{
                   height: 28, borderRadius: 6,
-                  background: ms ? ms.bg : 'rgba(196,120,128,0.06)',
-                  border: `1.5px solid ${isToday ? (ms?.color ?? 'rgba(196,120,128,0.3)') : 'transparent'}`,
+                  background: ms ? ms.bg : 'rgba(var(--rc),0.06)',
+                  border: `1.5px solid ${isToday ? (ms?.color ?? 'rgba(var(--rc),0.3)') : 'transparent'}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   transition: 'all 0.2s',
                 }}
@@ -102,7 +102,7 @@ function MoodGrid({ checkIns }: { checkIns: CheckIn[] }) {
           </div>
         ))}
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(196,120,128,0.1)' }} />
+          <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(var(--rc),0.1)' }} />
           <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>no entry</span>
         </div>
       </div>

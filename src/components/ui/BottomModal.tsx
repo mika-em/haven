@@ -49,7 +49,7 @@ export default function BottomModal({
             onClick={onClose}
             style={{
               flex: 1, padding: 13, borderRadius: 14, border: 'none',
-              background: 'rgba(196,120,128,0.1)', color: 'var(--soft)',
+              background: 'rgba(var(--rc),0.1)', color: 'var(--soft)',
               fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer',
             }}
           >

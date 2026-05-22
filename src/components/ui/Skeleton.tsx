@@ -3,9 +3,9 @@ import React from 'react'
 
 const shimmerKeyframes = `
 @keyframes sk-shimmer {
-  0%   { background-color: rgba(196,120,128,0.06); }
-  50%  { background-color: rgba(196,120,128,0.14); }
-  100% { background-color: rgba(196,120,128,0.06); }
+  0%   { background-color: rgba(var(--rc),0.06); }
+  50%  { background-color: rgba(var(--rc),0.14); }
+  100% { background-color: rgba(var(--rc),0.06); }
 }
 `
 

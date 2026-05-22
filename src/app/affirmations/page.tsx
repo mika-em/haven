@@ -18,7 +18,7 @@ function shuffle(len: number): number[] {
 
 function HeartIcon({ filled }: { filled: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" width={18} height={18} fill={filled ? 'var(--rose)' : 'none'} stroke={filled ? 'var(--rose)' : 'rgba(196,120,128,0.5)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" width={18} height={18} fill={filled ? 'var(--rose)' : 'none'} stroke={filled ? 'var(--rose)' : 'rgba(var(--rc),0.5)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
     </svg>
   )
@@ -148,7 +148,7 @@ export default function AffirmationsPage() {
                 </div>
                 <button
                   onClick={() => setMode('manage')}
-                  style={{ marginTop: 4, padding: '7px 14px', borderRadius: 10, border: '1px solid rgba(196,120,128,0.2)', background: 'transparent', color: 'var(--soft)', fontSize: 11, fontWeight: 500, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
+                  style={{ marginTop: 4, padding: '7px 14px', borderRadius: 10, border: '1px solid rgba(var(--rc),0.2)', background: 'transparent', color: 'var(--soft)', fontSize: 11, fontWeight: 500, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
                 >
                   manage
                 </button>
@@ -161,8 +161,8 @@ export default function AffirmationsPage() {
                   position: 'relative',
                   borderRadius: 28,
                   overflow: 'hidden',
-                  background: 'linear-gradient(160deg, rgba(238,200,200,0.18) 0%, rgba(168,184,208,0.12) 100%)',
-                  border: '1px solid rgba(196,120,128,0.14)',
+                  background: 'linear-gradient(160deg, rgba(var(--bc),0.18) 0%, rgba(var(--pc),0.12) 100%)',
+                  border: '1px solid rgba(var(--rc),0.14)',
                   padding: '60px 36px 56px',
                   cursor: 'pointer',
                   userSelect: 'none',
@@ -186,14 +186,14 @@ export default function AffirmationsPage() {
                 <div style={{
                   position: 'absolute', top: '50%', left: '50%',
                   width: 260, height: 260, borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(168,150,210,0.55) 0%, rgba(168,184,208,0.3) 50%, transparent 72%)',
+                  background: 'radial-gradient(circle, rgba(168,150,210,0.55) 0%, rgba(var(--pc),0.3) 50%, transparent 72%)',
                   animation: 'breatheOrb2 5.5s ease-in-out infinite',
                   pointerEvents: 'none',
                 }} />
 
                 {/* Counter */}
                 {total > 0 && (
-                  <div style={{ position: 'absolute', top: 18, right: 20, fontSize: 10, color: 'rgba(138,88,104,0.45)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.5px', fontWeight: 500 }}>
+                  <div style={{ position: 'absolute', top: 18, right: 20, fontSize: 10, color: 'rgba(var(--mc),0.45)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.5px', fontWeight: 500 }}>
                     {displayIdx + 1} / {total}
                   </div>
                 )}
@@ -226,7 +226,7 @@ export default function AffirmationsPage() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
                 <button
                   onClick={() => go(-1)}
-                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(196,120,128,0.2)', background: 'rgba(238,200,200,0.1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--mauve)', fontSize: 18, flexShrink: 0 }}
+                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--bc),0.1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--mauve)', fontSize: 18, flexShrink: 0 }}
                 >
                   ←
                 </button>
@@ -236,7 +236,7 @@ export default function AffirmationsPage() {
                   <button
                     onClick={togglePin}
                     title={isPinned ? 'remove as daily affirmation' : 'set as daily affirmation'}
-                    style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', borderRadius: 12, border: `1.5px solid ${isPinned ? 'rgba(196,120,128,0.5)' : 'rgba(196,120,128,0.18)'}`, background: isPinned ? 'rgba(238,200,200,0.25)' : 'transparent', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, color: isPinned ? 'var(--rose)' : 'var(--soft)', transition: 'all 0.15s' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', borderRadius: 12, border: `1.5px solid ${isPinned ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.18)'}`, background: isPinned ? 'rgba(var(--bc),0.25)' : 'transparent', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, color: isPinned ? 'var(--rose)' : 'var(--soft)', transition: 'all 0.15s' }}
                   >
                     <HeartIcon filled={isPinned} />
                     {isPinned ? 'today\'s' : 'set daily'}
@@ -245,7 +245,7 @@ export default function AffirmationsPage() {
                   {/* Shuffle */}
                   <button
                     onClick={toggleShuffle}
-                    style={{ padding: '9px 16px', borderRadius: 12, border: `1.5px solid ${shuffled ? 'rgba(196,120,128,0.5)' : 'rgba(196,120,128,0.18)'}`, background: shuffled ? 'rgba(238,200,200,0.22)' : 'transparent', fontSize: 11, fontWeight: 600, color: shuffled ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}
+                    style={{ padding: '9px 16px', borderRadius: 12, border: `1.5px solid ${shuffled ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.18)'}`, background: shuffled ? 'rgba(var(--bc),0.22)' : 'transparent', fontSize: 11, fontWeight: 600, color: shuffled ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}
                   >
                     ✦ shuffle
                   </button>
@@ -253,7 +253,7 @@ export default function AffirmationsPage() {
 
                 <button
                   onClick={() => go(1)}
-                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(196,120,128,0.2)', background: 'rgba(238,200,200,0.1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--mauve)', fontSize: 18, flexShrink: 0 }}
+                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--bc),0.1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--mauve)', fontSize: 18, flexShrink: 0 }}
                 >
                   →
                 </button>
@@ -274,21 +274,21 @@ export default function AffirmationsPage() {
                     autoCapitalize="none"
                     style={{
                       width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)',
-                      border: '1px solid rgba(196,120,128,0.14)', borderRadius: 16,
+                      border: '1px solid rgba(var(--rc),0.14)', borderRadius: 16,
                       padding: '13px 16px', fontSize: 15, color: 'var(--plum)', outline: 'none',
                       resize: 'none', lineHeight: 1.7, fontFamily: 'Cormorant Garamond, serif',
                       fontStyle: 'italic', boxSizing: 'border-box',
                     } as React.CSSProperties}
                   />
                   {reflections[current] && (
-                    <div style={{ textAlign: 'right', fontSize: 9, color: 'rgba(138,88,104,0.4)', marginTop: 4, fontFamily: 'DM Sans, sans-serif' }}>saved ✦</div>
+                    <div style={{ textAlign: 'right', fontSize: 9, color: 'rgba(var(--mc),0.4)', marginTop: 4, fontFamily: 'DM Sans, sans-serif' }}>saved ✦</div>
                   )}
                 </div>
               )}
 
               {/* Daily label */}
               {pinned && (
-                <div style={{ textAlign: 'center', fontSize: 11, color: 'rgba(138,88,104,0.45)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', marginTop: 16 }}>
+                <div style={{ textAlign: 'center', fontSize: 11, color: 'rgba(var(--mc),0.45)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', marginTop: 16 }}>
                   ✦ showing on all pages today ✦
                 </div>
               )}
@@ -305,7 +305,7 @@ export default function AffirmationsPage() {
                 </div>
                 <button
                   onClick={() => setMode('cards')}
-                  style={{ marginTop: 4, padding: '7px 14px', borderRadius: 10, border: '1px solid rgba(196,120,128,0.2)', background: 'rgba(238,200,200,0.15)', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
+                  style={{ marginTop: 4, padding: '7px 14px', borderRadius: 10, border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--bc),0.15)', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
                 >
                   ✦ practice
                 </button>
@@ -319,12 +319,12 @@ export default function AffirmationsPage() {
                 {affirmations.map((a, i) => {
                   const isCurrentlyPinned = pinned === a
                   return (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: isCurrentlyPinned ? 'rgba(238,200,200,0.18)' : 'var(--glass)', borderRadius: 12, padding: '10px 14px', border: isCurrentlyPinned ? '1px solid rgba(196,120,128,0.22)' : 'none', transition: 'background 0.2s' }}>
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: isCurrentlyPinned ? 'rgba(var(--bc),0.18)' : 'var(--glass)', borderRadius: 12, padding: '10px 14px', border: isCurrentlyPinned ? '1px solid rgba(var(--rc),0.22)' : 'none', transition: 'background 0.2s' }}>
                       <button onClick={() => pin(isCurrentlyPinned ? null : a)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
                         <HeartIcon filled={isCurrentlyPinned} />
                       </button>
                       <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', lineHeight: 1.4 }}>{a}</span>
-                      <button onClick={() => { if (isCurrentlyPinned) pin(null); remove(i) }} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.3)', cursor: 'pointer', fontSize: 14, flexShrink: 0, lineHeight: 1, padding: '0 2px' }}>✕</button>
+                      <button onClick={() => { if (isCurrentlyPinned) pin(null); remove(i) }} style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.3)', cursor: 'pointer', fontSize: 14, flexShrink: 0, lineHeight: 1, padding: '0 2px' }}>✕</button>
                     </div>
                   )
                 })}
@@ -337,19 +337,19 @@ export default function AffirmationsPage() {
                     placeholder="I am..."
                     rows={2} autoCapitalize="none" enterKeyHint="done"
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (draft.trim()) { add(draft); setDraft(''); setAdding(false) } } }}
-                    style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', resize: 'none', lineHeight: 1.5 }}
+                    style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', resize: 'none', lineHeight: 1.5 }}
                   />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <button onClick={() => { if (draft.trim()) { add(draft); setDraft(''); setAdding(false) } }} style={{ padding: '8px 14px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>add</button>
-                    <button onClick={() => { setAdding(false); setDraft('') }} style={{ padding: '8px 14px', borderRadius: 10, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
+                    <button onClick={() => { setAdding(false); setDraft('') }} style={{ padding: '8px 14px', borderRadius: 10, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
                   </div>
                 </div>
               ) : (
                 <button
                   onClick={() => setAdding(true)}
-                  style={{ width: '100%', padding: '11px', borderRadius: 14, border: '1px dashed rgba(196,120,128,0.3)', background: 'none', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  style={{ width: '100%', padding: '11px', borderRadius: 14, border: '1px dashed rgba(var(--rc),0.3)', background: 'none', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
                 >
-                  <span style={{ fontSize: 16, lineHeight: 1, color: 'rgba(196,120,128,0.5)' }}>+</span>
+                  <span style={{ fontSize: 16, lineHeight: 1, color: 'rgba(var(--rc),0.5)' }}>+</span>
                   add an affirmation
                 </button>
               )}

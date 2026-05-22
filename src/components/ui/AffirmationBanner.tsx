@@ -15,7 +15,7 @@ export default function AffirmationBanner() {
     >
       <span style={{
         fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
-        fontSize: 14, color: 'rgba(138,88,104,0.5)', letterSpacing: '0.2px',
+        fontSize: 14, color: 'rgba(var(--mc),0.5)', letterSpacing: '0.2px',
         lineHeight: 1.5,
       }}>
         ✦ {today} ✦

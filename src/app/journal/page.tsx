@@ -140,7 +140,7 @@ export default function JournalPage() {
                 <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
               </button>
               {!isToday && (
-                <button onClick={() => setViewDate(TODAY)} style={{ padding: '3px 9px', borderRadius: 8, border: '1px solid var(--rose)', background: 'rgba(196,120,128,0.08)', fontSize: 9, fontWeight: 700, color: 'var(--rose)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>
+                <button onClick={() => setViewDate(TODAY)} style={{ padding: '3px 9px', borderRadius: 8, border: '1px solid var(--rose)', background: 'rgba(var(--rc),0.08)', fontSize: 9, fontWeight: 700, color: 'var(--rose)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>
                   today
                 </button>
               )}
@@ -173,7 +173,7 @@ export default function JournalPage() {
                 autoCapitalize="sentences"
                 style={{
                   width: '100%', background: 'var(--glass)', backdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(196,120,128,0.2)', borderRadius: 20,
+                  border: '1px solid rgba(var(--rc),0.2)', borderRadius: 20,
                   padding: '20px', fontSize: 16, color: 'var(--plum)', outline: 'none',
                   resize: 'none', lineHeight: 1.8, fontFamily: 'Cormorant Garamond, serif',
                   fontStyle: 'italic', boxSizing: 'border-box',
@@ -198,7 +198,7 @@ export default function JournalPage() {
               </pre>
               <button
                 onClick={e => { e.stopPropagation(); openEdit() }}
-                style={{ position: 'absolute', top: 14, right: 14, background: 'rgba(196,120,128,0.1)', border: 'none', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'DM Sans, sans-serif' }}
+                style={{ position: 'absolute', top: 14, right: 14, background: 'rgba(var(--rc),0.1)', border: 'none', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'DM Sans, sans-serif' }}
               >
                 edit
               </button>
@@ -206,9 +206,9 @@ export default function JournalPage() {
           ) : (
             <div
               onClick={openEdit}
-              style={{ background: 'var(--glass)', backdropFilter: 'blur(16px)', borderRadius: 20, padding: '40px 24px', marginBottom: 10, textAlign: 'center', cursor: 'text', border: '1.5px dashed rgba(196,120,128,0.18)' }}
+              style={{ background: 'var(--glass)', backdropFilter: 'blur(16px)', borderRadius: 20, padding: '40px 24px', marginBottom: 10, textAlign: 'center', cursor: 'text', border: '1.5px dashed rgba(var(--rc),0.18)' }}
             >
-              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'rgba(138,88,104,0.4)', margin: 0 }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'rgba(var(--mc),0.4)', margin: 0 }}>
                 {isToday ? 'tap to write in your journal...' : 'no entry for this day'}
               </p>
             </div>

@@ -49,8 +49,8 @@ interface Exercise {
 }
 
 const CATEGORY_STYLE: Record<WorkoutCategory, { bg: string; color: string; label: string }> = {
-  strength: { bg: 'rgba(168,184,208,0.35)', color: '#4868a8',  label: 'strength'      },
-  cardio:   { bg: 'rgba(238,200,200,0.5)',  color: '#b85868',  label: 'cardio'        },
+  strength: { bg: 'rgba(var(--pc),0.35)', color: '#4868a8',  label: 'strength'      },
+  cardio:   { bg: 'rgba(var(--bc),0.5)',  color: '#b85868',  label: 'cardio'        },
   yoga:     { bg: 'rgba(200,168,112,0.35)', color: '#987020',  label: 'yoga / pilates' },
 }
 
@@ -110,7 +110,7 @@ function EditToggle({ editing, onToggle }: { editing: boolean; onToggle: () => v
     <button
       onClick={onToggle}
       style={{
-        background: editing ? 'rgba(196,120,128,0.08)' : 'none',
+        background: editing ? 'rgba(var(--rc),0.08)' : 'none',
         border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`,
         borderRadius: 8, padding: '3px 9px',
         fontSize: 9, fontWeight: 600, letterSpacing: '0.5px',
@@ -136,7 +136,7 @@ function ModalField({ label, children }: { label: string; children: React.ReactN
 
 const fieldStyle: React.CSSProperties = {
   width: '100%', background: 'var(--field)',
-  border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+  border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
   padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
   fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
   WebkitAppearance: 'none', appearance: 'none',
@@ -172,7 +172,7 @@ function HabitRow({ h, onToggle }: { h: Habit; onToggle: () => void }) {
       onClick={handleToggle}
       style={{
         display: 'flex', alignItems: 'center', gap: 12,
-        background: h.done ? 'rgba(238,200,200,0.14)' : 'var(--glass)',
+        background: h.done ? 'rgba(var(--bc),0.14)' : 'var(--glass)',
         backdropFilter: 'blur(12px)',
         borderRadius: 14, padding: '11px 14px',
         cursor: 'pointer', transition: 'background 0.2s',
@@ -184,12 +184,12 @@ function HabitRow({ h, onToggle }: { h: Habit; onToggle: () => void }) {
       </div>
 
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', textDecoration: h.done ? 'line-through' : 'none', textDecorationColor: 'rgba(196,120,128,0.4)', opacity: h.done ? 0.6 : 1 }}>{h.name}</div>
+        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)', textDecoration: h.done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.4)', opacity: h.done ? 0.6 : 1 }}>{h.name}</div>
         {h.frequency === 'weekly' ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
             <div style={{ display: 'flex', gap: 3 }}>
               {Array.from({ length: h.targetCount }, (_, i) => (
-                <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < h.weeklyCount ? 'var(--sage-d)' : 'rgba(196,120,128,0.18)', transition: 'background 0.2s' }} />
+                <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < h.weeklyCount ? 'var(--sage-d)' : 'rgba(var(--rc),0.18)', transition: 'background 0.2s' }} />
               ))}
             </div>
             <span style={{ fontSize: 9, color: 'var(--soft)' }}>{h.weeklyCount}/{h.targetCount} this week</span>
@@ -224,7 +224,7 @@ function HabitEditRow({ h, onEdit, onDelete }: { h: Habit; onEdit: () => void; o
   const ic = ICONS[h.iconIdx] ?? ICONS[0]
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '10px 12px', userSelect: 'none' }}>
-      <div style={{ color: 'rgba(196,120,128,0.3)', flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 2px', cursor: 'grab' }}>
+      <div style={{ color: 'rgba(var(--rc),0.3)', flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 2px', cursor: 'grab' }}>
         <svg viewBox="0 0 8 14" width={8} height={14} fill="currentColor">
           <circle cx="2" cy="2" r="1.3"/><circle cx="6" cy="2" r="1.3"/>
           <circle cx="2" cy="7" r="1.3"/><circle cx="6" cy="7" r="1.3"/>
@@ -236,16 +236,16 @@ function HabitEditRow({ h, onEdit, onDelete }: { h: Habit; onEdit: () => void; o
       </div>
       <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: 'var(--plum)' }}>{h.name}</span>
       {h.frequency === 'weekly' && (
-        <span style={{ fontSize: 9, color: 'var(--mauve)', background: 'rgba(196,120,128,0.1)', padding: '2px 7px', borderRadius: 6, fontWeight: 600, flexShrink: 0 }}>
+        <span style={{ fontSize: 9, color: 'var(--mauve)', background: 'rgba(var(--rc),0.1)', padding: '2px 7px', borderRadius: 6, fontWeight: 600, flexShrink: 0 }}>
           weekly · {h.targetCount}×
         </span>
       )}
       <span style={{ fontSize: 10, color: 'var(--gold)', fontWeight: 600, flexShrink: 0, marginRight: 2 }}>{h.streak}{h.frequency === 'weekly' ? 'w' : 'd'}</span>
       <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-        <button onClick={e => { e.stopPropagation(); onEdit() }} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <button onClick={e => { e.stopPropagation(); onEdit() }} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
-        <button onClick={e => { e.stopPropagation(); onDelete() }} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <button onClick={e => { e.stopPropagation(); onDelete() }} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -315,10 +315,10 @@ function HabitsSection({
 // ── Workout section ───────────────────────────────────────────────────────────
 
 const WORKOUT_COLOR: Record<WorkoutCategory | 'rest', { bg: string; accent: string; label: string }> = {
-  strength: { bg: 'rgba(168,184,208,0.28)', accent: '#4868a8', label: 'strength' },
-  cardio:   { bg: 'rgba(238,200,200,0.42)', accent: '#b85868', label: 'cardio'   },
+  strength: { bg: 'rgba(var(--pc),0.28)', accent: '#4868a8', label: 'strength' },
+  cardio:   { bg: 'rgba(var(--bc),0.42)', accent: '#b85868', label: 'cardio'   },
   yoga:     { bg: 'rgba(200,168,112,0.28)', accent: '#987020', label: 'yoga'     },
-  rest:     { bg: 'rgba(196,120,128,0.06)', accent: 'var(--soft)', label: 'rest' },
+  rest:     { bg: 'rgba(var(--rc),0.06)', accent: 'var(--soft)', label: 'rest' },
 }
 
 function getDayType(exs: Exercise[]): WorkoutCategory | 'rest' {
@@ -376,7 +376,7 @@ function WorkoutDayTabs({ workouts, workoutDone, activeDay, onSelectDay }: {
             ) : (
               <div style={{
                 width: 5, height: 5, borderRadius: '50%',
-                background: exs.length > 0 ? col.accent : 'rgba(196,120,128,0.2)',
+                background: exs.length > 0 ? col.accent : 'rgba(var(--rc),0.2)',
                 opacity: active ? 1 : 0.45,
               }} />
             )}
@@ -404,10 +404,10 @@ function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete
   const isTimed = exercise.category !== 'strength' && !!timer
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid rgba(196,120,128,0.07)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid rgba(var(--rc),0.07)' }}>
 
       <motion.button onClick={onToggle} whileTap={{ scale: 0.88 }}
-        animate={{ background: done ? accent : 'transparent', borderColor: done ? accent : 'rgba(196,120,128,0.28)' } as Record<string, string>}
+        animate={{ background: done ? accent : 'transparent', borderColor: done ? accent : 'rgba(var(--rc),0.28)' } as Record<string, string>}
         style={{ width: 22, height: 22, borderRadius: '50%', border: '1.5px solid', flexShrink: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
         <AnimatePresence>
           {done && (
@@ -420,7 +420,7 @@ function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete
       </motion.button>
 
       <motion.div animate={{ opacity: done ? 0.38 : 1 }} style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--plum)', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(196,120,128,0.4)' }}>
+        <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--plum)', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.4)' }}>
           {exercise.name}
         </div>
       </motion.div>
@@ -469,10 +469,10 @@ function WorkoutExerciseRow({ exercise, done, accent, onToggle, onEdit, onDelete
 
       {editing && (
         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           </button>
-          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -571,7 +571,7 @@ function WorkoutSection({
                 </div>
 
                 {/* Progress bar */}
-                <div style={{ height: 2, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden', marginBottom: 2 }}>
+                <div style={{ height: 2, borderRadius: 2, background: 'rgba(var(--rc),0.1)', overflow: 'hidden', marginBottom: 2 }}>
                   <motion.div style={{ height: '100%', borderRadius: 2, background: col.accent }}
                     animate={{ width: `${prog.pct * 100}%` }} transition={{ type: 'spring', stiffness: 200, damping: 30 }} />
                 </div>
@@ -681,7 +681,7 @@ function PillSelect<T extends string>({ options, value, onChange }: {
         <button key={o} type="button" onClick={() => onChange(o)} style={{
           padding: '6px 12px', borderRadius: 10,
           border: `1.5px solid ${o === value ? 'var(--rose)' : 'var(--line)'}`,
-          background: o === value ? 'rgba(238,200,200,0.4)' : 'var(--field)',
+          background: o === value ? 'rgba(var(--bc),0.4)' : 'var(--field)',
           fontSize: 11, fontWeight: 500, color: o === value ? 'var(--plum)' : 'var(--soft)',
           cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
         }}>
@@ -702,8 +702,8 @@ function CycleSection({ lastPeriodDate, cycleLength, onSetup }: {
 
   return (
     <div style={{
-      background: 'linear-gradient(135deg, rgba(238,200,200,0.28), rgba(196,120,128,0.08))',
-      border: '1px solid rgba(238,200,200,0.45)', borderRadius: 20,
+      background: 'linear-gradient(135deg, rgba(var(--bc),0.28), rgba(var(--rc),0.08))',
+      border: '1px solid rgba(var(--bc),0.45)', borderRadius: 20,
       padding: '16px 18px', marginBottom: 10,
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -726,7 +726,7 @@ function CycleSection({ lastPeriodDate, cycleLength, onSetup }: {
           </p>
           <button onClick={onSetup} style={{
             padding: '8px 20px', borderRadius: 12, border: 'none',
-            background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))',
+            background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))',
             color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif',
             fontSize: 12, fontWeight: 600, cursor: 'pointer',
           }}>
@@ -746,7 +746,7 @@ function CycleSection({ lastPeriodDate, cycleLength, onSetup }: {
               <div key={i} style={{
                 flex: 1, padding: '9px 4px', borderRadius: 12,
                 border: `1.5px solid ${i === info.phase ? 'var(--rose)' : 'var(--line)'}`,
-                background: i === info.phase ? 'rgba(238,200,200,0.35)' : 'var(--field)',
+                background: i === info.phase ? 'rgba(var(--bc),0.35)' : 'var(--field)',
                 opacity: i === info.phase ? 1 : 0.38,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
@@ -773,7 +773,7 @@ function DashedAddBtn({ label, onClick }: { label: string; onClick: () => void }
       onClick={onClick}
       style={{
         width: '100%', padding: 9, borderRadius: 12,
-        border: '1.5px dashed rgba(196,120,128,0.18)',
+        border: '1.5px dashed rgba(var(--rc),0.18)',
         background: 'transparent', fontFamily: 'DM Sans, sans-serif',
         fontSize: 11, fontWeight: 500, color: 'var(--soft)',
         cursor: 'pointer', letterSpacing: '0.5px', marginBottom: 8,
@@ -868,11 +868,11 @@ function HabitHeatmap({ habits, completions }: { habits: Habit[]; completions: {
   function cellBg(date: string | null): string {
     if (!date) return 'transparent'
     const n = byDate[date] ?? 0
-    if (n === 0) return 'rgba(196,120,128,0.08)'
+    if (n === 0) return 'rgba(var(--rc),0.08)'
     const p = Math.min(1, n / total)
-    if (p <= 0.33) return 'rgba(196,120,128,0.22)'
-    if (p <= 0.66) return 'rgba(196,120,128,0.45)'
-    if (p < 1)     return 'rgba(196,120,128,0.68)'
+    if (p <= 0.33) return 'rgba(var(--rc),0.22)'
+    if (p <= 0.66) return 'rgba(var(--rc),0.45)'
+    if (p < 1)     return 'rgba(var(--rc),0.68)'
     return 'var(--rose)'
   }
 
@@ -902,7 +902,7 @@ function HabitHeatmap({ habits, completions }: { habits: Habit[]; completions: {
       <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginTop: 10 }}>
         <span style={{ fontSize: 8.5, color: 'var(--soft)', opacity: 0.6, marginRight: 2 }}>less</span>
         {[0.08, 0.22, 0.45, 0.68, 1].map((op, i) => (
-          <div key={i} style={{ width: CELL, height: CELL, borderRadius: 2.5, background: op < 1 ? `rgba(196,120,128,${op})` : 'var(--rose)' }} />
+          <div key={i} style={{ width: CELL, height: CELL, borderRadius: 2.5, background: op < 1 ? `rgba(var(--rc),${op})` : 'var(--rose)' }} />
         ))}
         <span style={{ fontSize: 8.5, color: 'var(--soft)', opacity: 0.6, marginLeft: 2 }}>more</span>
       </div>
@@ -1333,7 +1333,7 @@ export default function MovePage() {
                   onClick={openStatsModal}
                   disabled={generating}
                   style={{
-                    background: generating ? 'rgba(196,120,128,0.08)' : 'none',
+                    background: generating ? 'rgba(var(--rc),0.08)' : 'none',
                     border: `1px solid ${generating ? 'var(--rose)' : 'var(--line)'}`,
                     borderRadius: 8, padding: '3px 9px',
                     fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase',
@@ -1349,7 +1349,7 @@ export default function MovePage() {
           />
 
           {generating ? (
-            <div style={{ background: 'linear-gradient(135deg, rgba(168,184,208,0.15), rgba(196,120,128,0.08))', borderRadius: 20, padding: '32px 20px', textAlign: 'center', marginBottom: 10 }}>
+            <div style={{ background: 'linear-gradient(135deg, rgba(var(--pc),0.15), rgba(var(--rc),0.08))', borderRadius: 20, padding: '32px 20px', textAlign: 'center', marginBottom: 10 }}>
               <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
               <Sparkles size={26} color="#4868a8" style={{ display: 'block', margin: '0 auto 12px', animation: 'sparkle-pulse 1.6s ease-in-out infinite' }} />
               <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: 0 }}>
@@ -1398,7 +1398,7 @@ export default function MovePage() {
                 <button key={f} type="button" onClick={() => setHabitFrequency(f)} style={{
                   flex: 1, padding: '8px 4px', borderRadius: 12, cursor: 'pointer',
                   border: `1.5px solid ${habitFrequency === f ? 'var(--rose)' : 'var(--line)'}`,
-                  background: habitFrequency === f ? 'rgba(238,200,200,0.4)' : 'var(--field)',
+                  background: habitFrequency === f ? 'rgba(var(--bc),0.4)' : 'var(--field)',
                   fontSize: 11, fontWeight: habitFrequency === f ? 700 : 500,
                   color: habitFrequency === f ? 'var(--plum)' : 'var(--soft)',
                   fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
@@ -1433,7 +1433,7 @@ export default function MovePage() {
                 <button key={d} type="button" onClick={() => setExDay(d)} style={{
                   flex: 1, padding: '7px 2px', borderRadius: 10,
                   border: `1.5px solid ${exDay === d ? 'var(--rose)' : 'var(--line)'}`,
-                  background: exDay === d ? 'rgba(238,200,200,0.4)' : 'var(--field)',
+                  background: exDay === d ? 'rgba(var(--bc),0.4)' : 'var(--field)',
                   fontSize: 10, fontWeight: exDay === d ? 700 : 500,
                   color: exDay === d ? 'var(--plum)' : 'var(--soft)',
                   cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
@@ -1451,7 +1451,7 @@ export default function MovePage() {
                 <button key={p} type="button" onClick={() => setExPhase(p)} style={{
                   flex: 1, padding: '7px 4px', borderRadius: 10,
                   border: `1.5px solid ${exPhase === p ? 'var(--rose)' : 'var(--line)'}`,
-                  background: exPhase === p ? 'rgba(238,200,200,0.3)' : 'var(--field)',
+                  background: exPhase === p ? 'rgba(var(--bc),0.3)' : 'var(--field)',
                   fontSize: 10, fontWeight: exPhase === p ? 700 : 500,
                   color: exPhase === p ? 'var(--plum)' : 'var(--soft)',
                   cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',

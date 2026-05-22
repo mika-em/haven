@@ -52,10 +52,10 @@ function HabitEditorList({ habits, onAdd, onEdit, onDelete }: {
             }}>
               {/* Edit / delete */}
               <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
-                <button onClick={() => onEdit(h)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)', cursor: 'pointer', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <button onClick={() => onEdit(h)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.35)', color: 'var(--mauve)', cursor: 'pointer', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
-                <button onClick={() => onDelete(h.id)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.15)', color: 'var(--rose)', cursor: 'pointer', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <button onClick={() => onDelete(h.id)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.15)', color: 'var(--rose)', cursor: 'pointer', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
               </div>
@@ -70,7 +70,7 @@ function HabitEditorList({ habits, onAdd, onEdit, onDelete }: {
       </div>
       <button
         onClick={onAdd}
-        style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.2)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer' }}
+        style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.2)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer' }}
       >
         + add habit
       </button>
@@ -102,7 +102,7 @@ function CardEditorModal({ modal, onClose, onSave }: {
 
   const fs: React.CSSProperties = {
     width: '100%', background: 'var(--field)',
-    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
     padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
     WebkitAppearance: 'none', appearance: 'none',
@@ -181,10 +181,10 @@ function RoutineList({ cards, onAdd, onEdit, onDelete }: {
               {card.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>{card.note}</div>}
             </div>
             <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-              <button onClick={() => onEdit(card)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={() => onEdit(card)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
-              <button onClick={() => onDelete(card.id)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={() => onDelete(card.id)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -195,7 +195,7 @@ function RoutineList({ cards, onAdd, onEdit, onDelete }: {
         onClick={onAdd}
         style={{
           width: '100%', padding: 9, borderRadius: 12,
-          border: '1.5px dashed rgba(196,120,128,0.2)',
+          border: '1.5px dashed rgba(var(--rc),0.2)',
           background: 'transparent', fontFamily: 'DM Sans, sans-serif',
           fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginTop: 4,
         }}
@@ -214,7 +214,7 @@ function StepDots({ step, total }: { step: number; total: number }) {
       {Array.from({ length: total }).map((_, i) => (
         <div key={i} style={{
           width: i === step ? 16 : 6, height: 6, borderRadius: 3,
-          background: i === step ? 'var(--rose)' : 'rgba(196,120,128,0.2)',
+          background: i === step ? 'var(--rose)' : 'rgba(var(--rc),0.2)',
           transition: 'all 0.3s',
         }} />
       ))}
@@ -494,7 +494,7 @@ export default function OnboardingPage() {
               autoFocus
               autoCapitalize="none" enterKeyHint="done"
               onKeyDown={e => { if (e.key === 'Enter') saveHabit() }}
-              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
+              style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
             />
           </div>
         </BottomModal>

@@ -122,7 +122,7 @@ function MoodEnergyChart({ data }: { data: { date: string; mood: string | null; 
           {([7, 14, 30] as const).map(r => (
             <button key={r} onClick={() => setRange(r)} style={{
               padding: '3px 8px', borderRadius: 8, border: `1px solid ${range === r ? 'var(--rose)' : 'var(--line)'}`,
-              background: range === r ? 'rgba(196,120,128,0.12)' : 'transparent',
+              background: range === r ? 'rgba(var(--rc),0.12)' : 'transparent',
               fontSize: 9, fontWeight: range === r ? 700 : 500, color: range === r ? 'var(--rose)' : 'var(--soft)',
               cursor: 'pointer', fontFamily: 'DM Sans, sans-serif',
             }}>{r}d</button>
@@ -134,7 +134,7 @@ function MoodEnergyChart({ data }: { data: { date: string; mood: string | null; 
         {/* Grid lines */}
         {[0, 0.5, 1].map(f => (
           <line key={f} x1={PAD.l} y1={PAD.t + innerH * (1 - f)} x2={W - PAD.r} y2={PAD.t + innerH * (1 - f)}
-            stroke="rgba(196,120,128,0.08)" strokeWidth={1} />
+            stroke="rgba(var(--rc),0.08)" strokeWidth={1} />
         ))}
 
         {/* Energy path */}
@@ -142,12 +142,12 @@ function MoodEnergyChart({ data }: { data: { date: string; mood: string | null; 
         {energyPts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={2.5} fill="rgba(168,187,160,0.8)" />)}
 
         {/* Mood path */}
-        {moodPath && <path d={moodPath} fill="none" stroke="rgba(196,120,128,0.7)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
+        {moodPath && <path d={moodPath} fill="none" stroke="rgba(var(--rc),0.7)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
         {moodPts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={2.5} fill="var(--rose)" />)}
 
         {/* Date labels */}
         {labelIdxs.map(i => (
-          <text key={i} x={xPos(i)} y={H - 4} textAnchor="middle" fontSize={7.5} fill="rgba(138,88,104,0.45)" fontFamily="DM Sans, sans-serif">
+          <text key={i} x={xPos(i)} y={H - 4} textAnchor="middle" fontSize={7.5} fill="rgba(var(--mc),0.45)" fontFamily="DM Sans, sans-serif">
             {shortDate(slice[i].date)}
           </text>
         ))}
@@ -156,7 +156,7 @@ function MoodEnergyChart({ data }: { data: { date: string; mood: string | null; 
       {/* Legend */}
       <div style={{ display: 'flex', gap: 14, marginTop: 8, justifyContent: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <div style={{ width: 16, height: 2, borderRadius: 2, background: 'rgba(196,120,128,0.7)' }} />
+          <div style={{ width: 16, height: 2, borderRadius: 2, background: 'rgba(var(--rc),0.7)' }} />
           <span style={{ fontSize: 9, color: 'var(--soft)' }}>mood</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -198,7 +198,7 @@ function RoutineCardModal({ modal, onClose, onSave }: {
 
   const fs: React.CSSProperties = {
     width: '100%', background: 'var(--field)',
-    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
     padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif',
   }
@@ -235,7 +235,7 @@ function RoutineCardModal({ modal, onClose, onSave }: {
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>step name *</div>
         <input value={label} onChange={e => { setLabel(e.target.value); setErr('') }} autoFocus={!ex}
           autoCapitalize="none" enterKeyHint="next"
-          style={{ ...fs, borderColor: err ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
+          style={{ ...fs, borderColor: err ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
         {err && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{err}</div>}
       </div>
       <div>
@@ -275,19 +275,19 @@ function RoutineSection({ title, cards, onAdd, onEdit, onDelete, onReorder }: {
               {card.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1, lineHeight: 1.4 }}>{card.note}</div>}
             </div>
             <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-              {i > 0 && <button onClick={() => onReorder(i, i-1)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>↑</button>}
-              {i < cards.length - 1 && <button onClick={() => onReorder(i, i+1)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>↓</button>}
-              <button onClick={() => onEdit(card)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {i > 0 && <button onClick={() => onReorder(i, i-1)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>↑</button>}
+              {i < cards.length - 1 && <button onClick={() => onReorder(i, i+1)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>↓</button>}
+              <button onClick={() => onEdit(card)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
-              <button onClick={() => onDelete(card.id)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={() => onDelete(card.id)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
           </div>
         )
       })}
-      <button onClick={onAdd} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginTop: 4 }}>
+      <button onClick={onAdd} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginTop: 4 }}>
         + add step
       </button>
     </div>
@@ -308,7 +308,7 @@ function HabitEditModal({ modal, onClose, onSave }: {
 
   const fs: React.CSSProperties = {
     width: '100%', background: 'var(--field)',
-    border: '1px solid rgba(196,120,128,0.15)', borderRadius: 12,
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
     padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
     fontFamily: 'DM Sans, sans-serif',
   }
@@ -341,10 +341,10 @@ function DayCard({ entry }: { entry: DayEntry }) {
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', flex: 1 }}>{fmtDate(entry.date)}</span>
         {entry.energy && <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.8 }}>{ENERGY_LABEL[entry.energy] ?? entry.energy}</span>}
         {entry.morningDone && (
-          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(238,200,200,0.3)', color: 'var(--rose)', padding: '2px 7px', borderRadius: 6 }}>am ✓</span>
+          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(var(--bc),0.3)', color: 'var(--rose)', padding: '2px 7px', borderRadius: 6 }}>am ✓</span>
         )}
         {entry.eveningDone && (
-          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(168,184,208,0.25)', color: 'var(--mauve)', padding: '2px 7px', borderRadius: 6 }}>pm ✓</span>
+          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(var(--pc),0.25)', color: 'var(--mauve)', padding: '2px 7px', borderRadius: 6 }}>pm ✓</span>
         )}
         {entry.tasksTotal > 0 && (
           <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, flexShrink: 0 }}>{entry.tasksDone}/{entry.tasksTotal}</span>
@@ -356,7 +356,7 @@ function DayCard({ entry }: { entry: DayEntry }) {
         </div>
       )}
       {entry.tasksTotal > 0 && (
-        <div style={{ marginTop: 7, height: 2, borderRadius: 2, background: 'rgba(196,120,128,0.1)', overflow: 'hidden' }}>
+        <div style={{ marginTop: 7, height: 2, borderRadius: 2, background: 'rgba(var(--rc),0.1)', overflow: 'hidden' }}>
           <div style={{ height: '100%', borderRadius: 2, background: 'linear-gradient(90deg,var(--blush),var(--rose))', width: `${pct}%`, transition: 'width 0.3s' }} />
         </div>
       )}
@@ -658,7 +658,7 @@ function ProfilePageContent() {
               ) : (
                 <button
                   onClick={() => setEditingName(true)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 14, fontWeight: 600, color: displayName ? 'var(--plum)' : 'rgba(138,88,104,0.4)', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 14, fontWeight: 600, color: displayName ? 'var(--plum)' : 'rgba(var(--mc),0.4)', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}
                 >
                   {displayName || 'tap to set name'}
                 </button>
@@ -693,10 +693,10 @@ function ProfilePageContent() {
               return (
                 <div key={h.id} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: 14, position: 'relative' }}>
                   <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
-                    <button onClick={() => setHabitModal({ habit: h })} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <button onClick={() => setHabitModal({ habit: h })} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                     </button>
-                    <button onClick={() => handleHabitDelete(h.id)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(196,120,128,0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <button onClick={() => handleHabitDelete(h.id)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </button>
                   </div>
@@ -709,7 +709,7 @@ function ProfilePageContent() {
               )
             })}
           </div>
-          <button onClick={() => setHabitModal({})} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginBottom: 32 }}>
+          <button onClick={() => setHabitModal({})} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginBottom: 32 }}>
             + add habit
           </button>
 
@@ -754,7 +754,7 @@ function ProfilePageContent() {
                     ).then(() => {})
                   }
                 }}
-                style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: todayWake ? 'var(--plum)' : 'var(--soft)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
+                style={{ background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: todayWake ? 'var(--plum)' : 'var(--soft)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
               />
             </div>
             <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -770,7 +770,7 @@ function ProfilePageContent() {
                   const mins = timeToMinutes(fromPickerTime(e.target.value))
                   if (mins !== null) { setEveningCutoff(mins); persistSettings(morning, evening, mins) }
                 }}
-                style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
+                style={{ background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
               />
             </div>
           </div>
@@ -796,7 +796,7 @@ function ProfilePageContent() {
                         disabled={notifLoading}
                         style={{
                           width: 44, height: 24, borderRadius: 12, border: 'none', padding: 2,
-                          background: notifEnabled ? 'var(--rose)' : 'rgba(196,120,128,0.2)',
+                          background: notifEnabled ? 'var(--rose)' : 'rgba(var(--rc),0.2)',
                           cursor: notifLoading ? 'not-allowed' : 'pointer',
                           transition: 'background 0.2s', display: 'flex', alignItems: 'center',
                           flexShrink: 0, opacity: notifLoading ? 0.6 : 1,

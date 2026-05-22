@@ -56,16 +56,16 @@ interface ReadingItem {
 // ── Style maps ────────────────────────────────────────────────────────────────
 
 const STAGE_STYLE: Record<GrowStage, { bg: string; color: string; label: string; next: GrowStage }> = {
-  exploring:  { bg: 'rgba(168,184,208,0.28)', color: 'rgba(108,78,138,0.78)', label: 'exploring',  next: 'learning'   },
+  exploring:  { bg: 'rgba(var(--pc),0.28)', color: 'rgba(108,78,138,0.78)', label: 'exploring',  next: 'learning'   },
   learning:   { bg: 'rgba(200,168,112,0.35)', color: '#987020',               label: 'learning',   next: 'practicing' },
-  practicing: { bg: 'rgba(238,200,200,0.32)', color: 'rgba(196,120,128,0.9)', label: 'practicing', next: 'done'       },
+  practicing: { bg: 'rgba(var(--bc),0.32)', color: 'rgba(var(--rc),0.9)', label: 'practicing', next: 'done'       },
   done:       { bg: 'rgba(61,40,48,0.08)',    color: 'var(--soft)',           label: 'done',       next: 'exploring'  },
 }
 
 const CATEGORY_STYLE: Record<GrowCategory, { color: string; bg: string; label: string }> = {
-  work:     { color: 'rgba(108,78,138,0.78)', bg: 'rgba(168,184,208,0.25)', label: 'work'     },
-  personal: { color: '#b85868',               bg: 'rgba(238,200,200,0.4)',  label: 'personal' },
-  health:   { color: 'rgba(196,120,128,0.9)', bg: 'rgba(238,200,200,0.25)', label: 'health'   },
+  work:     { color: 'rgba(108,78,138,0.78)', bg: 'rgba(var(--pc),0.25)', label: 'work'     },
+  personal: { color: '#b85868',               bg: 'rgba(var(--bc),0.4)',  label: 'personal' },
+  health:   { color: 'rgba(var(--rc),0.9)', bg: 'rgba(var(--bc),0.25)', label: 'health'   },
   creative: { color: '#987020',               bg: 'rgba(200,168,112,0.3)',  label: 'creative' },
   other:    { color: 'var(--soft)',           bg: 'rgba(61,40,48,0.06)',    label: 'other'    },
 }
@@ -73,14 +73,14 @@ const CATEGORY_STYLE: Record<GrowCategory, { color: string; bg: string; label: s
 const READ_STATUS_STYLE: Record<ReadStatus, { label: string; color: string; bg: string; next: ReadStatus }> = {
   want:    { label: 'want to read', color: 'var(--soft)',               bg: 'rgba(61,40,48,0.06)',    next: 'reading' },
   reading: { label: 'reading',      color: '#987020',                   bg: 'rgba(200,168,112,0.3)',  next: 'done'    },
-  done:    { label: 'done',         color: 'rgba(196,120,128,0.9)',     bg: 'rgba(238,200,200,0.25)', next: 'want'    },
+  done:    { label: 'done',         color: 'rgba(var(--rc),0.9)',     bg: 'rgba(var(--bc),0.25)', next: 'want'    },
 }
 
 const READ_TYPE_STYLE: Record<ReadType, { label: string; color: string }> = {
   book:    { label: 'book',    color: 'rgba(108,78,138,0.78)' },
   article: { label: 'article', color: '#b85868'               },
   course:  { label: 'course',  color: '#987020'               },
-  podcast: { label: 'podcast', color: 'rgba(196,120,128,0.9)' },
+  podcast: { label: 'podcast', color: 'rgba(var(--rc),0.9)' },
 }
 
 // ── Week helpers ──────────────────────────────────────────────────────────────
@@ -178,7 +178,7 @@ function dueDateLabel(dueDate: string): { text: string; overdue: boolean } {
 
 function EditToggle({ editing, onToggle }: { editing: boolean; onToggle: () => void }) {
   return (
-    <button onClick={onToggle} style={{ background: editing ? 'rgba(196,120,128,0.08)' : 'none', border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editing ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>
+    <button onClick={onToggle} style={{ background: editing ? 'rgba(var(--rc),0.08)' : 'none', border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editing ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>
       {editing ? 'done' : 'edit'}
     </button>
   )
@@ -186,7 +186,7 @@ function EditToggle({ editing, onToggle }: { editing: boolean; onToggle: () => v
 
 function DashedAddBtn({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', marginBottom: 8 }}>
+    <button onClick={onClick} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', marginBottom: 8 }}>
       {label}
     </button>
   )
@@ -210,7 +210,7 @@ function ModalField({ label, children }: { label: string; children: React.ReactN
 }
 
 const fieldStyle: React.CSSProperties = {
-  width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)',
+  width: '100%', background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)',
   borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
   fontFamily: 'DM Sans, sans-serif',
 }
@@ -224,7 +224,7 @@ function PillSelect<T extends string>({ options, value, onChange, getLabel }: {
         <button key={o} type="button" onClick={() => onChange(o)} style={{
           padding: '6px 12px', borderRadius: 10, cursor: 'pointer',
           border: `1.5px solid ${o === value ? 'var(--rose)' : 'var(--line)'}`,
-          background: o === value ? 'rgba(238,200,200,0.4)' : 'var(--field)',
+          background: o === value ? 'rgba(var(--bc),0.4)' : 'var(--field)',
           fontSize: 11, fontWeight: 500, color: o === value ? 'var(--plum)' : 'var(--soft)',
           fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
         }}>
@@ -269,10 +269,10 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
       </div>
       {editing ? (
         <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           </button>
-          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -283,10 +283,10 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone }: {
             disabled={showDoneState}
             style={{
               padding: '5px 10px', borderRadius: 10, cursor: showDoneState ? 'default' : 'pointer',
-              border: `1.5px solid ${showDoneState ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.22)'}`,
-              background: showDoneState ? 'rgba(238,200,200,0.32)' : 'transparent',
+              border: `1.5px solid ${showDoneState ? 'rgba(var(--rc),0.6)' : 'rgba(var(--rc),0.22)'}`,
+              background: showDoneState ? 'rgba(var(--bc),0.32)' : 'transparent',
               fontSize: 10, fontWeight: 600, letterSpacing: '0.4px',
-              color: showDoneState ? 'rgba(196,120,128,0.9)' : 'var(--soft)',
+              color: showDoneState ? 'rgba(var(--rc),0.9)' : 'var(--soft)',
               fontFamily: 'DM Sans, sans-serif',
               display: 'flex', alignItems: 'center', gap: 4,
               transition: 'all 0.25s',
@@ -345,7 +345,7 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
               return <span style={{ fontSize: 10, color: overdue ? 'var(--rose)' : 'var(--soft)', letterSpacing: '0.3px' }}>→ {text}</span>
             })()}
             {milestones.length > 0 && (
-              <span style={{ fontSize: 10, fontWeight: 600, color: allDone ? 'rgba(196,120,128,0.9)' : 'var(--soft)' }}>
+              <span style={{ fontSize: 10, fontWeight: 600, color: allDone ? 'rgba(var(--rc),0.9)' : 'var(--soft)' }}>
                 {doneCount}/{milestones.length} steps
               </span>
             )}
@@ -357,10 +357,10 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
 
         {editing && (
           <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-            <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             </button>
-            <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
@@ -369,12 +369,12 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
 
       {/* Milestones panel */}
       {expanded && (
-        <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(196,120,128,0.1)' }}>
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(var(--rc),0.1)' }}>
           {milestones.map(m => (
             <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
               <button
                 onClick={() => onToggleMilestone(m.id)}
-                style={{ width: 16, height: 16, borderRadius: 5, flexShrink: 0, border: m.done ? 'none' : '1.5px solid rgba(196,120,128,0.35)', background: m.done ? 'rgba(196,120,128,0.75)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                style={{ width: 16, height: 16, borderRadius: 5, flexShrink: 0, border: m.done ? 'none' : '1.5px solid rgba(var(--rc),0.35)', background: m.done ? 'rgba(var(--rc),0.75)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
               >
                 {m.done && (
                   <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -386,7 +386,7 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
                 {m.label}
               </span>
               {editing && (
-                <button onClick={() => onDeleteMilestone(m.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.4)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center' }}>
+                <button onClick={() => onDeleteMilestone(m.id)} style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.4)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center' }}>
                   <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
               )}
@@ -402,14 +402,14 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
                 onKeyDown={e => { if (e.key === 'Enter') submitMilestone(); if (e.key === 'Escape') { setAdding(false); setNewLabel('') } }}
                 placeholder="step..."
                 autoCapitalize="none" enterKeyHint="done"
-                style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 8, padding: '5px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
+                style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 8, padding: '5px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
               />
-              <button onClick={submitMilestone} style={{ padding: '5px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>add</button>
-              <button onClick={() => { setAdding(false); setNewLabel('') }} style={{ padding: '5px 8px', borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>✕</button>
+              <button onClick={submitMilestone} style={{ padding: '5px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>add</button>
+              <button onClick={() => { setAdding(false); setNewLabel('') }} style={{ padding: '5px 8px', borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>✕</button>
             </div>
           ) : (
             <button onClick={() => setAdding(true)} style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', padding: '5px 0', fontFamily: 'DM Sans, sans-serif', marginTop: 2 }}>
-              <span style={{ fontSize: 15, lineHeight: 1, color: 'rgba(196,120,128,0.5)' }}>+</span> add step
+              <span style={{ fontSize: 15, lineHeight: 1, color: 'rgba(var(--rc),0.5)' }}>+</span> add step
             </button>
           )}
         </div>
@@ -442,10 +442,10 @@ function ReadingItemRow({ item, editing, onEdit, onDelete, onAdvanceStatus }: {
       </div>
       {editing && (
         <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={onEdit} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           </button>
-          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(196,120,128,0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={onDelete} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.12)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -458,11 +458,11 @@ function ReadingItemRow({ item, editing, onEdit, onDelete, onAdvanceStatus }: {
 
 function WinRow({ win, editing, onDelete }: { win: Win; editing: boolean; onDelete: () => void }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 14px', borderRadius: 14, marginBottom: 6, background: 'linear-gradient(135deg, rgba(238,200,200,0.14), rgba(200,168,112,0.08))', border: '1px solid rgba(196,120,128,0.14)' }}>
-      <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'rgba(196,120,128,0.55)', flexShrink: 0, marginTop: 6, opacity: 0.8 }} />
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 14px', borderRadius: 14, marginBottom: 6, background: 'linear-gradient(135deg, rgba(var(--bc),0.14), rgba(200,168,112,0.08))', border: '1px solid rgba(var(--rc),0.14)' }}>
+      <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'rgba(var(--rc),0.55)', flexShrink: 0, marginTop: 6, opacity: 0.8 }} />
       <div style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4, flex: 1 }}>{win.text}</div>
       {editing && (
-        <button onClick={onDelete} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.4)', cursor: 'pointer', padding: '0 4px', display: 'flex', alignItems: 'center' }}>
+        <button onClick={onDelete} style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.4)', cursor: 'pointer', padding: '0 4px', display: 'flex', alignItems: 'center' }}>
           <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       )}
@@ -850,7 +850,7 @@ export default function GrowPage() {
               const active = learnFilter === cat
               const style  = cat !== 'all' ? CATEGORY_STYLE[cat] : null
               return (
-                <button key={cat} onClick={() => setLearnFilter(cat)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (style?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (style?.bg ?? 'rgba(238,200,200,0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (style?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                <button key={cat} onClick={() => setLearnFilter(cat)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (style?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (style?.bg ?? 'rgba(var(--bc),0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (style?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
                   {cat}
                 </button>
               )
@@ -900,7 +900,7 @@ export default function GrowPage() {
               const active = readFilter === s
               const sStyle = s !== 'all' ? READ_STATUS_STYLE[s] : null
               return (
-                <button key={s} onClick={() => setReadFilter(s)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (sStyle?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (sStyle?.bg ?? 'rgba(238,200,200,0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (sStyle?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                <button key={s} onClick={() => setReadFilter(s)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (sStyle?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (sStyle?.bg ?? 'rgba(var(--bc),0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (sStyle?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
                   {s === 'all' ? 'all' : sStyle!.label}
                 </button>
               )
@@ -925,7 +925,7 @@ export default function GrowPage() {
             title="small wins this week"
             action={
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                {thisWeekWins.length > 0 && <span style={{ fontSize: 10, color: 'rgba(196,120,128,0.75)', fontWeight: 600 }}>{thisWeekWins.length} this week</span>}
+                {thisWeekWins.length > 0 && <span style={{ fontSize: 10, color: 'rgba(var(--rc),0.75)', fontWeight: 600 }}>{thisWeekWins.length} this week</span>}
                 <EditToggle editing={winsEditing} onToggle={() => setWinsEditing(e => !e)} />
               </div>
             }
@@ -972,7 +972,7 @@ export default function GrowPage() {
                     {promptMeta.prompt}
                   </p>
                   {isPromptDay && promptResponse && !promptEditing && (
-                    <button onClick={() => setPromptEditing(true)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: 10 }}>
+                    <button onClick={() => setPromptEditing(true)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: 10 }}>
                       <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                     </button>
                   )}
@@ -986,19 +986,19 @@ export default function GrowPage() {
                       placeholder="write your thoughts..."
                       autoCapitalize="none" enterKeyHint="done"
                       rows={3}
-                      style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
+                      style={{ width: '100%', background: 'var(--field)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', lineHeight: 1.5, boxSizing: 'border-box' } as React.CSSProperties}
                     />
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-                      <button onClick={() => { setPromptEditing(false); setPromptResponse(weeklyPromptsRef.current[promptMeta.weekKey] ?? '') }} style={{ background: 'rgba(196,120,128,0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
-                      <button onClick={() => { savePromptResponse(); setPromptEditing(false) }} disabled={!promptResponse.trim()} style={{ background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', border: 'none', borderRadius: 10, padding: '6px 14px', fontSize: 11, fontWeight: 600, color: 'var(--mauve)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: !promptResponse.trim() ? 0.4 : 1 }}>save</button>
+                      <button onClick={() => { setPromptEditing(false); setPromptResponse(weeklyPromptsRef.current[promptMeta.weekKey] ?? '') }} style={{ background: 'rgba(var(--rc),0.08)', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
+                      <button onClick={() => { savePromptResponse(); setPromptEditing(false) }} disabled={!promptResponse.trim()} style={{ background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', border: 'none', borderRadius: 10, padding: '6px 14px', fontSize: 11, fontWeight: 600, color: 'var(--mauve)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: !promptResponse.trim() ? 0.4 : 1 }}>save</button>
                     </div>
                   </>
                 ) : promptResponse ? (
-                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 14, fontStyle: 'italic', color: 'var(--plum)', lineHeight: 1.6, margin: 0, paddingTop: 8, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 14, fontStyle: 'italic', color: 'var(--plum)', lineHeight: 1.6, margin: 0, paddingTop: 8, borderTop: '1px solid rgba(var(--rc),0.08)' }}>
                     {promptResponse}
                   </p>
                 ) : isPromptDay ? (
-                  <button onClick={() => setPromptEditing(true)} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(196,120,128,0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px' }}>
+                  <button onClick={() => setPromptEditing(true)} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px' }}>
                     + write your thoughts
                   </button>
                 ) : null}
@@ -1026,7 +1026,7 @@ export default function GrowPage() {
               </button>
             </div>
             {reflection && (
-              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 16, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap', paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 16, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap', paddingTop: 12, borderTop: '1px solid rgba(var(--rc),0.08)' }}>
                 {reflection}
               </p>
             )}

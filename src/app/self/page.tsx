@@ -155,8 +155,8 @@ function BreathGuide({ onDone }: { onDone: () => void }) {
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
       <div style={{
         width: 84, height: 84, borderRadius: '50%', margin: '32px auto 48px',
-        border: `1.5px solid rgba(196,120,128,${isExpanding ? 0.35 : 0.22})`,
-        background: isExpanding ? 'rgba(238,200,200,0.22)' : 'transparent',
+        border: `1.5px solid rgba(var(--rc),${isExpanding ? 0.35 : 0.22})`,
+        background: isExpanding ? 'rgba(var(--bc),0.22)' : 'transparent',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
         transform: (started && isExpanding) ? 'scale(1.5)' : 'scale(1)',
         transition: started ? `all ${dur} ease-in-out` : 'none',
@@ -169,7 +169,7 @@ function BreathGuide({ onDone }: { onDone: () => void }) {
 
       <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
         {Array.from({ length: ROUNDS }).map((_, i) => (
-          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < round ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i < round ? 'var(--rose)' : 'rgba(var(--rc),0.2)', transition: 'background 0.3s' }} />
         ))}
       </div>
 
@@ -182,7 +182,7 @@ function BreathGuide({ onDone }: { onDone: () => void }) {
 
 const flowInput: React.CSSProperties = {
   width: '100%', background: 'var(--glass)', backdropFilter: 'blur(16px)',
-  border: '1px solid rgba(196,120,128,0.15)', borderRadius: 14,
+  border: '1px solid rgba(var(--rc),0.15)', borderRadius: 14,
   padding: '13px 16px', fontSize: 16, color: 'var(--plum)', outline: 'none',
   fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
   WebkitAppearance: 'none', appearance: 'none',
@@ -260,9 +260,9 @@ function DailyCheckInFlow({
   }
 
   const bfColors: Record<BodyFeel, { border: string; bg: string }> = {
-    tense:   { border: 'rgba(196,120,128,0.7)', bg: 'rgba(238,200,200,0.4)' },
-    neutral: { border: 'rgba(168,184,208,0.6)', bg: 'rgba(168,184,208,0.2)' },
-    relaxed: { border: 'rgba(168,184,208,0.55)', bg: 'rgba(168,184,208,0.18)' },
+    tense:   { border: 'rgba(var(--rc),0.7)', bg: 'rgba(var(--bc),0.4)' },
+    neutral: { border: 'rgba(var(--pc),0.6)', bg: 'rgba(var(--pc),0.2)' },
+    relaxed: { border: 'rgba(var(--pc),0.55)', bg: 'rgba(var(--pc),0.18)' },
   }
 
   const FlowH = ({ children }: { children: React.ReactNode }) => (
@@ -278,7 +278,7 @@ function DailyCheckInFlow({
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 40 }}>
         {Array.from({ length: TOTAL }).map((_, i) => (
-          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--rose)' : 'rgba(196,120,128,0.2)', transition: 'background 0.3s' }} />
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--rose)' : 'rgba(var(--rc),0.2)', transition: 'background 0.3s' }} />
         ))}
       </div>
       <button onClick={back}     style={{ position: 'absolute', top: 24, left: 24,  background: 'none', border: 'none', fontSize: 20, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>←</button>
@@ -296,7 +296,7 @@ function DailyCheckInFlow({
                 return (
                   <button key={id} onClick={() => setMood(id)}
                     style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 2px' }}>
-                    <div style={{ width: 46, height: 46, borderRadius: '50%', border: `2px solid ${sel ? ms.color : 'rgba(196,120,128,0.18)'}`, background: sel ? ms.bg : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+                    <div style={{ width: 46, height: 46, borderRadius: '50%', border: `2px solid ${sel ? ms.color : 'rgba(var(--rc),0.18)'}`, background: sel ? ms.bg : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
                       {sel && <div style={{ width: 13, height: 13, borderRadius: '50%', background: ms.color }} />}
                     </div>
                     <span style={{ fontSize: 9, fontWeight: sel ? 700 : 400, color: sel ? 'var(--plum)' : 'var(--soft)', letterSpacing: '0.3px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', textAlign: 'center', lineHeight: 1.2 }}>{ms.label}</span>
@@ -315,7 +315,7 @@ function DailyCheckInFlow({
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 32 }}>
               {[1, 2, 3, 4, 5].map(n => (
                 <button key={n} onClick={() => setEnergy(n)}
-                  style={{ width: 44, height: 44, borderRadius: '50%', border: `1.5px solid ${n <= energy ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.18)'}`, background: n <= energy ? 'rgba(238,200,200,0.28)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+                  style={{ width: 44, height: 44, borderRadius: '50%', border: `1.5px solid ${n <= energy ? 'rgba(var(--rc),0.6)' : 'rgba(var(--rc),0.18)'}`, background: n <= energy ? 'rgba(var(--bc),0.28)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
                   {n <= energy && <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--rose)' }} />}
                 </button>
               ))}
@@ -335,7 +335,7 @@ function DailyCheckInFlow({
                     const c = bfColors[bf]; const sel = bf === bodyFeel
                     return (
                       <button key={bf} onClick={() => setBodyFeel(bf)}
-                        style={{ flex: 1, padding: '12px 6px', borderRadius: 12, border: `1.5px solid ${sel ? c.border : 'rgba(196,120,128,0.15)'}`, background: sel ? c.bg : 'var(--glass)', fontSize: 13, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
+                        style={{ flex: 1, padding: '12px 6px', borderRadius: 12, border: `1.5px solid ${sel ? c.border : 'rgba(var(--rc),0.15)'}`, background: sel ? c.bg : 'var(--glass)', fontSize: 13, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
                         {bf}
                       </button>
                     )
@@ -356,14 +356,14 @@ function DailyCheckInFlow({
                     const sel = bodyLocations.includes(loc)
                     return (
                       <button key={loc} onClick={() => toggleLoc(loc)}
-                        style={{ padding: '5px 11px', borderRadius: 8, border: `1.5px solid ${sel ? 'rgba(196,120,128,0.7)' : 'var(--line)'}`, background: sel ? 'rgba(238,200,200,0.35)' : 'var(--field)', fontSize: 11, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer' }}>
+                        style={{ padding: '5px 11px', borderRadius: 8, border: `1.5px solid ${sel ? 'rgba(var(--rc),0.7)' : 'var(--line)'}`, background: sel ? 'rgba(var(--bc),0.35)' : 'var(--field)', fontSize: 11, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer' }}>
                         {loc}
                       </button>
                     )
                   })}
                 </div>
                 <button onClick={() => setBreathSub('breathing')}
-                  style={{ ...flowPrimary, background: 'rgba(238,200,200,0.35)', color: 'var(--rose)', border: '1px solid rgba(196,120,128,0.3)' }}>
+                  style={{ ...flowPrimary, background: 'rgba(var(--bc),0.35)', color: 'var(--rose)', border: '1px solid rgba(var(--rc),0.3)' }}>
                   take a breath with me
                 </button>
                 <button onClick={next} style={flowSkip}>skip breathing</button>
@@ -381,7 +381,7 @@ function DailyCheckInFlow({
                     const c = bfColors[bf]; const sel = bf === bodyFeelAfter
                     return (
                       <button key={bf} onClick={() => setBodyFeelAfter(bf)}
-                        style={{ flex: 1, padding: '12px 6px', borderRadius: 12, border: `1.5px solid ${sel ? c.border : 'rgba(196,120,128,0.15)'}`, background: sel ? c.bg : 'var(--glass)', fontSize: 13, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
+                        style={{ flex: 1, padding: '12px 6px', borderRadius: 12, border: `1.5px solid ${sel ? c.border : 'rgba(var(--rc),0.15)'}`, background: sel ? c.bg : 'var(--glass)', fontSize: 13, fontWeight: 500, color: sel ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', backdropFilter: 'blur(8px)', transition: 'all 0.15s' }}>
                         {bf}
                       </button>
                     )
@@ -438,8 +438,8 @@ function DailyCheckInFlow({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 24 }}>
               {NEED_OPTS.map(({ id, label, Icon }) => (
                 <button key={id} onClick={() => setNeed(id)}
-                  style={{ padding: '14px 18px', borderRadius: 14, border: `1.5px solid ${id === need ? 'rgba(196,120,128,0.6)' : 'rgba(196,120,128,0.15)'}`, background: id === need ? 'rgba(238,200,200,0.3)' : 'var(--glass)', fontSize: 15, color: id === need ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === need ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <Icon size={18} color={id === need ? 'var(--mauve)' : 'rgba(138,88,104,0.45)'} strokeWidth={1.8} />
+                  style={{ padding: '14px 18px', borderRadius: 14, border: `1.5px solid ${id === need ? 'rgba(var(--rc),0.6)' : 'rgba(var(--rc),0.15)'}`, background: id === need ? 'rgba(var(--bc),0.3)' : 'var(--glass)', fontSize: 15, color: id === need ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: id === need ? 600 : 400, textAlign: 'left', backdropFilter: 'blur(8px)', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <Icon size={18} color={id === need ? 'var(--mauve)' : 'rgba(var(--mc),0.45)'} strokeWidth={1.8} />
                   {label}
                 </button>
               ))}
@@ -512,7 +512,7 @@ function EveningReflectionFlow({
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 40 }}>
         {Array.from({ length: TOTAL }).map((_, i) => (
-          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--mauve)' : 'rgba(138,88,104,0.2)', transition: 'background 0.3s' }} />
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--mauve)' : 'rgba(var(--mc),0.2)', transition: 'background 0.3s' }} />
         ))}
       </div>
       <button onClick={back}     style={{ position: 'absolute', top: 24, left: 24,  background: 'none', border: 'none', fontSize: 20, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>←</button>
@@ -554,7 +554,7 @@ function EveningReflectionFlow({
             <FlowSub>name three things, big or small</FlowSub>
             {[0, 1, 2].map(i => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(196,120,128,0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>✦</span>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(var(--rc),0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>✦</span>
                 <input
                   value={gratitudes[i]}
                   onChange={e => { const next = [...gratitudes]; next[i] = e.target.value; setGratitudes(next) }}
@@ -566,7 +566,7 @@ function EveningReflectionFlow({
               </div>
             ))}
             <div style={{ marginTop: 12 }} />
-            <button onClick={next} style={{ ...flowPrimary, background: 'linear-gradient(135deg, var(--mauve), rgba(138,88,104,0.7))' }}>next</button>
+            <button onClick={next} style={{ ...flowPrimary, background: 'linear-gradient(135deg, var(--mauve), rgba(var(--mc),0.7))' }}>next</button>
             <button onClick={next} style={flowSkip}>skip</button>
           </>
         )}
@@ -580,7 +580,7 @@ function EveningReflectionFlow({
               autoCapitalize="sentences" enterKeyHint="done"
               style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
             />
-            <button onClick={finish} style={{ ...flowPrimary, background: 'linear-gradient(135deg, var(--mauve), rgba(138,88,104,0.7))' }}>done ✦</button>
+            <button onClick={finish} style={{ ...flowPrimary, background: 'linear-gradient(135deg, var(--mauve), rgba(var(--mc),0.7))' }}>done ✦</button>
             <button onClick={finish} style={flowSkip}>skip</button>
           </>
         )}
@@ -745,7 +745,7 @@ function WheelCheckinFlow({
                       placeholder="what's coming up for you here?"
                       autoCapitalize="none" enterKeyHint="done"
                       rows={3}
-                      style={{ width: '100%', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--plum)', background: 'var(--field)', border: '1px solid rgba(196,120,128,0.18)', borderRadius: 14, padding: '12px 14px', resize: 'none', outline: 'none', boxSizing: 'border-box' } as React.CSSProperties}
+                      style={{ width: '100%', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--plum)', background: 'var(--field)', border: '1px solid rgba(var(--rc),0.18)', borderRadius: 14, padding: '12px 14px', resize: 'none', outline: 'none', boxSizing: 'border-box' } as React.CSSProperties}
                     />
                   </motion.div>
                 )}
@@ -799,8 +799,8 @@ function HabitRing({ done, total }: { done: number; total: number }) {
   const offset = circ * (1 - pct)
   return (
     <svg width="46" height="46" viewBox="0 0 46 46">
-      <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(196,120,128,0.15)" strokeWidth="3.5" />
-      <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(196,120,128,0.78)" strokeWidth="3.5"
+      <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(var(--rc),0.15)" strokeWidth="3.5" />
+      <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(var(--rc),0.78)" strokeWidth="3.5"
         strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset}
         style={{ transform: 'rotate(-90deg)', transformOrigin: '23px 23px', transition: 'stroke-dashoffset 0.5s ease' }} />
       <text x="23" y="23" textAnchor="middle" dominantBaseline="middle"
@@ -812,10 +812,10 @@ function HabitRing({ done, total }: { done: number; total: number }) {
 }
 
 const MOOD_CARD_BG: Record<MoodId, string> = {
-  great: 'linear-gradient(135deg, rgba(238,200,200,0.22), rgba(238,200,200,0.05))',
+  great: 'linear-gradient(135deg, rgba(var(--bc),0.22), rgba(var(--bc),0.05))',
   good:  'linear-gradient(135deg, rgba(200,168,112,0.2),  rgba(200,168,112,0.05))',
-  okay:  'linear-gradient(135deg, rgba(168,184,208,0.22), rgba(168,184,208,0.05))',
-  low:   'linear-gradient(135deg, rgba(238,200,200,0.28), rgba(238,200,200,0.06))',
+  okay:  'linear-gradient(135deg, rgba(var(--pc),0.22), rgba(var(--pc),0.05))',
+  low:   'linear-gradient(135deg, rgba(var(--bc),0.28), rgba(var(--bc),0.06))',
   rough: 'linear-gradient(135deg, rgba(61,40,48,0.08),   rgba(61,40,48,0.02))',
 }
 
@@ -879,12 +879,12 @@ function BreathingCard() {
           <button key={p.id} onClick={() => selectPattern(i)} style={{
             flexShrink: 0, padding: '7px 12px', borderRadius: 10,
             border: `1.5px solid ${i === patternIdx ? 'var(--rose)' : 'var(--line)'}`,
-            background: i === patternIdx ? 'rgba(238,200,200,0.35)' : 'var(--field)',
+            background: i === patternIdx ? 'rgba(var(--bc),0.35)' : 'var(--field)',
             cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
             textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 1,
           }}>
             <span style={{ fontSize: 11, fontWeight: i === patternIdx ? 700 : 600, color: i === patternIdx ? 'var(--plum)' : 'var(--soft)', whiteSpace: 'nowrap' }}>{p.useCase}</span>
-            <span style={{ fontSize: 9, fontWeight: 400, color: i === patternIdx ? 'var(--mauve)' : 'rgba(138,88,104,0.4)', whiteSpace: 'nowrap' }}>{p.label}</span>
+            <span style={{ fontSize: 9, fontWeight: 400, color: i === patternIdx ? 'var(--mauve)' : 'rgba(var(--mc),0.4)', whiteSpace: 'nowrap' }}>{p.label}</span>
           </button>
         ))}
       </div>
@@ -893,8 +893,8 @@ function BreathingCard() {
       <div style={{ textAlign: 'center' }}>
         <div style={{
           width: 76, height: 76, borderRadius: '50%', margin: '20px auto 40px',
-          border: `1.5px solid ${expand ? 'rgba(196,120,128,0.35)' : 'rgba(196,120,128,0.22)'}`,
-          background: expand ? 'rgba(238,200,200,0.22)' : 'transparent',
+          border: `1.5px solid ${expand ? 'rgba(var(--rc),0.35)' : 'rgba(var(--rc),0.22)'}`,
+          background: expand ? 'rgba(var(--bc),0.22)' : 'transparent',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
           transform: expand ? 'scale(1.5)' : 'scale(1)', transition: running ? `all ${transDur} ease-in-out` : 'none',
         }}>
@@ -911,7 +911,7 @@ function BreathingCard() {
           {pattern.tagline}
         </p>
         <p style={{ fontSize: 10, color: 'var(--soft)', marginBottom: 14 }}>{pattern.note}</p>
-        <button onClick={toggle} style={{ padding: '9px 22px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, rgba(238,200,200,0.6), rgba(168,184,208,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>
+        <button onClick={toggle} style={{ padding: '9px 22px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, rgba(var(--bc),0.6), rgba(var(--pc),0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>
           {running ? 'stop' : 'start'}
         </button>
       </div>
@@ -958,7 +958,7 @@ function WeeklyReviewFlow({
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 32px 32px', overflowY: 'auto', animation: 'fadeIn 0.4s ease both' }}>
       <div style={{ display: 'flex', gap: 6, marginBottom: 40 }}>
         {Array.from({ length: TOTAL }).map((_, i) => (
-          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--mauve)' : 'rgba(138,88,104,0.2)', transition: 'background 0.3s' }} />
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--mauve)' : 'rgba(var(--mc),0.2)', transition: 'background 0.3s' }} />
         ))}
       </div>
       <button onClick={back}     style={{ position: 'absolute', top: 24, left: 24,  background: 'none', border: 'none', fontSize: 20, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>←</button>
@@ -973,7 +973,7 @@ function WeeklyReviewFlow({
               {WEEK_RATINGS.map(r => (
                 <button key={r.id} onClick={() => setRating(r.id)} style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                  background: rating === r.id ? 'rgba(238,200,200,0.4)' : 'transparent',
+                  background: rating === r.id ? 'rgba(var(--bc),0.4)' : 'transparent',
                   border: `1.5px solid ${rating === r.id ? 'var(--rose)' : 'transparent'}`,
                   borderRadius: 12, padding: '8px 6px', cursor: 'pointer', transition: 'all 0.15s', minWidth: 44,
                 }}>
@@ -1315,7 +1315,7 @@ export default function SelfPage() {
                     <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: MOOD_STYLE[todayCI.mood].color, fontWeight: 400, lineHeight: 1.3 }}>
                       {summary}
                     </span>
-                    <button onClick={() => setModal('check-in')} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: 10 }}>
+                    <button onClick={() => setModal('check-in')} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: 10 }}>
                       <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                     </button>
                   </div>
@@ -1330,21 +1330,21 @@ export default function SelfPage() {
               )}
 
               {todayCI.smile && (
-                <div style={{ marginBottom: 10, borderTop: todayCI.highlight ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: todayCI.highlight ? 10 : 0 }}>
+                <div style={{ marginBottom: 10, borderTop: todayCI.highlight ? '1px solid rgba(var(--rc),0.1)' : 'none', paddingTop: todayCI.highlight ? 10 : 0 }}>
                   <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 4 }}>made me smile</div>
                   <p style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.4, margin: 0 }}>{todayCI.smile}</p>
                 </div>
               )}
 
               {todayCI.need && (
-                <div style={{ marginBottom: todayCI.note ? 10 : 0, borderTop: (todayCI.highlight || todayCI.smile) ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: (todayCI.highlight || todayCI.smile) ? 10 : 0 }}>
+                <div style={{ marginBottom: todayCI.note ? 10 : 0, borderTop: (todayCI.highlight || todayCI.smile) ? '1px solid rgba(var(--rc),0.1)' : 'none', paddingTop: (todayCI.highlight || todayCI.smile) ? 10 : 0 }}>
                   <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 4 }}>needs</div>
                   <span style={{ fontSize: 12, color: 'var(--mauve)', fontWeight: 500 }}>{todayCI.need}</span>
                 </div>
               )}
 
               {todayCI.note && (
-                <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.55, fontStyle: 'italic', margin: 0, borderTop: (todayCI.highlight || todayCI.smile || todayCI.need) ? '1px solid rgba(196,120,128,0.1)' : 'none', paddingTop: (todayCI.highlight || todayCI.smile || todayCI.need) ? 10 : 0 }}>
+                <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.55, fontStyle: 'italic', margin: 0, borderTop: (todayCI.highlight || todayCI.smile || todayCI.need) ? '1px solid rgba(var(--rc),0.1)' : 'none', paddingTop: (todayCI.highlight || todayCI.smile || todayCI.need) ? 10 : 0 }}>
                   {todayCI.note}
                 </p>
               )}
@@ -1354,7 +1354,7 @@ export default function SelfPage() {
               <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: '0 0 14px', lineHeight: 1.5 }}>
                 take a moment — how are you right now?
               </p>
-              <button onClick={() => setModal('check-in')} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+              <button onClick={() => setModal('check-in')} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                 let&apos;s check in
               </button>
             </div>
@@ -1364,13 +1364,13 @@ export default function SelfPage() {
           <SectionHeader
             title="evening reflection"
             action={todayER ? (
-              <button onClick={() => openEveningReflection()} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={() => openEveningReflection()} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
             ) : null}
           />
           {todayER ? (
-            <div style={{ background: 'linear-gradient(135deg, rgba(138,88,104,0.07), rgba(168,184,208,0.06))', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+            <div style={{ background: 'linear-gradient(135deg, rgba(var(--mc),0.07), rgba(var(--pc),0.06))', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div>
                   <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 5 }}>what went well</div>
@@ -1404,7 +1404,7 @@ export default function SelfPage() {
               <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: '0 0 14px', lineHeight: 1.5 }}>
                 take a moment to close out the day
               </p>
-              <button onClick={() => openEveningReflection()} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(138,88,104,0.2), rgba(168,184,208,0.2))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+              <button onClick={() => openEveningReflection()} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(var(--mc),0.2), rgba(var(--pc),0.2))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                 reflect on today
               </button>
             </div>
@@ -1440,8 +1440,8 @@ export default function SelfPage() {
                     {dots.map(({ x, ms, isToday, letter }, i) => (
                       <g key={i}>
                         <circle cx={x} cy={CY} r="14"
-                          fill={ms ? ms.bg : 'rgba(196,120,128,0.07)'}
-                          stroke={isToday ? (ms?.color ?? 'rgba(196,120,128,0.3)') : 'transparent'}
+                          fill={ms ? ms.bg : 'rgba(var(--rc),0.07)'}
+                          stroke={isToday ? (ms?.color ?? 'rgba(var(--rc),0.3)') : 'transparent'}
                           strokeWidth="2" />
                         {ms && <circle cx={x} cy={CY} r="5" fill={ms.color} opacity="0.85" />}
                         <text x={x} y="46" textAnchor="middle" dominantBaseline="middle"
@@ -1479,7 +1479,7 @@ export default function SelfPage() {
                         <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6, opacity: 0.6 }}>{label}</div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                           {items.map((g, i) => (
-                            <span key={i} style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--plum)', background: 'rgba(196,120,128,0.08)', borderRadius: 20, padding: '4px 12px', lineHeight: 1.4 }}>{g}</span>
+                            <span key={i} style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--plum)', background: 'rgba(var(--rc),0.08)', borderRadius: 20, padding: '4px 12px', lineHeight: 1.4 }}>{g}</span>
                           ))}
                         </div>
                       </div>
@@ -1506,7 +1506,7 @@ export default function SelfPage() {
           <SectionHeader
             title="thought parking"
             action={
-              <button onClick={() => setEditingThoughts(e => !e)} style={{ background: editingThoughts ? 'rgba(196,120,128,0.08)' : 'none', border: `1px solid ${editingThoughts ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editingThoughts ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>
+              <button onClick={() => setEditingThoughts(e => !e)} style={{ background: editingThoughts ? 'rgba(var(--rc),0.08)' : 'none', border: `1px solid ${editingThoughts ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editingThoughts ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>
                 {editingThoughts ? 'done' : 'edit'}
               </button>
             }
@@ -1521,14 +1521,14 @@ export default function SelfPage() {
             )}
 
             {activeThoughts.map(th => (
-              <div key={th.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 0', borderBottom: '1px solid rgba(196,120,128,0.06)' }}>
+              <div key={th.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 0', borderBottom: '1px solid rgba(var(--rc),0.06)' }}>
                 <button
                   onClick={() => toggleResolved(th.id)}
-                  style={{ width: 16, height: 16, borderRadius: 5, flexShrink: 0, marginTop: 2, border: '1.5px solid rgba(196,120,128,0.3)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                  style={{ width: 16, height: 16, borderRadius: 5, flexShrink: 0, marginTop: 2, border: '1.5px solid rgba(var(--rc),0.3)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
                 />
                 <span style={{ fontSize: 13, color: 'var(--plum)', flex: 1, lineHeight: 1.45 }}>{th.text}</span>
                 {editingThoughts && (
-                  <button onClick={() => deleteThought(th.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.4)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                  <button onClick={() => deleteThought(th.id)} style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.4)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                     <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 )}
@@ -1542,7 +1542,7 @@ export default function SelfPage() {
                 </button>
                 <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1, lineHeight: 1.45, textDecoration: 'line-through', textDecorationColor: 'var(--soft)' }}>{th.text}</span>
                 {editingThoughts && (
-                  <button onClick={() => deleteThought(th.id)} style={{ background: 'none', border: 'none', color: 'rgba(196,120,128,0.4)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                  <button onClick={() => deleteThought(th.id)} style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.4)', cursor: 'pointer', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                     <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 )}
@@ -1558,14 +1558,14 @@ export default function SelfPage() {
                   onKeyDown={e => { if (e.key === 'Enter') addThought(); if (e.key === 'Escape') { setAddingThought(false); setNewThought('') } }}
                   placeholder="what's on your mind..."
                   autoCapitalize="none" enterKeyHint="done"
-                  style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(196,120,128,0.2)', borderRadius: 10, padding: '7px 11px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
+                  style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 10, padding: '7px 11px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
                 />
-                <button onClick={addThought} style={{ padding: '7px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>park</button>
-                <button onClick={() => { setAddingThought(false); setNewThought('') }} style={{ padding: '7px 9px', borderRadius: 10, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>✕</button>
+                <button onClick={addThought} style={{ padding: '7px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>park</button>
+                <button onClick={() => { setAddingThought(false); setNewThought('') }} style={{ padding: '7px 9px', borderRadius: 10, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>✕</button>
               </div>
             ) : (
               <button onClick={() => setAddingThought(true)} style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', color: 'var(--soft)', fontSize: 11, cursor: 'pointer', padding: '8px 0', fontFamily: 'DM Sans, sans-serif', marginTop: 4 }}>
-                <span style={{ fontSize: 15, lineHeight: 1, color: 'rgba(196,120,128,0.5)' }}>+</span> park a thought
+                <span style={{ fontSize: 15, lineHeight: 1, color: 'rgba(var(--rc),0.5)' }}>+</span> park a thought
               </button>
             )}
           </div>
@@ -1597,7 +1597,7 @@ export default function SelfPage() {
                     <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', lineHeight: 1.6, marginBottom: 14 }}>
                       take a moment to look<br />back at your week
                     </p>
-                    <button onClick={() => setModal('weekly-review')} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(238,200,200,0.5), rgba(168,184,208,0.3))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                    <button onClick={() => setModal('weekly-review')} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(var(--bc),0.5), rgba(var(--pc),0.3))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                       start weekly review
                     </button>
                   </div>
@@ -1619,11 +1619,11 @@ export default function SelfPage() {
             {latestWheel ? (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <WheelChart scores={latestWheel.scores} size={220} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(var(--rc),0.08)' }}>
                   <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.7 }}>
                     avg <strong style={{ color: 'var(--mauve)', opacity: 1 }}>{wheelAverage(latestWheel.scores)}</strong> · {latestWheel.date}
                   </span>
-                  <button onClick={() => setWheelCheckinOpen(true)} style={{ padding: '5px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+                  <button onClick={() => setWheelCheckinOpen(true)} style={{ padding: '5px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
                     update ✦
                   </button>
                 </div>
@@ -1631,7 +1631,7 @@ export default function SelfPage() {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0 4px' }}>
                 <WheelChart scores={DEFAULT_WHEEL_SCORES} size={200} />
-                <button onClick={() => setWheelCheckinOpen(true)} style={{ marginTop: 16, padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                <button onClick={() => setWheelCheckinOpen(true)} style={{ marginTop: 16, padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                   begin check-in
                 </button>
               </div>
