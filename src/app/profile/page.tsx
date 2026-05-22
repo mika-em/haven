@@ -20,7 +20,6 @@ import { requestAndSubscribe, getExistingSubscription, unsubscribeFromPush, noti
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const DEFAULT_EVENING_CUTOFF = 21 * 60 + 30
-const STORAGE_KEY = 'haven_v4'
 const TODAY = localDateStr()
 
 const AVATAR_GRADIENTS = [
@@ -58,22 +57,6 @@ function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(3
 
 function initials(email: string) { return email.split('@')[0].slice(0, 2).toUpperCase() }
 
-function readLS<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return fallback
-    const p = JSON.parse(raw)
-    return p[key] !== undefined ? p[key] : fallback
-  } catch { return fallback }
-}
-
-function patchLS(patch: Record<string, unknown>) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const ex = raw ? JSON.parse(raw) : {}
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...ex, ...patch }))
-  } catch {}
-}
 
 function fmtDate(dateStr: string): string {
   const d = new Date(dateStr + 'T12:00:00')
@@ -684,8 +667,24 @@ function ProfilePageContent() {
             </div>
           </div>
 
+          {/* ── Mood / Energy chart ── */}
+          {moodData.length > 0 && <MoodEnergyChart data={moodData} />}
+
+          {/* ── Day log history ── */}
+          <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--mauve)' }}>day log</em></>} />
+
+          {!historyReady ? (
+            <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6 }}>loading…</p>
+          ) : dayLog.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7 }}>
+              no days logged yet — your history will appear here once you start checking off tasks and logging energy.
+            </p>
+          ) : dayLog.map(entry => (
+            <DayCard key={entry.date} entry={entry} />
+          ))}
+
           {/* ── Daily habits ── */}
-          <SectionLabel eyebrow="daily habits" title={<>what you <em style={{ color: 'var(--gold)' }}>show up</em> for</>} />
+          <SectionLabel eyebrow="daily habits" title={<>what you <em style={{ color: 'var(--mauve)' }}>show up</em> for</>} />
 
           {habits.length === 0 && <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 10, opacity: 0.7 }}>no habits yet — add one below</p>}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
@@ -735,36 +734,34 @@ function ProfilePageContent() {
             onReorder={(f, t) => handleRoutineReorder('evening', f, t)}
           />
 
-          {/* ── Today's wake time ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '12px 16px', marginBottom: 10 }}>
-            <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
-              <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
-            </svg>
-            <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>woke up today</span>
-            <input
-              type="time"
-              value={todayWake ? (toPickerTime(todayWake) ?? '') : ''}
-              onChange={e => {
-                const val = fromPickerTime(e.target.value)
-                setTodayWake(val)
-                if (sbRef.current && uidRef.current) {
-                  sbRef.current.from('schedules').upsert(
-                    { user_id: uidRef.current, date: TODAY, wake_time: val },
-                    { onConflict: 'user_id,date' }
-                  ).then(() => {})
-                }
-              }}
-              style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: todayWake ? 'var(--plum)' : 'var(--soft)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
-            />
-          </div>
-
-          {/* Evening cutoff */}
-          <div style={{ marginBottom: 32 }}>
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+          {/* ── Schedule settings ── */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 32 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 16px' }}>
+              <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
+                <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+              </svg>
+              <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>woke up today</span>
+              <input
+                type="time"
+                value={todayWake ? (toPickerTime(todayWake) ?? '') : ''}
+                onChange={e => {
+                  const val = fromPickerTime(e.target.value)
+                  setTodayWake(val)
+                  if (sbRef.current && uidRef.current) {
+                    sbRef.current.from('schedules').upsert(
+                      { user_id: uidRef.current, date: TODAY, wake_time: val },
+                      { onConflict: 'user_id,date' }
+                    ).then(() => {})
+                  }
+                }}
+                style={{ background: 'var(--field)', border: '1px solid rgba(196,120,128,0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 16, color: todayWake ? 'var(--plum)' : 'var(--soft)', outline: 'none', fontFamily: 'DM Sans,sans-serif', flexShrink: 0 }}
+              />
+            </div>
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
               <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
               </svg>
-              <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1, lineHeight: 1.4 }}>evening starts at</span>
+              <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>evening starts at</span>
               <input
                 type="time"
                 defaultValue={toPickerTime(minutesToTime(eveningCutoff))}
@@ -781,7 +778,7 @@ function ProfilePageContent() {
           {/* ── Notifications ── */}
           {notifStatus !== 'unsupported' && (
             <div style={{ marginBottom: 32 }}>
-              <SectionLabel eyebrow="reminders" title={<>daily <em style={{ color: 'var(--gold)' }}>notifications</em></>} />
+              <SectionLabel eyebrow="reminders" title={<>daily <em style={{ color: 'var(--mauve)' }}>notifications</em></>} />
               <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '14px 16px' }}>
                 {notifStatus === 'denied' ? (
                   <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.5, margin: 0 }}>
@@ -789,13 +786,11 @@ function ProfilePageContent() {
                   </p>
                 ) : (
                   <>
-                    {/* Toggle row */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
                         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
                       </svg>
                       <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>daily habit reminder</span>
-                      {/* Toggle switch */}
                       <button
                         onClick={handleNotifToggle}
                         disabled={notifLoading}
@@ -815,8 +810,6 @@ function ProfilePageContent() {
                         }} />
                       </button>
                     </div>
-
-                    {/* Status hint */}
                     {notifStatus === 'saving' && (
                       <p style={{ fontSize: 11, color: 'var(--soft)', margin: '8px 0 0', opacity: 0.7 }}>saving…</p>
                     )}
@@ -833,22 +826,6 @@ function ProfilePageContent() {
               </div>
             </div>
           )}
-
-          {/* ── Mood / Energy chart ── */}
-          {moodData.length > 0 && <MoodEnergyChart data={moodData} />}
-
-          {/* ── Day log history ── */}
-          <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--periwinkle)' }}>day log</em></>} />
-
-          {!historyReady ? (
-            <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6 }}>loading…</p>
-          ) : dayLog.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7 }}>
-              no days logged yet — your history will appear here once you start checking off tasks and logging energy.
-            </p>
-          ) : dayLog.map(entry => (
-            <DayCard key={entry.date} entry={entry} />
-          ))}
 
         </main>
         <BottomNav />

@@ -950,9 +950,11 @@ export default function TodayPage() {
   // History navigation — viewDate drives all schedule reads/writes
   const [viewDate, setViewDate] = useState(TODAY)
 
-  const sbRef      = useRef<SupabaseClient | null>(null)
-  const userIdRef  = useRef<string | null>(null)
-  const router     = useRouter()
+  const sbRef             = useRef<SupabaseClient | null>(null)
+  const userIdRef         = useRef<string | null>(null)
+  const morningRoutineRef = useRef<Card[]>(DEFAULT_MORNING_ROUTINE)
+  const eveningRoutineRef = useRef<Card[]>(DEFAULT_EVENING_ROUTINE)
+  const router            = useRouter()
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -998,7 +1000,8 @@ export default function TodayPage() {
       if (settings) {
         if (typeof settings.evening_cutoff === 'number') setEveningCutoff(settings.evening_cutoff)
         if (Array.isArray(settings.morning_routine) && settings.morning_routine.length) {
-          saveRoutines(settings.morning_routine as Card[], (settings.evening_routine ?? []) as Card[])
+          morningRoutineRef.current = settings.morning_routine as Card[]
+          eveningRoutineRef.current = (settings.evening_routine ?? []) as Card[]
           setSections(prev => mergeRoutines(ensureSections(prev)))
         }
       }
@@ -1039,7 +1042,7 @@ export default function TodayPage() {
   useEffect(() => {
     if (viewDate === TODAY) return // boot handles today
     setLoaded(false)
-    setSections(buildFreshDay(DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE))
+    setSections(buildFreshDay(morningRoutineRef.current, eveningRoutineRef.current))
     setEnergy(null); setIntention(''); setDraft(''); setIntentionSet(false)
     setQuickTasks([]); setPriorities([{ text: '', done: false }, { text: '', done: false }, { text: '', done: false }])
 
