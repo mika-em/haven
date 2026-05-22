@@ -230,7 +230,7 @@ export default function LockInPage() {
         <div style={{ ...glass, background: 'linear-gradient(135deg, rgba(var(--bc),0.22), rgba(var(--pc),0.10))', borderLeft: '3px solid var(--rose)', borderRadius: 20, marginBottom: 18 }}>
           <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8, opacity: 0.7 }}>the anchor</div>
           <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--plum)', lineHeight: 1.65, margin: 0 }}>
-            "{THROUGH_LINE}"
+            &ldquo;{THROUGH_LINE}&rdquo;
           </p>
         </div>
 
@@ -239,7 +239,7 @@ export default function LockInPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--plum)', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>the bridge</div>
-              <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2 }}>today's keystone — no zero</div>
+              <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2 }}>today&apos;s keystone — no zero</div>
             </div>
             {todayBridge && (
               <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: todayBridge === 'ceiling' ? 'var(--rose)' : 'var(--soft)' }}>
@@ -403,7 +403,7 @@ export default function LockInPage() {
               </div>
               <div style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, color: 'var(--plum)', marginBottom: 8 }}>{g.goal}</div>
               <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--mauve)', lineHeight: 1.65, margin: 0 }}>
-                "{g.identity}"
+                &ldquo;{g.identity}&rdquo;
               </p>
             </div>
           ))}

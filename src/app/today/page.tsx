@@ -1048,7 +1048,7 @@ export default function TodayPage() {
     }
 
     syncSupabase()
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load a different day when user navigates ───────────────────────────────
   useEffect(() => {
