@@ -137,7 +137,7 @@ export default function ReflectPage() {
           </div>
           {checkIn?.note && (
             <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(var(--rc),0.1)', fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', lineHeight: 1.5 }}>
-              "{checkIn.note.length > 100 ? checkIn.note.slice(0, 100).trimEnd() + '…' : checkIn.note}"
+              &ldquo;{checkIn.note.length > 100 ? checkIn.note.slice(0, 100).trimEnd() + '…' : checkIn.note}&rdquo;
             </div>
           )}
         </button>
