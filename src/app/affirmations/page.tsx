@@ -191,7 +191,7 @@ export default function AffirmationsPage() {
                 <div style={{
                   position: 'absolute', top: '50%', left: '50%',
                   width: 360, height: 360, borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(238,180,180,0.85) 0%, rgba(220,140,150,0.5) 40%, transparent 72%)',
+                  background: 'radial-gradient(circle, rgba(var(--bc),0.80) 0%, rgba(var(--rc),0.45) 40%, transparent 72%)',
                   animation: 'breatheOrb 5.5s ease-in-out infinite',
                   pointerEvents: 'none',
                 }} />
@@ -199,7 +199,7 @@ export default function AffirmationsPage() {
                 <div style={{
                   position: 'absolute', top: '50%', left: '50%',
                   width: 290, height: 290, borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(168,150,210,0.5) 0%, rgba(var(--pc),0.28) 50%, transparent 72%)',
+                  background: 'radial-gradient(circle, rgba(var(--mc),0.40) 0%, rgba(var(--pc),0.22) 50%, transparent 72%)',
                   animation: 'breatheOrb2 5.5s ease-in-out infinite',
                   pointerEvents: 'none',
                 }} />
