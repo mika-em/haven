@@ -54,14 +54,6 @@ interface ReadingItem {
   note?: string
 }
 
-interface Challenge {
-  id: string
-  name: string
-  description: string
-  startDate: string      // YYYY-MM-DD
-  durationDays: number
-  completedDates: string[] // YYYY-MM-DD[]
-}
 
 // ── Style maps ────────────────────────────────────────────────────────────────
 
@@ -519,7 +511,6 @@ export default function GrowPage() {
   const [wins,    setWins]    = useState<Win[]>(DEFAULT_WINS)
   const [intents, setIntents] = useState<GrowItem[]>(DEFAULT_INTENTS)
   const [reading,    setReading]    = useState<ReadingItem[]>([])
-  const [challenges, setChallenges] = useState<Challenge[]>([])
 
   const [learnEditing,        setLearnEditing]        = useState(false)
   const [winsEditing,         setWinsEditing]         = useState(false)
@@ -554,17 +545,11 @@ export default function GrowPage() {
   const [loaded,            setLoaded]            = useState(false)
   const { toast, showToast } = useToast()
 
-  const [addingChallenge,    setAddingChallenge]    = useState(false)
-  const [challengeName,      setChallengeName]      = useState('')
-  const [challengeDesc,      setChallengeDesc]      = useState('')
-  const [challengeDays,      setChallengeDays]      = useState('30')
-  const [challengeStart,     setChallengeStart]     = useState(localDateStr())
 
   const sbRef             = useRef<SupabaseClient | null>(null)
   const userIdRef         = useRef<string | null>(null)
   const weeklyPromptsRef    = useRef<Record<string, string>>({})
   const weeklyIntentionsRef = useRef<Record<string, string>>({})
-  const challengesRef       = useRef<Challenge[]>([])
   const [weeklyIntention,   setWeeklyIntention] = useState('')
   // ── Boot ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -578,7 +563,7 @@ export default function GrowPage() {
         sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
         sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
         sb.from('reading_items').select('id, title, read_type, status, note').eq('user_id', user.id).order('created_at'),
-        sb.from('user_settings').select('weekly_prompts, challenges, weekly_intentions').eq('user_id', user.id).maybeSingle(),
+        sb.from('user_settings').select('weekly_prompts, weekly_intentions').eq('user_id', user.id).maybeSingle(),
       ])
       const learnRows  = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'learn').map(rowToItem)
       const intentRows = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'intent').map(rowToItem)
@@ -612,11 +597,6 @@ export default function GrowPage() {
         weeklyIntentionsRef.current = map
         setWeeklyIntention(map[getMondayOfWeek()] ?? '')
       }
-      if (settingsData?.challenges && Array.isArray(settingsData.challenges)) {
-        const c = settingsData.challenges as Challenge[]
-        challengesRef.current = c
-        setChallenges(c)
-      }
       setLoaded(true)
     }
     boot()
@@ -633,54 +613,6 @@ export default function GrowPage() {
         { onConflict: 'user_id' }
       ).then(() => {})
     }
-  }
-
-  function saveChallenges(updated: Challenge[]) {
-    challengesRef.current = updated
-    setChallenges(updated)
-    if (sbRef.current && userIdRef.current) {
-      sbRef.current.from('user_settings').upsert(
-        { user_id: userIdRef.current, challenges: updated, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id' }
-      ).then(() => {})
-    }
-  }
-
-  function toggleChallengeDate(challengeId: string) {
-    const TODAY = localDateStr()
-    const updated = challengesRef.current.map(c => {
-      if (c.id !== challengeId) return c
-      const has = c.completedDates.includes(TODAY)
-      return {
-        ...c,
-        completedDates: has
-          ? c.completedDates.filter(d => d !== TODAY)
-          : [...c.completedDates, TODAY],
-      }
-    })
-    saveChallenges(updated)
-  }
-
-  function deleteChallenge(challengeId: string) {
-    saveChallenges(challengesRef.current.filter(c => c.id !== challengeId))
-  }
-
-  function addChallenge() {
-    if (!challengeName.trim()) return
-    const newChallenge: Challenge = {
-      id: uid(),
-      name: challengeName.trim(),
-      description: challengeDesc.trim(),
-      startDate: challengeStart || localDateStr(),
-      durationDays: Math.max(1, parseInt(challengeDays) || 30),
-      completedDates: [],
-    }
-    saveChallenges([...challengesRef.current, newChallenge])
-    setAddingChallenge(false)
-    setChallengeName('')
-    setChallengeDesc('')
-    setChallengeDays('30')
-    setChallengeStart(localDateStr())
   }
 
   async function fetchReflection() {
@@ -941,9 +873,20 @@ export default function GrowPage() {
             })}
           </div>
           {activeLearn.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
-              {learnFilter === 'all' ? "what are you learning or working on right now? add it here." : `nothing active in ${learnFilter} — start something new`}
-            </p>
+            learnFilter === 'all' ? (
+              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '26px 22px', marginBottom: 10, textAlign: 'center' }}>
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: '0 0 8px', lineHeight: 1.5 }}>
+                  curiosity is how growth starts
+                </p>
+                <p style={{ fontSize: 12, color: 'var(--soft)', margin: 0, lineHeight: 1.5, opacity: 0.8 }}>
+                  tap + to add something you&apos;re learning or working toward
+                </p>
+              </div>
+            ) : (
+              <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px', opacity: 0.7 }}>
+                nothing in {learnFilter} yet
+              </p>
+            )
           ) : activeLearn.map(item => (
             <LearnItemRow
               key={item.id} item={item} editing={learnEditing}
@@ -1041,7 +984,6 @@ export default function GrowPage() {
             </div>
           )}
 
-          {/* ── Challenge ── */}
           {/* ── Lock In ── */}
           <Link href="/lock-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, textDecoration: 'none' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1054,76 +996,6 @@ export default function GrowPage() {
             <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
           </Link>
 
-          <SectionHeader title="challenge" />
-          {challenges.length === 0 && !addingChallenge && (
-            <DashedAddBtn label="+ start a challenge" onClick={() => setAddingChallenge(true)} />
-          )}
-          {challenges.map(c => {
-            const TODAY = localDateStr()
-            const startMs   = new Date(c.startDate + 'T00:00:00').getTime()
-            const todayMs   = new Date(TODAY + 'T00:00:00').getTime()
-            const dayNum    = Math.floor((todayMs - startMs) / 86400000) + 1
-            const currentDay = Math.max(1, Math.min(dayNum, c.durationDays))
-            const pct       = Math.min(100, Math.round((c.completedDates.length / c.durationDays) * 100))
-            const checkedToday = c.completedDates.includes(TODAY)
-            return (
-              <div key={c.id} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 700, fontStyle: 'italic', color: 'var(--plum)', lineHeight: 1.2 }}>{c.name}</div>
-                    {c.description && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{c.description}</div>}
-                  </div>
-                  <button
-                    onClick={() => deleteChallenge(c.id)}
-                    style={{ width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2 }}
-                  >
-                    <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  </button>
-                </div>
-
-                {/* Progress bar */}
-                <div style={{ marginTop: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
-                    <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--mauve)', letterSpacing: '0.3px' }}>
-                      day {currentDay} of {c.durationDays}
-                    </span>
-                    <span style={{ fontSize: 10, color: 'var(--soft)' }}>
-                      {c.completedDates.length} {c.completedDates.length === 1 ? 'day' : 'days'} completed
-                    </span>
-                  </div>
-                  <div style={{ height: 5, borderRadius: 99, background: 'rgba(var(--rc),0.12)', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${pct}%`, borderRadius: 99, background: 'var(--rose)', transition: 'width 0.4s ease' }} />
-                  </div>
-                </div>
-
-                {/* Today check-off */}
-                <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <button
-                    onClick={() => toggleChallengeDate(c.id)}
-                    style={{
-                      width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-                      border: checkedToday ? 'none' : '1.5px solid rgba(var(--rc),0.35)',
-                      background: checkedToday ? 'var(--rose)' : 'transparent',
-                      cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      transition: 'all 0.18s',
-                    }}
-                  >
-                    {checkedToday && (
-                      <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                    )}
-                  </button>
-                  <span style={{ fontSize: 12, color: checkedToday ? 'var(--plum)' : 'var(--soft)', fontWeight: checkedToday ? 500 : 400 }}>
-                    {checkedToday ? 'done for today' : 'mark today complete'}
-                  </span>
-                </div>
-              </div>
-            )
-          })}
-          {challenges.length > 0 && !addingChallenge && (
-            <DashedAddBtn label="+ add challenge" onClick={() => setAddingChallenge(true)} />
-          )}
 
           {/* ── Reflect ── */}
           <SectionHeader title="reflect" />
@@ -1263,29 +1135,6 @@ export default function GrowPage() {
         <BottomModal title="add a win" onClose={() => setModal(null)} onSave={saveWin} saveLabel="add" saveDisabled={!winText.trim()}>
           <ModalField label="what did you do well?">
             <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={winText} onChange={e => setWinText(e.target.value)} placeholder="even the small ones count..." autoCapitalize="none" enterKeyHint="done" rows={3} autoFocus />
-          </ModalField>
-        </BottomModal>
-      )}
-      {/* ── Add challenge modal ── */}
-      {addingChallenge && (
-        <BottomModal
-          title="start a challenge"
-          onClose={() => { setAddingChallenge(false); setChallengeName(''); setChallengeDesc(''); setChallengeDays('30'); setChallengeStart(localDateStr()) }}
-          onSave={addChallenge}
-          saveLabel="start"
-          saveDisabled={!challengeName.trim()}
-        >
-          <ModalField label="challenge name">
-            <input style={fieldStyle} value={challengeName} onChange={e => setChallengeName(e.target.value)} placeholder="e.g. The Great Lock In" autoFocus autoCapitalize="none" enterKeyHint="next" />
-          </ModalField>
-          <ModalField label="description (optional)">
-            <input style={fieldStyle} value={challengeDesc} onChange={e => setChallengeDesc(e.target.value)} placeholder="e.g. 30 days of discipline" autoCapitalize="none" enterKeyHint="next" />
-          </ModalField>
-          <ModalField label="duration (days)">
-            <input type="number" style={fieldStyle} value={challengeDays} onChange={e => setChallengeDays(e.target.value)} min={1} max={365} enterKeyHint="next" />
-          </ModalField>
-          <ModalField label="start date">
-            <input type="date" style={fieldStyle} value={challengeStart} onChange={e => setChallengeStart(e.target.value)} />
           </ModalField>
         </BottomModal>
       )}

@@ -285,9 +285,14 @@ function HabitsSection({
 
   if (!habits.length) {
     return (
-      <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', padding: '4px 0 8px' }}>
-        no habits yet — tap edit then + to build your first streak
-      </p>
+      <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '28px 22px', marginBottom: 10, textAlign: 'center' }}>
+        <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: '0 0 8px', lineHeight: 1.5 }}>
+          every habit is a vote for who you&apos;re becoming
+        </p>
+        <p style={{ fontSize: 12, color: 'var(--soft)', margin: 0, lineHeight: 1.5, opacity: 0.8 }}>
+          tap edit above to add your first habit
+        </p>
+      </div>
     )
   }
 

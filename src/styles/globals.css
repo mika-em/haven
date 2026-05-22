@@ -140,8 +140,12 @@ html[data-theme="dark"] .bg-haven {
 /* ── Color themes ────────────────────────────────────────────────────────── */
 
 [data-color="sage"] {
+  --cream:     #F7F7F3;
   --rose:      #6B9E78; --mauve:     #4A7A5A; --blush:     #C4DBC8;
   --blush-mid: #B0CCB8; --soft:      #628870; --gold:      #8AAE78;
+  --glass:     rgba(250,252,250,0.68);
+  --nav-bg:    rgba(247,247,243,0.92);
+  --surface:   rgba(247,247,243,0.97);
   --rc: 107, 158, 120;  --mc: 74, 122, 90;   --bc: 196, 219, 200;
 }
 [data-color="ocean"] {
@@ -181,11 +185,11 @@ html[data-theme="dark"] .bg-haven {
 
 [data-color="sage"] .bg-haven {
   background:
-    radial-gradient(ellipse at 15% 15%, rgba(158,182,138,0.32) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 85%, rgba(178,192,155,0.18) 0%, transparent 55%),
-    radial-gradient(ellipse at 70% 10%, rgba(198,200,158,0.14) 0%, transparent 45%),
-    radial-gradient(ellipse at 30% 90%, rgba(148,168,128,0.15) 0%, transparent 45%),
-    #F2F3EE;
+    radial-gradient(ellipse at 15% 15%, rgba(148,172,130,0.18) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(165,182,148,0.10) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 10%, rgba(185,188,148,0.09) 0%, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, rgba(138,158,118,0.10) 0%, transparent 45%),
+    #F7F7F3;
 }
 [data-color="ocean"] .bg-haven {
   background:
@@ -265,6 +269,12 @@ button, a, [role="button"] {
   max-width: 430px;
   margin: 0 auto;
   padding: calc(env(safe-area-inset-top, 0px) + 80px) 22px 0;
+  animation: pageFadeIn 0.22s ease-out both;
+}
+
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* Bottom nav already handles safe-area-inset-bottom via inline style */

@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
+
 interface BottomModalProps {
   title: string
   onClose: () => void
@@ -13,6 +15,22 @@ export default function BottomModal({
   title, onClose, onSave,
   saveLabel = 'save', saveDisabled = false, children,
 }: BottomModalProps) {
+  const sheetRef = useRef<HTMLDivElement>(null)
+
+  // Shift the sheet up when the software keyboard opens (iOS/Android)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    function onResize() {
+      if (!sheetRef.current) return
+      const offset = window.innerHeight - vv!.height - vv!.offsetTop
+      sheetRef.current.style.transform = offset > 0 ? `translateY(-${offset}px)` : ''
+    }
+    vv.addEventListener('resize', onResize)
+    vv.addEventListener('scroll', onResize)
+    return () => { vv.removeEventListener('resize', onResize); vv.removeEventListener('scroll', onResize) }
+  }, [])
+
   return (
     <div
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
@@ -25,6 +43,7 @@ export default function BottomModal({
       }}
     >
       <div
+        ref={sheetRef}
         style={{
           background: 'var(--surface)',
           borderRadius: '24px 24px 0 0',
@@ -32,6 +51,8 @@ export default function BottomModal({
           width: '100%', maxWidth: 430,
           maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch',
           animation: 'slideUp 0.25s ease both',
+          transition: 'transform 0.15s ease',
+          willChange: 'transform',
         }}
       >
         <h3 style={{

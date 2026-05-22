@@ -112,13 +112,15 @@ export default function LockInPage() {
         sb.from('habit_completions').select('habit_id').eq('user_id', user.id).eq('date', TODAY),
       ])
 
-      // Lock In data
-      if (settings?.lock_in && typeof settings.lock_in === 'object') {
-        const d = settings.lock_in as LockInData
-        lockInRef.current = d
-        setLockIn(d)
+      // Lock In data — guard against empty {} default from DB
+      const raw = settings?.lock_in
+      if (raw && typeof raw === 'object' && (raw as LockInData).startDate) {
+        const d = raw as LockInData
+        const safe: LockInData = { startDate: d.startDate, dayLog: Array.isArray(d.dayLog) ? d.dayLog : [] }
+        lockInRef.current = safe
+        setLockIn(safe)
       } else {
-        // Auto-start with today as start date
+        // First visit — start the challenge from today
         const fresh: LockInData = { startDate: TODAY, dayLog: [] }
         lockInRef.current = fresh
         setLockIn(fresh)

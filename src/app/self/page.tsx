@@ -1512,7 +1512,7 @@ export default function SelfPage() {
               <span style={{ fontSize: 18, opacity: 0.8 }}>🌬</span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>breathe</div>
-                <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>box · boost energy · ease anxiety · sigh · reset</div>
+                <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>five patterns for any moment</div>
               </div>
             </div>
             <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
