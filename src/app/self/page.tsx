@@ -1360,7 +1360,8 @@ export default function SelfPage() {
             </div>
           )}
 
-          {/* ── Evening reflection ── */}
+          {/* ── Evening reflection — only after 7pm (or if already done) ── */}
+          {(new Date().getHours() >= 19 || todayER) && (<>
           <SectionHeader
             title="evening reflection"
             action={todayER ? (
@@ -1409,6 +1410,7 @@ export default function SelfPage() {
               </button>
             </div>
           )}
+          </>)}
 
           {/* ── 7-day mood strip — context for the check-in ── */}
           <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '14px 18px', marginBottom: 10 }}>

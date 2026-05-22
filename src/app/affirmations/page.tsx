@@ -100,8 +100,20 @@ export default function AffirmationsPage() {
     setRawIdx(0)
   }
 
-  function handleTap(e: React.MouseEvent<HTMLDivElement>) {
-    go(e.clientX < window.innerWidth / 2 ? -1 : 1)
+  const touchStartX = useRef(0)
+  const touchStartY = useRef(0)
+
+  function handleTouchStart(e: React.TouchEvent) {
+    touchStartX.current = e.touches[0].clientX
+    touchStartY.current = e.touches[0].clientY
+  }
+
+  function handleTouchEnd(e: React.TouchEvent) {
+    const dx = e.changedTouches[0].clientX - touchStartX.current
+    const dy = e.changedTouches[0].clientY - touchStartY.current
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
+      go(dx < 0 ? 1 : -1)
+    }
   }
 
   function togglePin() {
@@ -156,47 +168,55 @@ export default function AffirmationsPage() {
 
               {/* Card */}
               <div
-                onClick={handleTap}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
                 style={{
                   position: 'relative',
                   borderRadius: 28,
                   overflow: 'hidden',
-                  background: 'linear-gradient(160deg, rgba(var(--bc),0.18) 0%, rgba(var(--pc),0.12) 100%)',
+                  background: 'linear-gradient(160deg, rgba(var(--bc),0.22) 0%, rgba(var(--pc),0.14) 100%)',
                   border: '1px solid rgba(var(--rc),0.14)',
-                  padding: '60px 36px 56px',
-                  cursor: 'pointer',
+                  padding: '70px 40px 64px',
                   userSelect: 'none',
-                  minHeight: 300,
+                  minHeight: 420,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginBottom: 16,
+                  marginBottom: 14,
+                  touchAction: 'pan-y',
                 }}
               >
-                {/* Orb layer 1 — rose */}
+                {/* Orb layer 1 */}
                 <div style={{
                   position: 'absolute', top: '50%', left: '50%',
-                  width: 320, height: 320, borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(238,180,180,0.9) 0%, rgba(220,140,150,0.55) 40%, transparent 72%)',
+                  width: 360, height: 360, borderRadius: '50%',
+                  background: 'radial-gradient(circle, rgba(238,180,180,0.85) 0%, rgba(220,140,150,0.5) 40%, transparent 72%)',
                   animation: 'breatheOrb 5.5s ease-in-out infinite',
                   pointerEvents: 'none',
                 }} />
-                {/* Orb layer 2 — lavender */}
+                {/* Orb layer 2 */}
                 <div style={{
                   position: 'absolute', top: '50%', left: '50%',
-                  width: 260, height: 260, borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(168,150,210,0.55) 0%, rgba(var(--pc),0.3) 50%, transparent 72%)',
+                  width: 290, height: 290, borderRadius: '50%',
+                  background: 'radial-gradient(circle, rgba(168,150,210,0.5) 0%, rgba(var(--pc),0.28) 50%, transparent 72%)',
                   animation: 'breatheOrb2 5.5s ease-in-out infinite',
                   pointerEvents: 'none',
                 }} />
 
                 {/* Counter */}
                 {total > 0 && (
-                  <div style={{ position: 'absolute', top: 18, right: 20, fontSize: 10, color: 'rgba(var(--mc),0.45)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.5px', fontWeight: 500 }}>
+                  <div style={{ position: 'absolute', top: 20, right: 22, fontSize: 10, color: 'rgba(var(--mc),0.4)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.5px', fontWeight: 500 }}>
                     {displayIdx + 1} / {total}
                   </div>
                 )}
+
+                {/* Swipe hint */}
+                <div style={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 5, alignItems: 'center', opacity: 0.3 }}>
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="var(--mauve)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                  <span style={{ fontSize: 9, fontFamily: 'DM Sans, sans-serif', color: 'var(--mauve)', letterSpacing: '1px' }}>swipe</span>
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="var(--mauve)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
 
                 {/* Affirmation */}
                 {total > 0 && (
@@ -206,9 +226,9 @@ export default function AffirmationsPage() {
                       position: 'relative', zIndex: 1,
                       fontFamily: 'Cormorant Garamond, serif',
                       fontStyle: 'italic',
-                      fontSize: 28,
+                      fontSize: 30,
                       color: 'var(--plum)',
-                      lineHeight: 1.65,
+                      lineHeight: 1.7,
                       margin: 0,
                       textAlign: 'center',
                       maxWidth: 300,
@@ -223,16 +243,15 @@ export default function AffirmationsPage() {
               </div>
 
               {/* Controls row */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
                 <button
                   onClick={() => go(-1)}
-                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--bc),0.1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--mauve)', fontSize: 18, flexShrink: 0 }}
+                  style={{ width: 40, height: 40, borderRadius: '50%', border: '1px solid rgba(var(--rc),0.18)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', flexShrink: 0 }}
                 >
-                  ←
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                 </button>
 
                 <div style={{ display: 'flex', gap: 8 }}>
-                  {/* Set as daily */}
                   <button
                     onClick={togglePin}
                     title={isPinned ? 'remove as daily affirmation' : 'set as daily affirmation'}
@@ -241,8 +260,6 @@ export default function AffirmationsPage() {
                     <HeartIcon filled={isPinned} />
                     {isPinned ? 'today\'s' : 'set daily'}
                   </button>
-
-                  {/* Shuffle */}
                   <button
                     onClick={toggleShuffle}
                     style={{ padding: '9px 16px', borderRadius: 12, border: `1.5px solid ${shuffled ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.18)'}`, background: shuffled ? 'rgba(var(--bc),0.22)' : 'transparent', fontSize: 11, fontWeight: 600, color: shuffled ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}
@@ -253,9 +270,9 @@ export default function AffirmationsPage() {
 
                 <button
                   onClick={() => go(1)}
-                  style={{ width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--bc),0.1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--mauve)', fontSize: 18, flexShrink: 0 }}
+                  style={{ width: 40, height: 40, borderRadius: '50%', border: '1px solid rgba(var(--rc),0.18)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', flexShrink: 0 }}
                 >
-                  →
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
               </div>
 

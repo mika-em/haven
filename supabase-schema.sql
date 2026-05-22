@@ -311,6 +311,7 @@ alter table user_settings add column if not exists weekly_intentions jsonb defau
 
 -- MIGRATIONS — schedule water tracking + affirmation
 alter table schedules add column if not exists water_glasses integer default 0;
+alter table schedules add column if not exists morning_sleep text;
 alter table schedules add column if not exists affirmation text;
 
 -- MIGRATIONS — user_settings weekly prompts + affirmation reflections

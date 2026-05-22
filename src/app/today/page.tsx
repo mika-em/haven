@@ -1142,13 +1142,9 @@ export default function TodayPage() {
     if (newPriorities) setPriorities(newPriorities)
 
     if (sbRef.current && userIdRef.current) {
-      sbRef.current.from('check_ins').upsert({
-        user_id: userIdRef.current, date: TODAY, sleep: data.sleep,
-        mood: 'good', energy: 3, note: '', gratitudes: [],
-      }, { onConflict: 'user_id,date' }).then(() => {})
-
       sbRef.current.from('schedules').upsert({
         user_id: userIdRef.current, date: TODAY, wake_time: time,
+        morning_sleep: data.sleep,
         ...(data.intention.trim() ? { intention: data.intention.trim() } : {}),
         ...(newPriorities ? { priorities: newPriorities } : {}),
         ...(data.affirmation.trim() ? { affirmation: data.affirmation.trim() } : {}),

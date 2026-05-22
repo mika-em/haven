@@ -80,6 +80,7 @@ function getSupabaseSync() {
 }
 
 async function saveToSupabase(affirmations: string[], pinned: string | null) {
+  _syncPromise = null  // invalidate cache so next page load gets fresh data
   try {
     const sb = tryCreateClient()
     if (!sb) return
