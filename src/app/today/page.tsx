@@ -23,7 +23,7 @@ import {
   formatDur, parseDur, toPickerTime, fromPickerTime,
   timeToMinutes, minutesToTime, formatTimeDisplay, insertCardSorted,
   DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE, buildFreshDay,
-  readRoutines, saveRoutines, isOnboarded, markOnboarded, localDateStr,
+  readRoutines, saveRoutines, isOnboarded, markOnboarded, localDateStr, getMondayOfWeek,
 } from '@/lib/schedule'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -951,9 +951,15 @@ export default function TodayPage() {
 
   const sbRef             = useRef<SupabaseClient | null>(null)
   const userIdRef         = useRef<string | null>(null)
-  const morningRoutineRef = useRef<Card[]>(DEFAULT_MORNING_ROUTINE)
-  const eveningRoutineRef = useRef<Card[]>(DEFAULT_EVENING_ROUTINE)
-  const router            = useRouter()
+  const morningRoutineRef    = useRef<Card[]>(DEFAULT_MORNING_ROUTINE)
+  const eveningRoutineRef    = useRef<Card[]>(DEFAULT_EVENING_ROUTINE)
+  const weeklyIntentionsRef  = useRef<Record<string, string>>({})
+  const router               = useRouter()
+
+  const WEEK_KEY = getMondayOfWeek()
+  const [weeklyIntention,        setWeeklyIntention]        = useState('')
+  const [weeklyIntentionEditing, setWeeklyIntentionEditing] = useState(false)
+  const [weeklyIntentionDraft,   setWeeklyIntentionDraft]   = useState('')
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -987,7 +993,7 @@ export default function TodayPage() {
 
       // Load user settings: routines + eveningCutoff + onboarding gate
       const { data: settings } = await sb.from('user_settings')
-        .select('morning_routine, evening_routine, evening_cutoff, onboarded')
+        .select('morning_routine, evening_routine, evening_cutoff, onboarded, weekly_intentions')
         .eq('user_id', user.id)
         .maybeSingle()
 
@@ -1002,6 +1008,12 @@ export default function TodayPage() {
           morningRoutineRef.current = settings.morning_routine as Card[]
           eveningRoutineRef.current = (settings.evening_routine ?? []) as Card[]
           setSections(prev => mergeRoutines(ensureSections(prev), morningRoutineRef.current, eveningRoutineRef.current))
+        }
+        if (settings.weekly_intentions && typeof settings.weekly_intentions === 'object') {
+          const map = settings.weekly_intentions as Record<string, string>
+          weeklyIntentionsRef.current = map
+          const saved = map[WEEK_KEY] ?? ''
+          setWeeklyIntention(saved)
         }
       }
 
@@ -1160,6 +1172,20 @@ export default function TodayPage() {
   const morningCards   = sections.find(s => s.id === 'morning')?.cards ?? []
   const morningEndMins = getMorningEndMins(wakeTime, morningCards)
   const morningEndStr  = formatTimeDisplay(minutesToTime(morningEndMins))
+
+  function saveWeeklyIntention() {
+    const val = weeklyIntentionDraft.trim()
+    setWeeklyIntention(val)
+    setWeeklyIntentionEditing(false)
+    if (sbRef.current && userIdRef.current) {
+      const merged = { ...weeklyIntentionsRef.current, [WEEK_KEY]: val }
+      weeklyIntentionsRef.current = merged
+      sbRef.current.from('user_settings').upsert(
+        { user_id: userIdRef.current, weekly_intentions: merged, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id' }
+      ).then(() => {})
+    }
+  }
 
   // Section metadata
   function getSectionMeta(id: SectionId): { title: string; subtitle: string; prefillTime: string } {
@@ -1429,6 +1455,38 @@ export default function TodayPage() {
               <div style={{ background: 'rgba(168,184,208,0.1)', borderRadius: 12, padding: '8px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.6, flexShrink: 0 }}><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.7 }}>this day hasn&apos;t come yet — check back then</span>
+              </div>
+            )}
+
+            {/* ── Weekly intention ── */}
+            {isViewingToday && (
+              <div style={{ marginBottom: 10 }}>
+                {weeklyIntentionEditing ? (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '10px 14px' }}>
+                    <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>this week</span>
+                    <input
+                      autoFocus
+                      value={weeklyIntentionDraft}
+                      onChange={e => setWeeklyIntentionDraft(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') saveWeeklyIntention(); if (e.key === 'Escape') setWeeklyIntentionEditing(false) }}
+                      placeholder="one word or phrase..."
+                      autoCapitalize="none"
+                      style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 13, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', color: 'var(--plum)' }}
+                    />
+                    <button onClick={saveWeeklyIntention} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', padding: '0 4px' }}>save</button>
+                    <button onClick={() => setWeeklyIntentionEditing(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', padding: '0 4px' }}>cancel</button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => { setWeeklyIntentionDraft(weeklyIntention); setWeeklyIntentionEditing(true) }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', cursor: 'pointer', padding: '4px 2px', width: '100%', textAlign: 'left' }}
+                  >
+                    <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', whiteSpace: 'nowrap', opacity: 0.7 }}>this week</span>
+                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: weeklyIntention ? 'rgba(138,88,104,0.7)' : 'rgba(138,88,104,0.3)' }}>
+                      {weeklyIntention || 'set a weekly intention...'}
+                    </span>
+                  </button>
+                )}
               </div>
             )}
 

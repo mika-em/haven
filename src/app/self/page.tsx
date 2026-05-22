@@ -1458,6 +1458,38 @@ export default function SelfPage() {
             </svg>
           </div>
 
+          {/* ── Gratitude log ── */}
+          {(() => {
+            const entries = last7
+              .map(date => ({ date, items: (ciByDate[date]?.gratitudes ?? []).filter(Boolean) }))
+              .filter(e => e.items.length > 0)
+            if (entries.length === 0) return null
+            return (
+              <>
+                <SectionHeader title="gratitudes" />
+                <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {entries.map(({ date, items }) => {
+                    const isToday = date === t
+                    const label = isToday ? 'today' : (() => {
+                      const d = new Date(date + 'T12:00:00')
+                      return d.toLocaleDateString('en', { weekday: 'short' }).toLowerCase()
+                    })()
+                    return (
+                      <div key={date}>
+                        <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6, opacity: 0.6 }}>{label}</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {items.map((g, i) => (
+                            <span key={i} style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--plum)', background: 'rgba(196,120,128,0.08)', borderRadius: 20, padding: '4px 12px', lineHeight: 1.4 }}>{g}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )
+          })()}
+
           {/* ── Journal link ── */}
           <Link href="/journal" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, textDecoration: 'none' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

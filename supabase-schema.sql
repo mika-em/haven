@@ -306,6 +306,9 @@ create table if not exists journal_entries (
 alter table journal_entries enable row level security;
 create policy "Users manage own journal entries" on journal_entries for all using (auth.uid() = user_id);
 
+-- MIGRATIONS — weekly intentions
+alter table user_settings add column if not exists weekly_intentions jsonb default '{}';
+
 -- MIGRATIONS — schedule water tracking + affirmation
 alter table schedules add column if not exists water_glasses integer default 0;
 alter table schedules add column if not exists affirmation text;
