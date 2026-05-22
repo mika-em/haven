@@ -1123,11 +1123,6 @@ export default function SelfPage() {
   const [modal,           setModal]           = useState<SelfModal | null>(null)
   const [wheelCheckinOpen, setWheelCheckinOpen] = useState(false)
 
-  // Brain dump (per-day)
-  const [brainDumps,       setBrainDumps]       = useState<Record<string, string>>({})
-  const [brainDumpDraft,   setBrainDumpDraft]   = useState('')
-  const [brainDumpEditing, setBrainDumpEditing] = useState(false)
-
   // Thoughts UI
   const [editingThoughts, setEditingThoughts] = useState(false)
   const [addingThought,   setAddingThought]   = useState(false)
@@ -1173,11 +1168,6 @@ export default function SelfPage() {
             id: r.id as string, text: r.text as string,
             date: r.date as string, resolved: r.resolved as boolean,
           })))
-          if (bnData) {
-            const dumps: Record<string, string> = {}
-            ;(bnData as { date: string; content: string }[]).forEach(r => { dumps[r.date] = r.content })
-            setBrainDumps(dumps)
-          }
           if (erData) setEveningReflections((erData as Record<string, unknown>[]).map(r => ({
             id: r.id as string, date: r.date as string,
             wentWell: (r.went_well as string) ?? '',
@@ -1200,7 +1190,6 @@ export default function SelfPage() {
       setCheckIns(readKey('checkIns', []))
       setWheelEntries(readKey('wheelEntries', []))
       setThoughts(readKey('thoughts', []))
-      setBrainDumps(readKey('brainDumps', {}))
       setLoaded(true)
     }
     boot()
@@ -1210,7 +1199,6 @@ export default function SelfPage() {
   useEffect(() => { if (lsOnly.current) writeKeys({ checkIns })     }, [checkIns])
   useEffect(() => { if (lsOnly.current) writeKeys({ wheelEntries }) }, [wheelEntries])
   useEffect(() => { if (lsOnly.current) writeKeys({ thoughts })     }, [thoughts])
-  useEffect(() => { if (lsOnly.current) writeKeys({ brainDumps })   }, [brainDumps])
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const t             = todayStr()
@@ -1226,8 +1214,6 @@ export default function SelfPage() {
 
   const activeThoughts   = thoughts.filter(th => !th.resolved)
   const resolvedThoughts = thoughts.filter(th => th.resolved)
-  const todayBrainDump   = brainDumps[t] ?? ''
-
   // ── Check-in ──────────────────────────────────────────────────────────────
   function openEveningReflection() {
     if (new Date().getHours() < 19) {
@@ -1334,18 +1320,6 @@ export default function SelfPage() {
     }
   }
 
-  // ── Brain dump ────────────────────────────────────────────────────────────
-  async function saveBrainDump() {
-    setBrainDumps(p => ({ ...p, [t]: brainDumpDraft }))
-    setBrainDumpEditing(false)
-    if (sbRef.current && userIdRef.current) {
-      await sbRef.current.from('daily_notes').upsert(
-        { user_id: userIdRef.current, date: t, content: brainDumpDraft, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id,date' }
-      )
-    }
-  }
-
   // ── Thoughts ──────────────────────────────────────────────────────────────
   async function addThought() {
     if (!newThought.trim()) return
@@ -1398,31 +1372,25 @@ export default function SelfPage() {
           )}
 
           {loaded && <>
-          {/* ── Daily check-in — first because it's the primary action ── */}
-          <SectionHeader title="how are you showing up?" />
+          {/* ── Daily check-in ── */}
+          <SectionHeader title="check in" />
           {todayCI ? (
             <div style={{ background: MOOD_CARD_BG[todayCI.mood], backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', background: MOOD_STYLE[todayCI.mood].bg, color: MOOD_STYLE[todayCI.mood].color, padding: '2px 8px', borderRadius: 6 }}>
-                    {todayCI.mood}
-                  </span>
-                  <div style={{ display: 'flex', gap: 2 }}>
-                    {[1,2,3,4,5].map(n => (
-                      <div key={n} style={{ width: 6, height: 6, borderRadius: '50%', background: n <= todayCI.energy ? 'var(--rose)' : 'rgba(196,120,128,0.15)' }} />
-                    ))}
-                  </div>
-                  <span style={{ fontSize: 10, color: 'var(--soft)' }}>{SLEEP_LABELS[todayCI.sleep]} sleep</span>
-                  {todayCI.bodyFeel && (
-                    <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: todayCI.bodyFeel === 'tense' ? 'var(--rose)' : todayCI.bodyFeel === 'relaxed' ? 'var(--sage-d)' : 'var(--soft)', opacity: 0.85 }}>
-                      {todayCI.bodyFeelAfter ? `${todayCI.bodyFeel} → ${todayCI.bodyFeelAfter}` : todayCI.bodyFeel} body
+              {(() => {
+                const sleepPhrase: Record<string, string> = { great: 'great sleep', good: 'slept well', okay: 'okay sleep', poor: "didn't sleep well" }
+                const energyPhrase = (e: number) => e <= 1 ? 'very low energy' : e === 2 ? 'low energy' : e === 3 ? 'steady energy' : e === 4 ? 'good energy' : 'high energy'
+                const summary = `feeling ${todayCI.mood} · ${sleepPhrase[todayCI.sleep] ?? 'slept'} · ${energyPhrase(todayCI.energy)}`
+                return (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: MOOD_STYLE[todayCI.mood].color, fontWeight: 400, lineHeight: 1.3 }}>
+                      {summary}
                     </span>
-                  )}
-                </div>
-                <button onClick={() => setModal('check-in')} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                </button>
-              </div>
+                    <button onClick={() => setModal('check-in')} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: 10 }}>
+                      <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
+                  </div>
+                )
+              })()}
 
               {todayCI.highlight && (
                 <div style={{ marginBottom: 10 }}>
@@ -1560,154 +1528,6 @@ export default function SelfPage() {
             </svg>
           </div>
 
-          {/* ── Big picture divider ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '28px 0 18px' }}>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, transparent, var(--line))' }} />
-            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1.8px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.45 }}>big picture</span>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
-          </div>
-
-          {/* ── Today at a glance ── */}
-          {snapshot && (
-            <>
-              <SectionHeader title="today at a glance" />
-              <div style={{ background: 'linear-gradient(135deg, rgba(238,200,200,0.1), rgba(168,184,208,0.08))', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
-                <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-                  {snapshot.habitsTotal > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                      <HabitRing done={snapshot.habitsDone} total={snapshot.habitsTotal} />
-                      <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>habits</span>
-                    </div>
-                  )}
-                  {snapshot.tasksDone > 0 && (
-                    <div>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--plum)', fontWeight: 400, lineHeight: 1 }}>{snapshot.tasksDone}</div>
-                      <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 3 }}>tasks done</div>
-                    </div>
-                  )}
-                  {snapshot.winsThisWeek > 0 && (
-                    <div>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--sage-d)', fontWeight: 400, lineHeight: 1 }}>{snapshot.winsThisWeek}</div>
-                      <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 3 }}>wins this week</div>
-                    </div>
-                  )}
-                </div>
-                {snapshot.activeIntention && (
-                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.1)' }}>
-                    <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>intention — </span>
-                    <span style={{ fontSize: 13, color: 'var(--mauve)', fontStyle: 'italic', fontFamily: 'Cormorant Garamond, serif' }}>{snapshot.activeIntention}</span>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          {/* ── Weekly review ── */}
-          {(isSunday || thisWeekReview) && (
-            <>
-              <SectionHeader title="weekly review" />
-              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
-                {thisWeekReview ? (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                      <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '0.3px' }}>week of {thisWeekStart}</span>
-                      <button onClick={() => setModal('weekly-review')} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>edit</button>
-                    </div>
-                    {thisWeekReview.rating && <p style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>rated <strong style={{ color: 'var(--mauve)' }}>{thisWeekReview.rating}</strong></p>}
-                    {thisWeekReview.wentWell && <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--plum)', lineHeight: 1.5, marginBottom: 6 }}>{thisWeekReview.wentWell}</p>}
-                    {thisWeekReview.nextWeek && <p style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.5 }}>next week: <em style={{ color: 'var(--mauve)' }}>{thisWeekReview.nextWeek}</em></p>}
-                  </>
-                ) : (
-                  <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>
-                    <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', lineHeight: 1.6, marginBottom: 14 }}>
-                      take a moment to look<br />back at your week
-                    </p>
-                    <button onClick={() => setModal('weekly-review')} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(238,200,200,0.5), rgba(168,184,208,0.3))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-                      start weekly review
-                    </button>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          {/* ── Wheel of life — big picture before daily mental clutter ── */}
-          <SectionHeader
-            title="wheel of life"
-            action={
-              <Link href="/self/trends" style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '0.4px', textDecoration: 'none', borderBottom: '1px solid var(--line)', paddingBottom: 1, fontFamily: 'DM Sans, sans-serif' }}>
-                trends →
-              </Link>
-            }
-          />
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
-            {latestWheel ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <WheelChart scores={latestWheel.scores} size={220} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
-                  <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.7 }}>
-                    avg <strong style={{ color: 'var(--mauve)', opacity: 1 }}>{wheelAverage(latestWheel.scores)}</strong> · {latestWheel.date}
-                  </span>
-                  <button onClick={() => setWheelCheckinOpen(true)} style={{ padding: '5px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                    update ✦
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0 4px' }}>
-                <WheelChart scores={DEFAULT_WHEEL_SCORES} size={200} />
-                <button onClick={() => setWheelCheckinOpen(true)} style={{ marginTop: 16, padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-                  begin check-in
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* ── Clear your head divider ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '28px 0 18px' }}>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, transparent, var(--line))' }} />
-            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1.8px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.45 }}>clear your head</span>
-            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
-          </div>
-
-          {/* ── Brain dump — daily mental clearing before thought parking ── */}
-          <SectionHeader title="brain dump" />
-          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '14px 16px', marginBottom: 10 }}>
-            {brainDumpEditing ? (
-              <>
-                <textarea
-                  autoFocus
-                  value={brainDumpDraft}
-                  onChange={e => setBrainDumpDraft(e.target.value)}
-                  placeholder="everything in your head right now — worries, to-dos, feelings, random thoughts. get it all out."
-                  autoCapitalize="none" enterKeyHint="done"
-                  rows={5}
-                  style={{ width: '100%', background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: 16, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', lineHeight: 1.6, boxSizing: 'border-box' } as React.CSSProperties}
-                />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
-                  <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.5 }}>private. just for you.</span>
-                  <div style={{ display: 'flex', gap: 7 }}>
-                    <button onClick={() => { setBrainDumpEditing(false); setBrainDumpDraft(todayBrainDump) }} style={{ padding: '5px 11px', borderRadius: 9, border: 'none', background: 'rgba(196,120,128,0.08)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
-                    <button onClick={saveBrainDump} style={{ padding: '5px 11px', borderRadius: 9, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>save</button>
-                  </div>
-                </div>
-              </>
-            ) : todayBrainDump ? (
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                  <p style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.6, margin: 0, flex: 1 }}>{todayBrainDump}</p>
-                  <button onClick={() => { setBrainDumpDraft(todayBrainDump); setBrainDumpEditing(true) }} style={{ width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button onClick={() => { setBrainDumpDraft(''); setBrainDumpEditing(true) }} style={{ width: '100%', padding: 9, borderRadius: 10, border: '1.5px dashed rgba(196,120,128,0.18)', background: 'transparent', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px' }}>
-                + write your thoughts for today
-              </button>
-            )}
-          </div>
-
           {/* ── Journal link ── */}
           <Link href="/journal" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, textDecoration: 'none' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1788,7 +1608,110 @@ export default function SelfPage() {
             )}
           </div>
 
-          {/* ── Box breathing ── */}
+          {/* ── Big picture divider ── */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '28px 0 18px' }}>
+            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, transparent, var(--line))' }} />
+            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1.8px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.45 }}>big picture</span>
+            <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+          </div>
+
+          {/* ── Today at a glance ── */}
+          {snapshot && (
+            <>
+              <SectionHeader title="today at a glance" />
+              <div style={{ background: 'linear-gradient(135deg, rgba(238,200,200,0.1), rgba(168,184,208,0.08))', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+                <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+                  {snapshot.habitsTotal > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
+                      <HabitRing done={snapshot.habitsDone} total={snapshot.habitsTotal} />
+                      <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>habits</span>
+                    </div>
+                  )}
+                  {snapshot.tasksDone > 0 && (
+                    <div>
+                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--plum)', fontWeight: 400, lineHeight: 1 }}>{snapshot.tasksDone}</div>
+                      <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 3 }}>tasks done</div>
+                    </div>
+                  )}
+                  {snapshot.winsThisWeek > 0 && (
+                    <div>
+                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--sage-d)', fontWeight: 400, lineHeight: 1 }}>{snapshot.winsThisWeek}</div>
+                      <div style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, marginTop: 3 }}>wins this week</div>
+                    </div>
+                  )}
+                </div>
+                {snapshot.activeIntention && (
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.1)' }}>
+                    <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>intention — </span>
+                    <span style={{ fontSize: 13, color: 'var(--mauve)', fontStyle: 'italic', fontFamily: 'Cormorant Garamond, serif' }}>{snapshot.activeIntention}</span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* ── Weekly review ── */}
+          {(isSunday || thisWeekReview) && (
+            <>
+              <SectionHeader title="weekly review" />
+              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+                {thisWeekReview ? (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                      <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '0.3px' }}>week of {thisWeekStart}</span>
+                      <button onClick={() => setModal('weekly-review')} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>edit</button>
+                    </div>
+                    {thisWeekReview.rating && <p style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8 }}>rated <strong style={{ color: 'var(--mauve)' }}>{thisWeekReview.rating}</strong></p>}
+                    {thisWeekReview.wentWell && <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--plum)', lineHeight: 1.5, marginBottom: 6 }}>{thisWeekReview.wentWell}</p>}
+                    {thisWeekReview.nextWeek && <p style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.5 }}>next week: <em style={{ color: 'var(--mauve)' }}>{thisWeekReview.nextWeek}</em></p>}
+                  </>
+                ) : (
+                  <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>
+                    <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', lineHeight: 1.6, marginBottom: 14 }}>
+                      take a moment to look<br />back at your week
+                    </p>
+                    <button onClick={() => setModal('weekly-review')} style={{ padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, rgba(238,200,200,0.5), rgba(168,184,208,0.3))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                      start weekly review
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* ── Wheel of life ── */}
+          <SectionHeader
+            title="wheel of life"
+            action={
+              <Link href="/self/trends" style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 600, letterSpacing: '0.4px', textDecoration: 'none', borderBottom: '1px solid var(--line)', paddingBottom: 1, fontFamily: 'DM Sans, sans-serif' }}>
+                trends →
+              </Link>
+            }
+          />
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+            {latestWheel ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <WheelChart scores={latestWheel.scores} size={220} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
+                  <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.7 }}>
+                    avg <strong style={{ color: 'var(--mauve)', opacity: 1 }}>{wheelAverage(latestWheel.scores)}</strong> · {latestWheel.date}
+                  </span>
+                  <button onClick={() => setWheelCheckinOpen(true)} style={{ padding: '5px 12px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+                    update ✦
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0 4px' }}>
+                <WheelChart scores={DEFAULT_WHEEL_SCORES} size={200} />
+                <button onClick={() => setWheelCheckinOpen(true)} style={{ marginTop: 16, padding: '10px 24px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                  begin check-in
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* ── Breathe ── */}
           <SectionHeader title="breathe" />
           <BreathingCard />
 

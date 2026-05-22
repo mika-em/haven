@@ -5,6 +5,7 @@ import AppShell from '@/components/AppShell'
 import ServiceWorker from '@/components/ServiceWorker'
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://haven.manaligod.ca'),
   title: 'haven',
   description: 'your personal wellness space',
   manifest: '/manifest.json',
