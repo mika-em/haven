@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
@@ -1041,6 +1042,18 @@ export default function GrowPage() {
           )}
 
           {/* ── Challenge ── */}
+          {/* ── Lock In ── */}
+          <Link href="/lock-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 18px', marginBottom: 10, textDecoration: 'none' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span style={{ fontSize: 18, opacity: 0.8 }}>✦</span>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>the great lock in</div>
+                <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>your personal challenge — goals, bridge, identity votes</div>
+              </div>
+            </div>
+            <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </Link>
+
           <SectionHeader title="challenge" />
           {challenges.length === 0 && !addingChallenge && (
             <DashedAddBtn label="+ start a challenge" onClick={() => setAddingChallenge(true)} />
