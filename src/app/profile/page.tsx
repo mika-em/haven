@@ -41,9 +41,6 @@ type RoutineModal =
   | { type: 'edit'; section: 'morning' | 'evening'; card: Card }
   | null
 
-interface Habit { id: string; iconIdx: number; name: string; streak: number }
-type HabitModal = { habit?: Habit } | null
-
 interface DayEntry {
   date: string
   energy: string | null
@@ -304,44 +301,6 @@ function RoutineSection({ title, cards, onAdd, onEdit, onDelete, onReorder }: {
   )
 }
 
-// ── Habit editor modal ────────────────────────────────────────────────────────
-function HabitEditModal({ modal, onClose, onSave }: {
-  modal: HabitModal
-  onClose: () => void
-  onSave: (name: string, iconIdx: number, id?: string) => void
-}) {
-  const ex = modal?.habit
-  const [name, setName] = useState(ex?.name ?? '')
-  const [icon, setIcon] = useState(ex?.iconIdx ?? 0)
-
-  if (modal === null) return null
-
-  const fs: React.CSSProperties = {
-    width: '100%', background: 'var(--field)',
-    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
-    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
-    fontFamily: 'DM Sans, sans-serif',
-  }
-
-  return (
-    <BottomModal
-      title={ex ? 'edit habit' : 'add habit'}
-      onClose={onClose}
-      onSave={() => { if (name.trim()) onSave(name.trim().toLowerCase(), icon, ex?.id) }}
-      saveDisabled={!name.trim()}
-    >
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>icon</div>
-        <IconPicker selected={icon} onSelect={setIcon} />
-      </div>
-      <div>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>name *</div>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. hydrate" autoFocus autoCapitalize="none" enterKeyHint="done" style={fs} />
-      </div>
-    </BottomModal>
-  )
-}
-
 // ── Day log card ──────────────────────────────────────────────────────────────
 function DayCard({ entry }: { entry: DayEntry }) {
   const pct = entry.tasksTotal > 0 ? Math.round(entry.tasksDone / entry.tasksTotal * 100) : 0
@@ -397,12 +356,10 @@ function ProfilePageContent() {
   const [morning,       setMorning]       = useState<Card[]>(DEFAULT_MORNING_ROUTINE)
   const [evening,       setEvening]       = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
   const [eveningCutoff, setEveningCutoff] = useState(DEFAULT_EVENING_CUTOFF)
-  const [habits,        setHabits]        = useState<Habit[]>([])
   const [dayLog,        setDayLog]        = useState<DayEntry[]>([])
   const [moodData,      setMoodData]      = useState<{ date: string; mood: string | null; energy: string | null }[]>([])
   const [weekStats,     setWeekStats]     = useState<WeekStat[]>([])
   const [routineModal,  setRoutineModal]  = useState<RoutineModal>(null)
-  const [habitModal,    setHabitModal]    = useState<HabitModal>(null)
   const [saved,         setSaved]         = useState(false)
   const [historyReady,  setHistoryReady]  = useState(false)
 
@@ -449,16 +406,6 @@ function ProfilePageContent() {
       if (Array.isArray(cfg.morning_routine) && cfg.morning_routine.length) setMorning(cfg.morning_routine)
       if (Array.isArray(cfg.evening_routine) && cfg.evening_routine.length) setEvening(cfg.evening_routine)
       if (typeof cfg.evening_cutoff === 'number') setEveningCutoff(cfg.evening_cutoff)
-    }
-
-    // Load habits
-    const { data: habitsData } = await sb.from('habits')
-      .select('id,name,icon,streak')
-      .eq('user_id', user.id)
-      .order('created_at')
-    if (habitsData) {
-      setHabits((habitsData as { id: string; name: string; icon: string; streak: number }[])
-        .map(h => ({ id: h.id, name: h.name, iconIdx: parseInt(h.icon) || 0, streak: h.streak })))
     }
 
     // Load mood/energy for chart (last 30 days)
@@ -595,27 +542,6 @@ function ProfilePageContent() {
     persistSettings(newM, newE)
   }
 
-  async function handleHabitSave(name: string, iconIdx: number, id?: string) {
-    if (id) {
-      setHabits(prev => prev.map(h => h.id === id ? { ...h, name, iconIdx } : h))
-      if (sbRef.current) await sbRef.current.from('habits').update({ name, icon: String(iconIdx) }).eq('id', id)
-    } else {
-      if (sbRef.current && uidRef.current) {
-        const { data } = await sbRef.current.from('habits')
-          .insert({ user_id: uidRef.current, name, icon: String(iconIdx), streak: 0 })
-          .select('id').single()
-        if (data) setHabits(prev => [...prev, { id: data.id, name, iconIdx, streak: 0 }])
-      }
-    }
-    setHabitModal(null)
-    flashSaved()
-  }
-
-  async function handleHabitDelete(id: string) {
-    setHabits(prev => prev.filter(h => h.id !== id))
-    if (sbRef.current) await sbRef.current.from('habits').delete().eq('id', id)
-  }
-
   async function handleNotifToggle() {
     if (notifLoading) return
     setNotifLoading(true)
@@ -705,28 +631,6 @@ function ProfilePageContent() {
             </div>
           </div>
 
-          {/* ── Wellness tools ── */}
-          <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-            <a href="/self" style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '13px 14px', textDecoration: 'none' }}>
-              <div style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(var(--rc),0.10)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--rose)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-              </div>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>check in</div>
-                <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>mood · body · self</div>
-              </div>
-            </a>
-            <a href="/move" style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '13px 14px', textDecoration: 'none' }}>
-              <div style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(168,187,160,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="rgba(100,160,120,0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="5" r="2"/><path d="M12 7v6"/><path d="M8 14l4 4 4-4"/><path d="M7 9h2M15 9h2"/></svg>
-              </div>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>movement</div>
-                <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>workouts · log</div>
-              </div>
-            </a>
-          </div>
-
           {/* ── Affirmation ── */}
           {affirmation && (
             <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
@@ -787,36 +691,6 @@ function ProfilePageContent() {
           ) : dayLog.map(entry => (
             <DayCard key={entry.date} entry={entry} />
           ))}
-
-          {/* ── Daily habits ── */}
-          <SectionLabel eyebrow="daily habits" title={<>what you <em style={{ color: 'var(--mauve)' }}>show up</em> for</>} />
-
-          {habits.length === 0 && <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 10, opacity: 0.7 }}>no habits yet — add one below</p>}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-            {habits.map(h => {
-              const ic = ICONS[h.iconIdx] ?? ICONS[0]
-              return (
-                <div key={h.id} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: 14, position: 'relative' }}>
-                  <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
-                    <button onClick={() => setHabitModal({ habit: h })} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    </button>
-                    <button onClick={() => handleHabitDelete(h.id)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                  </div>
-                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-                    <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
-                  </div>
-                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--plum)', paddingRight: 4 }}>{h.name}</div>
-                  {h.streak > 0 && <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 3, opacity: 0.7 }}>{h.streak} day streak</div>}
-                </div>
-              )
-            })}
-          </div>
-          <button onClick={() => setHabitModal({})} style={{ width: '100%', padding: 9, borderRadius: 12, border: '1.5px dashed rgba(var(--rc),0.2)', background: 'transparent', fontFamily: 'DM Sans,sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--soft)', cursor: 'pointer', marginBottom: 32 }}>
-            + add habit
-          </button>
 
           {/* ── Routines ── */}
           <SectionLabel eyebrow="my routines" title="morning & evening" />
@@ -978,9 +852,7 @@ function ProfilePageContent() {
       {routineModal && (
         <RoutineCardModal modal={routineModal} onClose={() => setRoutineModal(null)} onSave={handleRoutineSave} />
       )}
-      {habitModal !== null && (
-        <HabitEditModal modal={habitModal} onClose={() => setHabitModal(null)} onSave={handleHabitSave} />
-      )}
+
       {showAvatarPicker && (
         <BottomModal
           title="your avatar"

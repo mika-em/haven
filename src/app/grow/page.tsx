@@ -10,6 +10,7 @@ import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import { tryCreateClient } from '@/lib/supabase'
 import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
+import { ICONS } from '@/lib/icons'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
@@ -53,6 +54,9 @@ interface ReadingItem {
   status: ReadStatus
   note?: string
 }
+
+interface Habit { id: string; iconIdx: number; name: string; streak: number }
+type HabitModal = { habit?: Habit } | null
 
 
 // ── Style maps ────────────────────────────────────────────────────────────────
@@ -484,6 +488,45 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
   )
 }
 
+// ── Habit editor modal ────────────────────────────────────────────────────────
+
+function HabitEditModal({ modal, onClose, onSave }: {
+  modal: HabitModal
+  onClose: () => void
+  onSave: (name: string, iconIdx: number, id?: string) => void
+}) {
+  const ex = modal?.habit
+  const [name, setName] = useState(ex?.name ?? '')
+  const [icon, setIcon] = useState(ex?.iconIdx ?? 0)
+
+  if (modal === null) return null
+
+  const fs: React.CSSProperties = {
+    width: '100%', background: 'var(--field)',
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
+    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif',
+  }
+
+  return (
+    <BottomModal
+      title={ex ? 'edit habit' : 'add habit'}
+      onClose={onClose}
+      onSave={() => { if (name.trim()) onSave(name.trim().toLowerCase(), icon, ex?.id) }}
+      saveDisabled={!name.trim()}
+    >
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>icon</div>
+        <IconPicker selected={icon} onSelect={setIcon} />
+      </div>
+      <div>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>name *</div>
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. hydrate" autoFocus autoCapitalize="none" enterKeyHint="done" style={fs} />
+      </div>
+    </BottomModal>
+  )
+}
+
 // ── Reading item row ──────────────────────────────────────────────────────────
 
 function ReadingItemRow({ item, editing, onEdit, onDelete, onAdvanceStatus }: {
@@ -575,6 +618,8 @@ export default function GrowPage() {
   const [wins,    setWins]    = useState<Win[]>(DEFAULT_WINS)
   const [intents, setIntents] = useState<GrowItem[]>(DEFAULT_INTENTS)
   const [reading,    setReading]    = useState<ReadingItem[]>([])
+  const [habits,     setHabits]     = useState<Habit[]>([])
+  const [habitModal, setHabitModal] = useState<HabitModal>(null)
 
   const [learnEditing,        setLearnEditing]        = useState(false)
   const [winsEditing,         setWinsEditing]         = useState(false)
@@ -623,11 +668,12 @@ export default function GrowPage() {
       const { data: { user } } = await sb.auth.getUser()
       if (!user) return setLoaded(true)
       sbRef.current = sb; userIdRef.current = user.id
-      const [{ data: items }, { data: winsData }, { data: readData }, { data: settingsData }] = await Promise.all([
+      const [{ data: items }, { data: winsData }, { data: readData }, { data: settingsData }, { data: habitsData }] = await Promise.all([
         sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
         sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
         sb.from('reading_items').select('id, title, read_type, status, note').eq('user_id', user.id).order('created_at'),
         sb.from('user_settings').select('weekly_prompts, weekly_intentions').eq('user_id', user.id).maybeSingle(),
+        sb.from('habits').select('id,name,icon,streak').eq('user_id', user.id).order('created_at'),
       ])
       const learnRows  = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'learn').map(rowToItem)
       const intentRows = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'intent').map(rowToItem)
@@ -648,6 +694,10 @@ export default function GrowPage() {
         setWins((winsData as DbWinRow[]).map(r => ({ id: r.id, text: r.text, date: r.created_at ? r.created_at.split('T')[0] : undefined })))
       }
       if (readData) setReading((readData as DbReadRow[]).map(rowToReading))
+      if (habitsData) {
+        setHabits((habitsData as { id: string; name: string; icon: string; streak: number }[])
+          .map(h => ({ id: h.id, name: h.name, iconIdx: parseInt(h.icon) || 0, streak: h.streak })))
+      }
       // Load this week's prompt response from user_settings
       if (settingsData?.weekly_prompts) {
         const prompts = settingsData.weekly_prompts as Record<string, string>
@@ -850,6 +900,27 @@ export default function GrowPage() {
     if (sbRef.current) await sbRef.current.from('reading_items').delete().eq('id', id)
   }
 
+  // ── CRUD: habits ──────────────────────────────────────────────────────────
+  async function handleHabitSave(name: string, iconIdx: number, id?: string) {
+    if (id) {
+      setHabits(prev => prev.map(h => h.id === id ? { ...h, name, iconIdx } : h))
+      if (sbRef.current) await sbRef.current.from('habits').update({ name, icon: String(iconIdx) }).eq('id', id)
+    } else {
+      if (sbRef.current && userIdRef.current) {
+        const { data } = await sbRef.current.from('habits')
+          .insert({ user_id: userIdRef.current, name, icon: String(iconIdx), streak: 0 })
+          .select('id').single()
+        if (data) setHabits(prev => [...prev, { id: data.id, name, iconIdx, streak: 0 }])
+      }
+    }
+    setHabitModal(null)
+  }
+
+  async function handleHabitDelete(id: string) {
+    setHabits(prev => prev.filter(h => h.id !== id))
+    if (sbRef.current) await sbRef.current.from('habits').delete().eq('id', id)
+  }
+
   // ── Derived ───────────────────────────────────────────────────────────────
   const filteredLearn    = learnFilter === 'all' ? learn   : learn.filter(l => l.category === learnFilter)
   const activeLearn      = filteredLearn.filter(item => (item.stage ?? 'exploring') !== 'done')
@@ -899,6 +970,35 @@ export default function GrowPage() {
           )}
 
           {loaded && <>
+
+          {/* ── Daily habits ── */}
+          <SectionHeader
+            title="daily habits"
+            action={<button onClick={() => setHabitModal({})} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>+ add</button>}
+          />
+          {habits.length === 0 && <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 10, opacity: 0.7 }}>no habits yet — add one below</p>}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+            {habits.map(h => {
+              const ic = ICONS[h.iconIdx] ?? ICONS[0]
+              return (
+                <div key={h.id} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: 14, position: 'relative' }}>
+                  <div style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 4 }}>
+                    <button onClick={() => setHabitModal({ habit: h })} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.35)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
+                    <button onClick={() => handleHabitDelete(h.id)} style={{ width: 22, height: 22, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.15)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                    <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--plum)', paddingRight: 4 }}>{h.name}</div>
+                  {h.streak > 0 && <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 3, opacity: 0.7 }}>{h.streak} day streak</div>}
+                </div>
+              )
+            })}
+          </div>
 
           {/* ── Intentions first — goals anchor everything else ── */}
           <SectionHeader
@@ -1216,6 +1316,10 @@ export default function GrowPage() {
             <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={winText} onChange={e => setWinText(e.target.value)} placeholder="even the small ones count..." autoCapitalize="none" enterKeyHint="done" rows={3} autoFocus />
           </ModalField>
         </BottomModal>
+      )}
+
+      {habitModal !== null && (
+        <HabitEditModal modal={habitModal} onClose={() => setHabitModal(null)} onSave={handleHabitSave} />
       )}
 
       <Toast message={toast} />

@@ -2,16 +2,15 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Sun, Sprout, Heart, BookOpen, User } from 'lucide-react'
+import { Sun, Sprout, User, Feather } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useDailyContext } from '@/lib/dailyContext'
 
 const TABS: { href: string; label: string; Icon: LucideIcon }[] = [
-  { href: '/today',        label: 'today',   Icon: Sun      },
-  { href: '/grow',         label: 'grow',    Icon: Sprout   },
-  { href: '/affirmations', label: 'affirm',  Icon: Heart    },
-  { href: '/journal',      label: 'journal', Icon: BookOpen },
-  { href: '/profile',      label: 'me',      Icon: User     },
+  { href: '/today',   label: 'today',   Icon: Sun     },
+  { href: '/reflect', label: 'reflect', Icon: Feather },
+  { href: '/grow',    label: 'grow',    Icon: Sprout  },
+  { href: '/profile', label: 'me',      Icon: User    },
 ]
 
 const FG_ON  = 'rgba(var(--mc),0.85)'
@@ -56,8 +55,9 @@ export default function BottomNav() {
 
   const tabs = TABS.map(tab => ({
     ...tab,
-    active: pathname === tab.href || (tab.href === '/profile' && pathname.startsWith('/profile')),
+    active: pathname === tab.href || (tab.href === '/profile' && pathname.startsWith('/profile')) || (tab.href === '/reflect' && ['/affirmations','/journal','/self'].includes(pathname)),
   }))
+
 
   return (
     <>
@@ -84,11 +84,10 @@ export default function BottomNav() {
                 borderLeft: `2px solid ${tab.active ? FG_ON : 'transparent'}`,
               }}
             >
-              {tab.href === '/today' ? (
-                <TodayIcon active={tab.active} completionPct={completionPct} size={18} />
-              ) : (
-                <tab.Icon size={18} color={fg} strokeWidth={1.7} style={{ flexShrink: 0 }} />
-              )}
+              {tab.href === '/today'
+                ? <TodayIcon active={tab.active} completionPct={completionPct} size={18} />
+                : <tab.Icon size={18} color={fg} strokeWidth={1.7} style={{ flexShrink: 0 }} />
+              }
               <span style={{
                 fontSize: 13,
                 fontWeight: tab.active ? 700 : 500,
@@ -123,11 +122,10 @@ export default function BottomNav() {
                   background: tab.active ? 'rgba(var(--rc),0.10)' : 'transparent',
                 }}
               >
-                {tab.href === '/today' ? (
-                  <TodayIcon active={tab.active} completionPct={completionPct} size={20} />
-                ) : (
-                  <tab.Icon size={20} color={fg} strokeWidth={1.7} />
-                )}
+                {tab.href === '/today'
+                  ? <TodayIcon active={tab.active} completionPct={completionPct} size={20} />
+                  : <tab.Icon size={20} color={fg} strokeWidth={1.7} />
+                }
                 <span style={{
                   fontSize: 9, fontWeight: tab.active ? 700 : 500, letterSpacing: '0.8px', textTransform: 'uppercase',
                   color: fg,
