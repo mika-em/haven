@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
@@ -146,13 +146,6 @@ function getCurrentPrompt(): { prompt: string; weekKey: string } {
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const STORAGE_KEY = 'haven_v4'
-const CIRC = 2 * Math.PI * 34
-
-const POM_MODES = [
-  { mins: 25, label: 'focus' },
-  { mins: 5,  label: 'short break' },
-  { mins: 15, label: 'long break' },
-] as const
 
 const DEFAULT_LEARN: GrowItem[] = [
   { id: 'l1', iconIdx: 22, label: 'Next.js',       note: 'building Haven — app router, Supabase, Tailwind', stage: 'practicing', category: 'work' },
@@ -499,77 +492,6 @@ function WinRow({ win, editing, onDelete }: { win: Win; editing: boolean; onDele
   )
 }
 
-// ── Pomodoro ──────────────────────────────────────────────────────────────────
-
-function PomodoroCard() {
-  const [modeIdx, setModeIdx]     = useState(0)
-  const [running, setRunning]     = useState(false)
-  const [remaining, setRemaining] = useState(POM_MODES[0].mins * 60)
-  const totalRef    = useRef(POM_MODES[0].mins * 60)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const mode    = POM_MODES[modeIdx]
-  const offset  = CIRC * (1 - remaining / totalRef.current)
-  const display = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
-
-  function clearTimer() { if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null } }
-
-  const tick = useCallback(() => {
-    setRemaining(r => {
-      if (r <= 1) { clearTimer(); setRunning(false); beep(); return 0 }
-      return r - 1
-    })
-  }, [])
-
-  function toggleTimer() {
-    if (running) { clearTimer(); setRunning(false) }
-    else { setRunning(true); intervalRef.current = setInterval(tick, 1000) }
-  }
-  function resetTimer() { clearTimer(); setRunning(false); setRemaining(totalRef.current) }
-  function selectMode(i: number) {
-    clearTimer(); setRunning(false); setModeIdx(i)
-    const s = POM_MODES[i].mins * 60; totalRef.current = s; setRemaining(s)
-  }
-  useEffect(() => () => clearTimer(), [])
-
-  return (
-    <div style={{ background: 'var(--glass)', border: 'none', borderRadius: 20, padding: 20, marginBottom: 10, textAlign: 'center' }}>
-      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>{mode.label}</div>
-      <div style={{ position: 'relative', width: 80, height: 80, margin: '0 auto 14px' }}>
-        <svg width="80" height="80" viewBox="0 0 80 80" style={{ position: 'absolute', top: 0, left: 0, transform: 'rotate(-90deg)' }}>
-          <defs><linearGradient id="pomGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stopColor="#EEC8C8"/><stop offset="100%" stopColor="#A8B8D0"/></linearGradient></defs>
-          <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(196,120,128,0.12)" strokeWidth="4"/>
-          <circle cx="40" cy="40" r="34" fill="none" stroke="url(#pomGrad)" strokeWidth="4" strokeLinecap="round" strokeDasharray={CIRC} strokeDashoffset={offset} style={{ transition: running ? 'stroke-dashoffset 0.9s linear' : 'none' }}/>
-        </svg>
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Cormorant Garamond, serif', fontSize: 18, color: 'var(--mauve)' }}>{display}</div>
-      </div>
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 10 }}>
-        <button onClick={toggleTimer} style={{ padding: '8px 22px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(196,120,128,0.4))', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-          {running ? 'pause' : remaining === 0 ? 'done' : 'start'}
-        </button>
-        <button onClick={resetTimer} style={{ padding: '8px 18px', borderRadius: 12, border: 'none', background: 'rgba(196,120,128,0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>reset</button>
-      </div>
-      <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-        {POM_MODES.map((m, i) => (
-          <button key={m.mins} onClick={() => selectMode(i)} style={{ padding: '4px 10px', borderRadius: 8, border: `1px solid ${i === modeIdx ? 'var(--rose)' : 'var(--line)'}`, background: i === modeIdx ? 'rgba(238,200,200,0.4)' : 'var(--field)', fontSize: 10, fontWeight: 600, color: i === modeIdx ? 'var(--mauve)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
-            {m.mins} min
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function beep() {
-  try {
-    const ctx  = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
-    const osc  = ctx.createOscillator(); const gain = ctx.createGain()
-    osc.connect(gain); gain.connect(ctx.destination)
-    osc.type = 'sine'; osc.frequency.value = 528
-    gain.gain.setValueAtTime(0.28, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.8)
-    osc.start(); osc.stop(ctx.currentTime + 1.8)
-  } catch {}
-}
 
 // ── DB row shapes ─────────────────────────────────────────────────────────────
 
@@ -1066,50 +988,26 @@ export default function GrowPage() {
             </div>
           )}
 
-          {/* ── AI reflection ── */}
-          <div style={{ background: 'linear-gradient(135deg, rgba(138,88,104,0.07), rgba(168,184,208,0.06))', borderRadius: 20, padding: '18px 18px', marginBottom: 22 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: reflection ? 12 : 0 }}>
-              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>ai reflection</div>
-              <button
-                onClick={fetchReflection}
-                disabled={reflectionLoading}
-                style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'linear-gradient(135deg, var(--rose), var(--mauve))', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'white', cursor: reflectionLoading ? 'wait' : 'pointer', opacity: reflectionLoading ? 0.7 : 1, fontFamily: 'DM Sans, sans-serif', transition: 'opacity 0.2s' }}
-              >
-                {reflectionLoading ? (
-                  <>
-                    <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'spin 1s linear infinite' }}>
-                      <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-                    </svg>
-                    reflecting...
-                  </>
-                ) : 'reflect on my week ✦'}
-              </button>
-            </div>
-            {reflection && (
-              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 16, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>
-                {reflection}
-              </p>
-            )}
-          </div>
+          {/* ── Reflect ── */}
+          <SectionHeader title="reflect" />
 
-          {/* ── Weekly prompt — reflection comes after the work sections ── */}
+          {/* Weekly prompt */}
           {(() => {
-            const dow = new Date().getDay() // 0=Sun, 1=Mon
+            const dow = new Date().getDay()
             const isPromptDay = dow === 0 || dow === 1
             if (!isPromptDay && !promptResponse) return null
             return (
-              <div style={{ background: 'linear-gradient(135deg, rgba(196,120,128,0.06), rgba(138,88,104,0.04))', border: 'none', borderRadius: 20, padding: '18px 18px', marginBottom: 22 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>this week&rsquo;s prompt</div>
+              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 17, fontWeight: 400, color: 'var(--mauve)', lineHeight: 1.5, margin: 0, fontStyle: 'italic', flex: 1 }}>
+                    {promptMeta.prompt}
+                  </p>
                   {isPromptDay && promptResponse && !promptEditing && (
-                    <button onClick={() => setPromptEditing(true)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <button onClick={() => setPromptEditing(true)} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(168,184,208,0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: 10 }}>
                       <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                     </button>
                   )}
                 </div>
-                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 400, color: 'var(--mauve)', lineHeight: 1.5, margin: '0 0 12px', fontStyle: 'italic' }}>
-                  {promptMeta.prompt}
-                </p>
                 {promptEditing ? (
                   <>
                     <textarea
@@ -1127,7 +1025,7 @@ export default function GrowPage() {
                     </div>
                   </>
                 ) : promptResponse ? (
-                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 15, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.6, margin: 0, opacity: 0.85 }}>
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 14, fontStyle: 'italic', color: 'var(--plum)', lineHeight: 1.6, margin: 0, paddingTop: 8, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
                     {promptResponse}
                   </p>
                 ) : isPromptDay ? (
@@ -1139,9 +1037,32 @@ export default function GrowPage() {
             )
           })()}
 
-          {/* ── Focus session — tool at the bottom ── */}
-          <SectionHeader title="focus session" />
-          <PomodoroCard />
+          {/* AI reflection */}
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px', marginBottom: 22 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: reflection ? 12 : 0 }}>
+              <span style={{ fontSize: 11, color: 'var(--soft)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>get an ai reflection on your week</span>
+              <button
+                onClick={fetchReflection}
+                disabled={reflectionLoading}
+                style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'linear-gradient(135deg, var(--rose), var(--mauve))', border: 'none', borderRadius: 10, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: 'white', cursor: reflectionLoading ? 'wait' : 'pointer', opacity: reflectionLoading ? 0.7 : 1, fontFamily: 'DM Sans, sans-serif', transition: 'opacity 0.2s', flexShrink: 0 }}
+              >
+                {reflectionLoading ? (
+                  <>
+                    <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'spin 1s linear infinite' }}>
+                      <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                    </svg>
+                    reflecting...
+                  </>
+                ) : 'reflect ✦'}
+              </button>
+            </div>
+            {reflection && (
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 16, fontStyle: 'italic', color: 'var(--mauve)', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap', paddingTop: 12, borderTop: '1px solid rgba(196,120,128,0.08)' }}>
+                {reflection}
+              </p>
+            )}
+          </div>
+
 
           </>}
 

@@ -1830,8 +1830,12 @@ export default function TodayPage() {
               )
             })}
 
-            {/* ── Water + Focus — only on today ── */}
+            {/* ── Right now — water + focus, active tools for the present moment ── */}
             {isViewingToday && <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 0 10px' }}>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>right now</span>
+                <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+              </div>
               <WaterTracker glasses={waterGlasses} goal={WATER_GOAL} onAdd={addWater} onRemove={removeWater} />
               <FocusTimer />
             </>}

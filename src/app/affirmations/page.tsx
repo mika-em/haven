@@ -1,9 +1,31 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import { useAffirmations } from '@/lib/affirmations'
+
+const STORAGE_KEY = 'haven_v4'
+
+function readReflections(): Record<string, string> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return {}
+    const s = JSON.parse(raw)
+    return (s.affirmation_reflections && typeof s.affirmation_reflections === 'object')
+      ? s.affirmation_reflections as Record<string, string>
+      : {}
+  } catch { return {} }
+}
+
+function writeReflections(reflections: Record<string, string>) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    const existing = raw ? JSON.parse(raw) : {}
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, affirmation_reflections: reflections }))
+  } catch {}
+}
 
 function shuffle(len: number): number[] {
   const arr = Array.from({ length: len }, (_, i) => i)
@@ -24,17 +46,32 @@ function HeartIcon({ filled }: { filled: boolean }) {
 
 export default function AffirmationsPage() {
   const { affirmations, pinned, add, remove, pin } = useAffirmations()
-  const [mode,    setMode]    = useState<'cards' | 'manage'>('cards')
-  const [rawIdx,  setRawIdx]  = useState(0)
-  const [shuffled, setShuffled] = useState(false)
-  const [order,   setOrder]   = useState<number[]>([])
-  const [visible, setVisible] = useState(true)
-  const [adding,  setAdding]  = useState(false)
-  const [draft,   setDraft]   = useState('')
+  const [mode,        setMode]        = useState<'cards' | 'manage'>('cards')
+  const [rawIdx,      setRawIdx]      = useState(0)
+  const [shuffled,    setShuffled]    = useState(false)
+  const [order,       setOrder]       = useState<number[]>([])
+  const [visible,     setVisible]     = useState(true)
+  const [adding,      setAdding]      = useState(false)
+  const [draft,       setDraft]       = useState('')
+  const [reflections, setReflections] = useState<Record<string, string>>({})
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    setReflections(readReflections())
+  }, [])
 
   useEffect(() => {
     if (affirmations.length > 0) setOrder(shuffle(affirmations.length))
   }, [affirmations.length])
+
+  function handleReflectionChange(affirmation: string, value: string) {
+    const next = { ...reflections, [affirmation]: value }
+    setReflections(next)
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => writeReflections(next), 800)
+  }
+
+  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])
 
   const total      = affirmations.length
   const displayIdx = total === 0 ? 0
@@ -215,9 +252,36 @@ export default function AffirmationsPage() {
                 </button>
               </div>
 
+              {/* Reflection micro-prompt */}
+              {total > 0 && (
+                <div style={{ marginTop: 16 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8, opacity: 0.7 }}>
+                    what does this mean for you today?
+                  </div>
+                  <textarea
+                    key={current}
+                    value={reflections[current] ?? ''}
+                    onChange={e => handleReflectionChange(current, e.target.value)}
+                    placeholder="write your thoughts..."
+                    rows={3}
+                    autoCapitalize="none"
+                    style={{
+                      width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)',
+                      border: '1px solid rgba(196,120,128,0.14)', borderRadius: 16,
+                      padding: '13px 16px', fontSize: 15, color: 'var(--plum)', outline: 'none',
+                      resize: 'none', lineHeight: 1.7, fontFamily: 'Cormorant Garamond, serif',
+                      fontStyle: 'italic', boxSizing: 'border-box',
+                    } as React.CSSProperties}
+                  />
+                  {reflections[current] && (
+                    <div style={{ textAlign: 'right', fontSize: 9, color: 'rgba(138,88,104,0.4)', marginTop: 4, fontFamily: 'DM Sans, sans-serif' }}>saved ✦</div>
+                  )}
+                </div>
+              )}
+
               {/* Daily label */}
               {pinned && (
-                <div style={{ textAlign: 'center', fontSize: 11, color: 'rgba(138,88,104,0.45)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', marginTop: 4 }}>
+                <div style={{ textAlign: 'center', fontSize: 11, color: 'rgba(138,88,104,0.45)', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', marginTop: 16 }}>
                   ✦ showing on all pages today ✦
                 </div>
               )}
