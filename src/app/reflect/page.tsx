@@ -169,7 +169,8 @@ export default function ReflectPage() {
   const sbRef  = useRef<SupabaseClient | null>(null)
   const uidRef = useRef<string | null>(null)
   const [currentMins] = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() })
-  const isNight = currentMins < 360 || currentMins >= 1260
+  const [eveningCutoff, setEveningCutoff] = useState(1260)
+  const isNight = currentMins < 360 || currentMins >= eveningCutoff
 
   useEffect(() => {
     async function boot() {
@@ -179,10 +180,14 @@ export default function ReflectPage() {
       if (!user) { setLoaded(true); return }
       sbRef.current = sb; uidRef.current = user.id
 
-      const [{ data: je }, { data: er }] = await Promise.all([
+      const [{ data: je }, { data: er }, { data: settings }] = await Promise.all([
         sb.from('journal_entries').select('content').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('user_settings').select('evening_cutoff').eq('user_id', user.id).maybeSingle(),
       ])
+      if (typeof (settings as { evening_cutoff?: number } | null)?.evening_cutoff === 'number') {
+        setEveningCutoff((settings as { evening_cutoff: number }).evening_cutoff)
+      }
       setTodayEntry(je?.content ?? null)
       if (er) {
         setReflection({
@@ -258,9 +263,16 @@ export default function ReflectPage() {
         >
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
             <div style={{ width: 40, height: 40, borderRadius: 14, background: reflected ? 'rgba(var(--mc),0.15)' : 'rgba(var(--mc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="rgba(var(--mc),0.8)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-              </svg>
+              {isNight ? (
+                <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="rgba(var(--mc),0.8)" strokeWidth="1.6" strokeLinecap="round">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="rgba(var(--mc),0.8)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                </svg>
+              )}
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', marginBottom: 3 }}>

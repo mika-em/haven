@@ -1930,65 +1930,32 @@ export default function TodayPage() {
             {/* ── Energy ── */}
             {(() => {
               type EnergyOpt = { level: 'high' | 'medium' | 'low'; accent: string; bg: string; label: string; icon: React.ReactNode }
-              const SunIcon = (
-                <svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="#b8922a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="5" fill="rgba(200,168,50,0.18)" />
-                  <line x1="12" y1="2" x2="12" y2="4.5" />
-                  <line x1="12" y1="19.5" x2="12" y2="22" />
-                  <line x1="2" y1="12" x2="4.5" y2="12" />
-                  <line x1="19.5" y1="12" x2="22" y2="12" />
-                  <line x1="4.93" y1="4.93" x2="6.76" y2="6.76" />
-                  <line x1="17.24" y1="17.24" x2="19.07" y2="19.07" />
-                  <line x1="4.93" y1="19.07" x2="6.76" y2="17.24" />
-                  <line x1="17.24" y1="6.76" x2="19.07" y2="4.93" />
+              const SunIcon = (sz: number) => (
+                <svg viewBox="0 0 24 24" width={sz} height={sz} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <circle cx="12" cy="12" r="4.5"/>
+                  <line x1="12" y1="3" x2="12" y2="6.5"/>
+                  <line x1="12" y1="17.5" x2="12" y2="21"/>
+                  <line x1="3" y1="12" x2="6.5" y2="12"/>
+                  <line x1="17.5" y1="12" x2="21" y2="12"/>
                 </svg>
               )
-              const WaveIcon = (
-                <svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="#6878b8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2 12 Q5 8 8 12 Q11 16 14 12 Q17 8 20 12 Q21.5 14 22 12" />
-                  <path d="M4 15 Q6 13 8 15" strokeOpacity="0.45" />
+              const LeafIcon = (sz: number) => (
+                <svg viewBox="0 0 24 24" width={sz} height={sz} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22C7 18 4 13 5 8c3-5 10-5 13-1 2 5-1 11-6 15z"/>
+                  <path d="M12 22 L11.5 14" strokeOpacity="0.45"/>
                 </svg>
               )
-              const MoonIcon = (
-                <svg viewBox="0 0 24 24" width={24} height={24} fill="rgba(168,148,208,0.18)" stroke="#7858a8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                </svg>
-              )
-              const SunIconSm = (
-                <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="#b8922a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="5" fill="rgba(200,168,50,0.18)" />
-                  <line x1="12" y1="2" x2="12" y2="4.5" />
-                  <line x1="12" y1="19.5" x2="12" y2="22" />
-                  <line x1="2" y1="12" x2="4.5" y2="12" />
-                  <line x1="19.5" y1="12" x2="22" y2="12" />
-                  <line x1="4.93" y1="4.93" x2="6.76" y2="6.76" />
-                  <line x1="17.24" y1="17.24" x2="19.07" y2="19.07" />
-                  <line x1="4.93" y1="19.07" x2="6.76" y2="17.24" />
-                  <line x1="17.24" y1="6.76" x2="19.07" y2="4.93" />
-                </svg>
-              )
-              const WaveIconSm = (
-                <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="#6878b8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2 12 Q5 8 8 12 Q11 16 14 12 Q17 8 20 12 Q21.5 14 22 12" />
-                  <path d="M4 15 Q6 13 8 15" strokeOpacity="0.45" />
-                </svg>
-              )
-              const MoonIconSm = (
-                <svg viewBox="0 0 24 24" width={20} height={20} fill="rgba(168,148,208,0.18)" stroke="#7858a8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              const MoonIcon = (sz: number) => (
+                <svg viewBox="0 0 24 24" width={sz} height={sz} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>
                 </svg>
               )
               const ENERGY_OPTS: EnergyOpt[] = [
-                { level: 'high',   accent: '#b8922a', bg: 'rgba(200,168,50,0.14)',  label: 'high',   icon: SunIcon  },
-                { level: 'medium', accent: '#6878b8', bg: 'rgba(var(--pc),0.18)',   label: 'medium', icon: WaveIcon },
-                { level: 'low',    accent: '#7858a8', bg: 'rgba(168,148,208,0.18)', label: 'low',    icon: MoonIcon },
+                { level: 'high',   accent: '#C4943C', bg: 'rgba(196,148,60,0.12)',  label: 'high',   icon: SunIcon(22)  },
+                { level: 'medium', accent: '#7A9F7E', bg: 'rgba(138,175,142,0.12)', label: 'medium', icon: LeafIcon(22) },
+                { level: 'low',    accent: '#9A7A68', bg: 'rgba(154,122,104,0.10)', label: 'low',    icon: MoonIcon(22) },
               ]
-              const ENERGY_OPTS_SM: (EnergyOpt & { iconSm: React.ReactNode })[] = [
-                { level: 'high',   accent: '#b8922a', bg: 'rgba(200,168,50,0.14)',  label: 'high',   icon: SunIcon,  iconSm: SunIconSm  },
-                { level: 'medium', accent: '#6878b8', bg: 'rgba(var(--pc),0.18)',   label: 'medium', icon: WaveIcon, iconSm: WaveIconSm },
-                { level: 'low',    accent: '#7858a8', bg: 'rgba(168,148,208,0.18)', label: 'low',    icon: MoonIcon, iconSm: MoonIconSm },
-              ]
-              const selected = ENERGY_OPTS_SM.find(o => o.level === energy)
+              const selected = ENERGY_OPTS.find(o => o.level === energy)
               return (
                 <div style={{ background: 'var(--glass)', backdropFilter: 'blur(16px)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selected ? 10 : 12 }}>
@@ -1999,8 +1966,8 @@ export default function TodayPage() {
                   </div>
                   {selected ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
-                      <div style={{ width: 36, height: 36, borderRadius: 12, background: selected.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        {selected.iconSm}
+                      <div style={{ width: 32, height: 32, borderRadius: 10, background: selected.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: selected.accent }}>
+                        {selected.level === 'high' ? SunIcon(18) : selected.level === 'medium' ? LeafIcon(18) : MoonIcon(18)}
                       </div>
                       <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: selected.accent, fontWeight: 300 }}>{selected.label} energy</span>
                     </div>
@@ -2010,9 +1977,9 @@ export default function TodayPage() {
                     <div style={{ display: 'flex', gap: 8 }}>
                       {ENERGY_OPTS.map(({ level, accent, bg, label, icon }) => (
                         <button key={level} onClick={() => setEnergy(level)}
-                          style={{ flex: 1, padding: '18px 8px', borderRadius: 16, border: 'none', background: bg, cursor: 'pointer', transition: 'all 0.2s', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
+                          style={{ flex: 1, padding: '14px 8px', borderRadius: 14, border: 'none', background: bg, cursor: 'pointer', transition: 'all 0.2s', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: accent }}>
                           {icon}
-                          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: accent }}>{label}</span>
+                          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: accent }}>{label}</span>
                         </button>
                       ))}
                     </div>

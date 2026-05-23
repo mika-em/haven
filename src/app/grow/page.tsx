@@ -1148,7 +1148,8 @@ export default function GrowPage() {
   const { sparkleKey, trigger: triggerSparkle } = useSparkle()
 
   const [currentMins] = useState(() => { const now = new Date(); return now.getHours() * 60 + now.getMinutes() })
-  const isNight = currentMins < 360 || currentMins >= 1260
+  const [eveningCutoff, setEveningCutoff] = useState(1260)
+  const isNight = currentMins < 360 || currentMins >= eveningCutoff
 
   const sbRef               = useRef<SupabaseClient | null>(null)
   const userIdRef           = useRef<string | null>(null)
@@ -1167,7 +1168,7 @@ export default function GrowPage() {
         sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
         sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
         sb.from('reading_items').select('id, title, read_type, status, note').eq('user_id', user.id).order('created_at'),
-        sb.from('user_settings').select('weekly_intentions').eq('user_id', user.id).maybeSingle(),
+        sb.from('user_settings').select('weekly_intentions, evening_cutoff').eq('user_id', user.id).maybeSingle(),
         sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
         sb.from('habit_completions').select('habit_id,date,count').eq('user_id', user.id).gte('date', heatmapStart),
       ])
@@ -1192,6 +1193,7 @@ export default function GrowPage() {
         setWins((winsData as DbWinRow[]).map(r => ({ id: r.id, text: r.text, date: r.created_at ? r.created_at.split('T')[0] : undefined })))
       }
       if (readData) setReading((readData as DbReadRow[]).map(rowToReading))
+      if (typeof settingsData?.evening_cutoff === 'number') setEveningCutoff(settingsData.evening_cutoff)
       if (settingsData?.weekly_intentions) {
         const map = settingsData.weekly_intentions as Record<string, string>
         weeklyIntentionsRef.current = map
