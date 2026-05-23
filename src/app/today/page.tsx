@@ -113,22 +113,26 @@ function mergeRoutines(stored: Section[], morning: Card[], evening: Card[]): Sec
     const savedSection = storedById[s.id]
     if (!savedSection) return s
 
-    // Template card IDs — stable set from the routine template
     const templateIds = new Set(s.cards.map(c => c.id))
-    // Which template cards still exist in today's saved section (not deleted for today)
-    const savedIds = new Set(savedSection.cards.map(c => c.id))
     const savedById: Record<string, Card> = {}
     for (const c of savedSection.cards) savedById[c.id] = c
 
-    // Template cards the user hasn't removed today, with today's done-state
-    const templateCards = s.cards
-      .filter(c => savedIds.has(c.id))
-      .map(c => ({ ...c, done: savedById[c.id]?.done ?? false }))
-
-    // Cards added today only (not part of any standing routine template)
+    // Cards the user added today (not from any routine template)
     const extraCards = savedSection.cards.filter(c => !templateIds.has(c.id) && !c.routine)
 
-    return { ...s, cards: [...templateCards, ...extraCards] }
+    // Template cards that exist in the saved section — preserve their done-state
+    const matchedCards = s.cards
+      .filter(c => !!savedById[c.id])
+      .map(c => ({ ...c, done: savedById[c.id].done ?? false }))
+
+    // If the saved section has routine cards but none match the current template,
+    // the routine was updated in settings — use the fresh template (all undone)
+    const savedRoutineCount = savedSection.cards.filter(c => c.routine).length
+    if (savedRoutineCount > 0 && matchedCards.length === 0 && s.cards.length > 0) {
+      return { ...s, cards: [...s.cards.map(c => ({ ...c, done: false })), ...extraCards] }
+    }
+
+    return { ...s, cards: [...matchedCards, ...extraCards] }
   })
 }
 
@@ -1205,7 +1209,11 @@ export default function TodayPage() {
         setWakeTime('07:30')
       }
 
-      if (!data) return
+      if (!data) {
+        // No saved schedule yet — build fresh from the user's actual routine
+        setSections(buildFreshDay(morningRoutineRef.current, eveningRoutineRef.current))
+        return
+      }
       if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur)), morningRoutineRef.current, eveningRoutineRef.current))
       if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
       if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
