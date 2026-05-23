@@ -832,7 +832,7 @@ function AllHabitsHeatmap({ habits, comps }: {
           </div>
 
           {/* Shared day-of-week header */}
-          <div style={{ display: 'flex', gap: 3, marginBottom: 6, paddingLeft: 52, paddingRight: 40 }}>
+          <div style={{ display: 'flex', gap: 3, marginBottom: 6 }}>
             {DOW.map((l, i) => (
               <div key={i} style={{ flex: 1, textAlign: 'center', fontSize: 9, fontWeight: 600, color: 'var(--soft)', opacity: 0.4, fontFamily: 'DM Sans, sans-serif' }}>
                 {l}
@@ -840,25 +840,24 @@ function AllHabitsHeatmap({ habits, comps }: {
             ))}
           </div>
 
-          {/* One calendar row per habit */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* One calendar block per habit */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {habits.map(habit => {
               const ic = ICONS[habit.icon_idx ?? 0] ?? ICONS[0]
               const doneSet = new Set(comps.filter(c => c.habit_id === habit.id && c.count >= habit.target).map(c => c.date))
               const streak = calcStreak(habit.id, habit.target, comps)
               const doneThisMonth = Array.from(doneSet).filter(d => d.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`)).length
-              const rate30 = Math.round(comps.filter(c => c.habit_id === habit.id && c.count >= habit.target && c.date >= last30Start).length / 30 * 100)
 
               return (
                 <div key={habit.id}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                    <div style={{ width: 46, flexShrink: 0, fontSize: 10, fontWeight: 500, color: 'var(--plum)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'DM Sans, sans-serif' }}>
+                  {/* Name + stats row — name wraps freely */}
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
+                    <div style={{ fontSize: 10, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.35, fontFamily: 'DM Sans, sans-serif', flex: 1 }}>
                       {habit.name}
                     </div>
-                    <div style={{ flex: 1 }} />
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
                       {streak > 0 && (
-                        <span style={{ fontSize: 9, fontWeight: 600, color: streak >= 30 ? 'rgba(200,168,112,0.9)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif' }}>
+                        <span style={{ fontSize: 9, fontWeight: 600, color: streak >= 30 ? 'rgba(196,148,60,0.9)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif' }}>
                           ✦ {streak}d
                         </span>
                       )}
@@ -883,12 +882,8 @@ function AllHabitsHeatmap({ habits, comps }: {
                           return (
                             <div key={di} style={{
                               flex: 1, height: 14, borderRadius: 4,
-                              background: future
-                                ? 'rgba(var(--rc),0.04)'
-                                : done
-                                  ? ic.stroke
-                                  : 'rgba(var(--rc),0.09)',
-                              opacity: future ? 0.4 : 1,
+                              background: done ? ic.stroke : 'rgba(var(--rc),0.09)',
+                              opacity: future ? 0.45 : 1,
                               boxShadow: isToday ? `0 0 0 2px rgba(var(--rc),0.35)` : 'none',
                               transition: 'background 0.2s',
                               position: 'relative',
@@ -1567,7 +1562,7 @@ export default function GrowPage() {
                           onToggle={() => handleHabitToggle(habit)}
                           hasSparkle={sparkleHabitId === habit.id} sparkleKey={sparkleKey}
                         />
-                        <div style={{ fontSize: 12, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.18s', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontSize: 12, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.18s', maxWidth: '100%', wordBreak: 'break-word' }}>
                           {habit.name}
                         </div>
                         {isWeekly && habit.days_of_week && (
