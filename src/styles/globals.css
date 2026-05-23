@@ -30,6 +30,10 @@
   --pc: 155, 168, 194;   /* dusty lavender-grey */
   --mc: 122, 82, 72;     /* espresso mauve */
   --bc: 237, 207, 184;   /* warm blush */
+
+  /* Chalk label tokens (A) */
+  --chalk-bg:   rgba(44,26,16,0.88);
+  --chalk-text: #F5EDE4;
 }
 
 html, body {
@@ -95,6 +99,8 @@ body {
     --pc: 155, 168, 196;
     --mc: 192, 144, 128;
     --bc: 140, 100, 84;
+    --chalk-bg:   rgba(90,58,38,0.90);
+    --chalk-text: #F0E4D8;
     color-scheme: dark;
   }
   html:not([data-theme="light"]) body { background-color: var(--cream); }
@@ -131,6 +137,8 @@ html[data-theme="dark"] {
   --pc: 155, 168, 196;
   --mc: 192, 144, 128;
   --bc: 140, 100, 84;
+  --chalk-bg:   rgba(90,58,38,0.90);
+  --chalk-text: #F0E4D8;
   color-scheme: dark;
 }
 html[data-theme="dark"] body { background-color: var(--cream); }

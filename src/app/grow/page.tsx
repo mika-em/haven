@@ -530,7 +530,7 @@ function WinGroup({ wins, editing, onDelete }: {
     <div style={{ position: 'relative' }}>
       <div style={{
         position: 'absolute', left: 5, top: 8, bottom: 8, width: 1,
-        background: 'linear-gradient(180deg, rgba(var(--rc),0.22) 0%, rgba(var(--rc),0.04) 100%)',
+        background: 'linear-gradient(180deg, rgba(196,148,60,0.30) 0%, rgba(196,148,60,0.04) 100%)',
         pointerEvents: 'none',
       }} />
       {wins.map((win, i) => (
@@ -544,14 +544,13 @@ function WinGroup({ wins, editing, onDelete }: {
           }}
         >
           <div style={{
-            width: 11, height: 11, borderRadius: '50%', flexShrink: 0,
-            background: 'var(--rose)', marginTop: 5, position: 'relative', zIndex: 1,
+            width: 9, height: 9, borderRadius: '50%', flexShrink: 0,
+            background: 'var(--gold)', marginTop: 6, position: 'relative', zIndex: 1,
             boxShadow: '0 0 0 3px var(--surface)',
           }} />
           <div style={{
-            flex: 1, padding: '9px 12px', borderRadius: 12,
-            background: 'linear-gradient(135deg, rgba(var(--bc),0.12), rgba(200,168,112,0.07))',
-            border: '1px solid rgba(var(--rc),0.1)',
+            flex: 1, padding: '7px 0 7px 4px',
+            borderBottom: i < wins.length - 1 ? '1px dashed rgba(130,75,55,0.12)' : 'none',
             display: 'flex', alignItems: 'flex-start', gap: 8,
           }}>
             <span style={{ fontSize: 13, color: 'var(--plum)', flex: 1, lineHeight: 1.4 }}>{win.text}</span>
@@ -640,7 +639,7 @@ function HabitsTodayBar({ habits, habitComps }: {
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
       <span style={{
         fontSize: 11, fontWeight: 600, fontFamily: 'DM Sans, sans-serif',
-        color: allDone ? 'var(--rose)' : 'var(--soft)',
+        color: allDone ? 'var(--sage)' : 'var(--soft)',
         flexShrink: 0, minWidth: 36, transition: 'color 0.3s',
       }}>
         {doneCount}/{habits.length}
@@ -651,7 +650,7 @@ function HabitsTodayBar({ habits, habitComps }: {
           return (
             <div key={h.id} style={{
               flex: 1, height: 4, borderRadius: 2,
-              background: done ? 'var(--rose)' : 'rgba(var(--rc),0.12)',
+              background: done ? 'var(--sage)' : 'rgba(138,175,142,0.18)',
               transition: 'background 0.35s ease',
             }} />
           )
@@ -659,7 +658,7 @@ function HabitsTodayBar({ habits, habitComps }: {
       </div>
       {allDone && (
         <span style={{
-          fontSize: 9, fontWeight: 700, color: 'var(--rose)',
+          fontSize: 9, fontWeight: 700, color: 'var(--sage)',
           letterSpacing: '0.4px', fontFamily: 'DM Sans, sans-serif', flexShrink: 0,
           animation: 'dotSlideIn 0.3s ease',
         }}>
@@ -678,7 +677,7 @@ function HabitRingIcon({ habit, done, streak, onToggle, hasSparkle, sparkleKey }
 }) {
   const SIZE = 44, R = 17
   const CIRC = 2 * Math.PI * R
-  const ringColor = streak >= 30 ? 'rgba(200,168,112,0.88)' : streak >= 7 ? 'var(--rose)' : 'rgba(var(--rc),0.45)'
+  const ringColor = streak >= 30 ? 'rgba(196,148,60,0.90)' : streak >= 7 ? 'var(--sage)' : 'rgba(138,175,142,0.45)'
   const ic = ICONS[habit.icon_idx] ?? ICONS[0]
 
   return (
@@ -692,7 +691,7 @@ function HabitRingIcon({ habit, done, streak, onToggle, hasSparkle, sparkleKey }
           width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}
           style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}
         >
-          <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="rgba(var(--rc),0.1)" strokeWidth={2.5} />
+          <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="rgba(138,175,142,0.15)" strokeWidth={2.5} />
           <circle
             cx={SIZE / 2} cy={SIZE / 2} r={R}
             fill="none" stroke={ringColor} strokeWidth={2.5}
@@ -1522,6 +1521,7 @@ export default function GrowPage() {
           {/* ── Habits ── */}
           <SectionHeader
             title="habits"
+            washi="var(--sage)"
             action={
               <button onClick={() => setHabitModal({ type: 'add' })} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
                 + add
@@ -1550,7 +1550,7 @@ export default function GrowPage() {
                         background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18,
                         padding: '14px 10px 12px', display: 'flex', flexDirection: 'column',
                         alignItems: 'center', gap: 5, position: 'relative',
-                        border: `1px solid ${done ? 'rgba(var(--rc),0.18)' : 'transparent'}`,
+                        border: `1px solid ${done ? 'rgba(138,175,142,0.35)' : 'transparent'}`,
                         transition: 'border-color 0.3s',
                       }}>
                         {/* Edit button */}
@@ -1602,6 +1602,7 @@ export default function GrowPage() {
 
           <SectionHeader
             title="intentions this month"
+            washi="var(--periwinkle)"
             action={
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />
@@ -1639,6 +1640,7 @@ export default function GrowPage() {
           {/* ── What I'm working on ── */}
           <SectionHeader
             title="what I'm working on"
+            washi="var(--gold)"
             action={
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <EditToggle editing={learnEditing} onToggle={() => setLearnEditing(e => !e)} />
@@ -1693,6 +1695,7 @@ export default function GrowPage() {
           {/* ── Reading list ── */}
           <SectionHeader
             title="reading list"
+            washi="var(--periwinkle)"
             action={
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <EditToggle editing={readEditing} onToggle={() => setReadEditing(e => !e)} />
@@ -1726,6 +1729,7 @@ export default function GrowPage() {
           {/* ── Small wins ── */}
           <SectionHeader
             title="small wins this week"
+            washi="var(--gold)"
             action={
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 {thisWeekWins.length > 0 && <span style={{ fontSize: 10, color: 'rgba(var(--rc),0.75)', fontWeight: 600 }}>{thisWeekWins.length} this week</span>}
