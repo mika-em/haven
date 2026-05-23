@@ -4,41 +4,168 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
-import { useDailyContext } from '@/lib/dailyContext'
 import { tryCreateClient } from '@/lib/supabase'
 import { localDateStr } from '@/lib/schedule'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const TODAY = localDateStr()
 
-const CARD_GRADIENTS = [
-  'linear-gradient(135deg, rgba(180,120,130,0.28), rgba(140,90,120,0.18))',
-  'linear-gradient(135deg, rgba(160,140,200,0.28), rgba(120,90,160,0.18))',
-  'linear-gradient(135deg, rgba(180,160,120,0.28), rgba(140,110,80,0.18))',
-]
-
-const MOOD_COLORS: Record<string, string> = {
-  rough: '#9370ab', low: '#8899b8', okay: 'rgba(var(--mc),0.6)',
-  good: 'rgba(var(--rc),0.8)', great: '#b8922a',
+interface EveningReflection {
+  id: string
+  date: string
+  wentWell: string
+  improve: string
+  gratitudes: string[]
+  intentionTomorrow?: string
 }
-const MOOD_LABEL: Record<string, string> = {
-  rough: 'rough', low: 'low', okay: 'okay', good: 'good', great: 'great',
-}
-const ENERGY_LABEL: Record<string, string> = { low: 'low energy', medium: 'medium energy', high: 'high energy' }
 
-interface CheckIn {
-  mood: string | null
-  energy: string | null
-  bodyFeel: string | null
-  note: string | null
+const flowInput: React.CSSProperties = {
+  width: '100%', background: 'var(--glass)', backdropFilter: 'blur(16px)',
+  border: '1px solid rgba(var(--rc),0.15)', borderRadius: 14,
+  padding: '13px 16px', fontSize: 16, color: 'var(--plum)', outline: 'none',
+  fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+  WebkitAppearance: 'none', appearance: 'none',
+}
+const flowPrimary: React.CSSProperties = {
+  width: '100%', padding: '14px', borderRadius: 16, border: 'none',
+  background: 'linear-gradient(135deg, var(--mauve), rgba(var(--mc),0.7))',
+  color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 15,
+  fontWeight: 600, cursor: 'pointer', marginBottom: 12,
+}
+const flowSkip: React.CSSProperties = {
+  width: '100%', background: 'none', border: 'none', fontSize: 12,
+  color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif',
+  textAlign: 'center',
+}
+
+function EveningReflectionFlow({
+  existing, onDone, onCancel,
+}: {
+  existing: EveningReflection | null
+  onDone: (data: { wentWell: string; improve: string; gratitudes: string[]; intentionTomorrow?: string }) => void
+  onCancel: () => void
+}) {
+  const [step, setStep] = useState(1)
+  const [wentWell, setWentWell] = useState(existing?.wentWell ?? '')
+  const [improve, setImprove] = useState(existing?.improve ?? '')
+  const [gratitudes, setGratitudes] = useState(
+    existing ? [...existing.gratitudes, '', '', ''].slice(0, 3) : ['', '', '']
+  )
+  const [intentionTomorrow, setIntentionTomorrow] = useState(existing?.intentionTomorrow ?? '')
+
+  const TOTAL = 4
+
+  function next() { setStep(s => s + 1) }
+  function back() {
+    if (step === 1) { onCancel(); return }
+    setStep(s => s - 1)
+  }
+  function finish() {
+    onDone({
+      wentWell: wentWell.trim(),
+      improve: improve.trim(),
+      gratitudes: gratitudes.map(g => g.trim()).filter(Boolean),
+      intentionTomorrow: intentionTomorrow.trim() || undefined,
+    })
+  }
+
+  const FlowH = ({ children }: { children: React.ReactNode }) => (
+    <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>{children}</h1>
+  )
+  const FlowSub = ({ children }: { children: React.ReactNode }) => (
+    <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>{children}</p>
+  )
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 32px 32px', overflowY: 'auto', animation: 'fadeIn 0.4s ease both' }}>
+      <style>{`@keyframes fadeIn { from { opacity:0 } to { opacity:1 } }`}</style>
+
+      <div style={{ display: 'flex', gap: 6, marginBottom: 40 }}>
+        {Array.from({ length: TOTAL }).map((_, i) => (
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--mauve)' : 'rgba(var(--mc),0.2)', transition: 'background 0.3s' }} />
+        ))}
+      </div>
+      <button onClick={back} style={{ position: 'absolute', top: 24, left: 24, background: 'none', border: 'none', fontSize: 20, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>←</button>
+      <button onClick={onCancel} style={{ position: 'absolute', top: 24, right: 24, background: 'none', border: 'none', fontSize: 18, color: 'var(--soft)', cursor: 'pointer', padding: 8, lineHeight: 1 }}>✕</button>
+
+      <div style={{ width: '100%', maxWidth: 320 }}>
+
+        {step === 1 && (
+          <>
+            <FlowH>what went well today?</FlowH>
+            <FlowSub>something you&apos;re proud of, a good moment, progress made</FlowSub>
+            <textarea value={wentWell} onChange={e => setWentWell(e.target.value)}
+              placeholder="today I'm proud that..." rows={4} autoFocus
+              autoCapitalize="sentences" enterKeyHint="next"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <FlowH>where could you have done better?</FlowH>
+            <FlowSub>no judgement — just honest reflection</FlowSub>
+            <textarea value={improve} onChange={e => setImprove(e.target.value)}
+              placeholder="one thing I could improve..." rows={4} autoFocus
+              autoCapitalize="sentences" enterKeyHint="next"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <FlowH>what are you grateful for?</FlowH>
+            <FlowSub>name three things, big or small</FlowSub>
+            {[0, 1, 2].map(i => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(var(--rc),0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>✦</span>
+                <input
+                  value={gratitudes[i]}
+                  onChange={e => { const next = [...gratitudes]; next[i] = e.target.value; setGratitudes(next) }}
+                  placeholder={`grateful for ${i + 1}...`}
+                  autoFocus={i === 0}
+                  autoCapitalize="sentences" enterKeyHint={i < 2 ? 'next' : 'done'}
+                  style={{ ...flowInput, flex: 1 }}
+                />
+              </div>
+            ))}
+            <div style={{ marginTop: 12 }} />
+            <button onClick={next} style={flowPrimary}>next</button>
+            <button onClick={next} style={flowSkip}>skip</button>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <FlowH>what will you do better tomorrow?</FlowH>
+            <FlowSub>one small intention to carry into the morning</FlowSub>
+            <textarea value={intentionTomorrow} onChange={e => setIntentionTomorrow(e.target.value)}
+              placeholder="tomorrow I will..." rows={4} autoFocus
+              autoCapitalize="sentences" enterKeyHint="done"
+              style={{ ...flowInput, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={finish} style={flowPrimary}>done ✦</button>
+            <button onClick={finish} style={flowSkip}>skip</button>
+          </>
+        )}
+
+      </div>
+    </div>
+  )
 }
 
 export default function ReflectPage() {
   const router = useRouter()
-  const { intention, energy: ctxEnergy, affirmation } = useDailyContext()
-  const [checkIn, setCheckIn]         = useState<CheckIn | null>(null)
-  const [todayEntry, setTodayEntry]   = useState<string | null>(null)
-  const [loaded, setLoaded]           = useState(false)
+  const [todayEntry, setTodayEntry] = useState<string | null>(null)
+  const [loaded, setLoaded]         = useState(false)
+  const [flowOpen, setFlowOpen]     = useState(false)
+  const [reflection, setReflection] = useState<EveningReflection | null>(null)
   const sbRef  = useRef<SupabaseClient | null>(null)
   const uidRef = useRef<string | null>(null)
 
@@ -50,25 +177,50 @@ export default function ReflectPage() {
       if (!user) { setLoaded(true); return }
       sbRef.current = sb; uidRef.current = user.id
 
-      const [{ data: ci }, { data: je }] = await Promise.all([
-        sb.from('check_ins').select('mood,energy,body_feel,note').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+      const [{ data: je }, { data: er }] = await Promise.all([
         sb.from('journal_entries').select('content').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
       ])
-      if (ci) setCheckIn({ mood: ci.mood, energy: ci.energy, bodyFeel: ci.body_feel, note: ci.note })
       setTodayEntry(je?.content ?? null)
+      if (er) {
+        setReflection({
+          id: er.id as string, date: er.date as string,
+          wentWell: (er.went_well as string) ?? '',
+          improve: (er.improve as string) ?? '',
+          gratitudes: (er.gratitudes as string[]) ?? [],
+          intentionTomorrow: (er.intention_tomorrow as string) || undefined,
+        })
+      }
       setLoaded(true)
     }
     boot()
   }, [])
 
-  const checkedIn = !!checkIn?.mood
-
-  function greeting() {
-    const h = new Date().getHours()
-    if (h < 12) return 'good morning'
-    if (h < 17) return 'good afternoon'
-    return 'good evening'
+  async function saveReflection(data: { wentWell: string; improve: string; gratitudes: string[]; intentionTomorrow?: string }) {
+    setFlowOpen(false)
+    const entry: EveningReflection = {
+      id: reflection?.id ?? '',
+      date: TODAY,
+      wentWell: data.wentWell,
+      improve: data.improve,
+      gratitudes: data.gratitudes,
+      intentionTomorrow: data.intentionTomorrow,
+    }
+    setReflection(entry)
+    const sb = sbRef.current; const uid = uidRef.current
+    if (sb && uid) {
+      const { data: saved } = await sb.from('evening_reflections').upsert({
+        user_id: uid, date: TODAY,
+        went_well: data.wentWell,
+        improve: data.improve,
+        gratitudes: data.gratitudes,
+        intention_tomorrow: data.intentionTomorrow ?? '',
+      }, { onConflict: 'user_id,date' }).select('id').single()
+      if (saved?.id) setReflection(prev => prev ? { ...prev, id: saved.id as string } : prev)
+    }
   }
+
+  const reflected = !!reflection?.wentWell || !!reflection?.gratitudes?.length
 
   return (
     <>
@@ -79,96 +231,55 @@ export default function ReflectPage() {
         {/* Header */}
         <div style={{ marginBottom: 28 }}>
           <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>
-            {greeting()}
+            evening
           </div>
           <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2, margin: 0 }}>
-            how are you <em style={{ color: 'var(--rose)' }}>doing?</em>
+            how did today <em style={{ color: 'var(--rose)' }}>go?</em>
           </h1>
-          {intention && (
-            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'rgba(var(--mc),0.5)', marginTop: 6, lineHeight: 1.4 }}>
-              {intention.length > 60 ? intention.slice(0, 60).trimEnd() + '…' : intention}
-            </p>
-          )}
         </div>
 
-        {/* ── Check-in card ── */}
+        {/* ── Evening reflection card ── */}
         <button
-          onClick={() => router.push('/self')}
+          onClick={() => setFlowOpen(true)}
           style={{
             width: '100%', cursor: 'pointer', textAlign: 'left',
-            background: checkedIn ? CARD_GRADIENTS[0] : 'var(--glass)',
+            background: reflected
+              ? 'linear-gradient(135deg, rgba(180,120,160,0.22), rgba(140,90,150,0.14))'
+              : 'var(--glass)',
             backdropFilter: 'blur(12px)',
-            border: checkedIn ? '1px solid rgba(var(--rc),0.18)' : '1px solid var(--line)',
+            border: reflected ? '1px solid rgba(var(--mc),0.18)' : '1px solid var(--line)',
             borderRadius: 20, padding: '18px 20px', marginBottom: 10,
           } as React.CSSProperties}
         >
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 14, background: checkedIn ? 'rgba(var(--rc),0.15)' : 'rgba(var(--rc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="var(--rose)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            <div style={{ width: 40, height: 40, borderRadius: 14, background: reflected ? 'rgba(var(--mc),0.15)' : 'rgba(var(--mc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="rgba(var(--mc),0.8)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
               </svg>
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', marginBottom: 3 }}>
-                daily check-in
+                evening reflection
               </div>
-              {checkedIn ? (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {checkIn.mood && (
-                    <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: MOOD_COLORS[checkIn.mood] ?? 'var(--soft)' }}>
-                      {MOOD_LABEL[checkIn.mood] ?? checkIn.mood}
-                    </span>
-                  )}
-                  {checkIn.energy && (
-                    <span style={{ fontSize: 10, color: 'var(--soft)' }}>· {ENERGY_LABEL[checkIn.energy] ?? checkIn.energy}</span>
-                  )}
-                  {checkIn.bodyFeel && (
-                    <span style={{ fontSize: 10, color: 'var(--soft)' }}>· {checkIn.bodyFeel}</span>
-                  )}
+              {reflected ? (
+                <div style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', fontFamily: 'Cormorant Garamond, serif', lineHeight: 1.5 }}>
+                  {reflection?.wentWell
+                    ? (reflection.wentWell.length > 80 ? reflection.wentWell.slice(0, 80).trimEnd() + '…' : reflection.wentWell)
+                    : `${reflection?.gratitudes?.length ?? 0} things to be grateful for`}
                 </div>
               ) : (
                 <div style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.4 }}>
-                  {loaded ? 'tap to check in with yourself' : 'loading…'}
+                  {loaded ? 'reflect on your day' : 'loading…'}
                 </div>
               )}
-            </div>
-            <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 4 }}>
-              <polyline points="9 18 15 12 9 6"/>
-            </svg>
-          </div>
-          {checkIn?.note && (
-            <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(var(--rc),0.1)', fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', lineHeight: 1.5 }}>
-              &ldquo;{checkIn.note.length > 100 ? checkIn.note.slice(0, 100).trimEnd() + '…' : checkIn.note}&rdquo;
-            </div>
-          )}
-        </button>
-
-        {/* ── Affirmation card ── */}
-        <button
-          onClick={() => router.push('/affirmations')}
-          style={{
-            width: '100%', cursor: 'pointer', textAlign: 'left',
-            background: CARD_GRADIENTS[1],
-            backdropFilter: 'blur(12px)',
-            border: '1px solid rgba(var(--pc),0.18)',
-            borderRadius: 20, padding: '18px 20px', marginBottom: 10,
-          } as React.CSSProperties}
-        >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 14, background: 'rgba(var(--pc),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="rgba(var(--pc),0.85)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-              </svg>
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', marginBottom: 3 }}>
-                affirmations
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.5, fontStyle: affirmation ? 'italic' : 'normal', fontFamily: affirmation ? 'Cormorant Garamond, serif' : 'DM Sans, sans-serif' }}>
-                {affirmation
-                  ? (affirmation.length > 80 ? affirmation.slice(0, 80).trimEnd() + '…' : affirmation)
-                  : 'your daily words of encouragement'}
-              </div>
+              {reflection?.intentionTomorrow && (
+                <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(var(--mc),0.1)', fontSize: 11, color: 'var(--soft)', lineHeight: 1.4 }}>
+                  <span style={{ fontWeight: 600, letterSpacing: '0.3px' }}>tomorrow:</span>{' '}
+                  <span style={{ fontStyle: 'italic', fontFamily: 'Cormorant Garamond, serif', fontSize: 13 }}>
+                    {reflection.intentionTomorrow.length > 80 ? reflection.intentionTomorrow.slice(0, 80).trimEnd() + '…' : reflection.intentionTomorrow}
+                  </span>
+                </div>
+              )}
             </div>
             <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 4 }}>
               <polyline points="9 18 15 12 9 6"/>
@@ -181,7 +292,9 @@ export default function ReflectPage() {
           onClick={() => router.push('/journal')}
           style={{
             width: '100%', cursor: 'pointer', textAlign: 'left',
-            background: todayEntry ? CARD_GRADIENTS[2] : 'var(--glass)',
+            background: todayEntry
+              ? 'linear-gradient(135deg, rgba(180,160,120,0.28), rgba(140,110,80,0.18))'
+              : 'var(--glass)',
             backdropFilter: 'blur(12px)',
             border: todayEntry ? '1px solid rgba(200,168,112,0.25)' : '1px solid var(--line)',
             borderRadius: 20, padding: '18px 20px', marginBottom: 10,
@@ -190,7 +303,6 @@ export default function ReflectPage() {
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
             <div style={{ width: 40, height: 40, borderRadius: 14, background: todayEntry ? 'rgba(200,168,112,0.2)' : 'rgba(var(--mc),0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={todayEntry ? '#987020' : 'var(--soft)'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67"/>
                 <path d="M3 17V21h4L18.5 9.5l-4-4L3 17z"/>
               </svg>
             </div>
@@ -245,6 +357,14 @@ export default function ReflectPage() {
       </main>
     </div>
     <BottomNav />
+
+    {flowOpen && (
+      <EveningReflectionFlow
+        existing={reflection}
+        onDone={saveReflection}
+        onCancel={() => setFlowOpen(false)}
+      />
+    )}
     </>
   )
 }

@@ -1443,9 +1443,17 @@ export default function TodayPage() {
 
   function toggleCard(sectionId: string, cardId: string) {
     HAPTIC.light()
-    setSections(prev => prev.map(s =>
-      s.id !== sectionId ? s : { ...s, cards: s.cards.map(c => c.id !== cardId ? c : { ...c, done: !c.done }) }
-    ))
+    setSections(prev => {
+      const updated = prev.map(s =>
+        s.id !== sectionId ? s : { ...s, cards: s.cards.map(c => c.id !== cardId ? c : { ...c, done: !c.done }) }
+      )
+      // Auto-collapse morning/evening when all cards are done
+      const section = updated.find(s => s.id === sectionId)
+      if (section && (sectionId === 'morning' || sectionId === 'evening') && section.cards.length > 0 && section.cards.every(c => c.done)) {
+        setCollapsedSections(cs => { const s = new Set(cs); s.add(sectionId); return s })
+      }
+      return updated
+    })
   }
 
   function deleteCard(sectionId: string, cardId: string) {
@@ -1657,6 +1665,71 @@ export default function TodayPage() {
         <TopNav />
         <main className="page-main" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 80px)' }}>
           <div style={{ paddingTop: 80 }}>
+
+            {isNight && isViewingToday ? (
+              <>
+                {/* ── Night view ── */}
+                <div style={{ marginBottom: 28 }}>
+                  <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 44, fontWeight: 300, fontStyle: 'italic', color: 'var(--plum)', lineHeight: 1.1, margin: '0 0 4px' }}>
+                    goodnight
+                  </h1>
+                  {userName && <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 300, color: 'var(--mauve)', lineHeight: 1.2 }}>{userName}</div>}
+                </div>
+
+                {intention && (
+                  <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid rgba(200,155,80,0.5)', borderRadius: 20, padding: '18px 20px', marginBottom: 14 }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>today&apos;s intention</div>
+                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: 'var(--plum)', lineHeight: 1.5 }}>{intention}</div>
+                  </div>
+                )}
+
+                {(() => {
+                  const eveningSection = sections.find(s => s.id === 'evening')
+                  if (!eveningSection) return null
+                  const meta = getSectionMeta('evening')
+                  return (
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '18px 0 8px' }}>
+                        <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'rgba(200,155,80,0.85)', whiteSpace: 'nowrap' }}>
+                          {meta.title}
+                        </span>
+                        <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+                      </div>
+                      <div style={{ background: 'linear-gradient(135deg, rgba(200,155,80,0.12), rgba(var(--bc),0.06))', backdropFilter: 'blur(12px)', border: '1px solid rgba(200,155,80,0.18)', borderRadius: 20, padding: '14px 20px', marginBottom: 6 }}>
+                        <SectionBlock
+                          section={eveningSection}
+                          title={meta.title}
+                          subtitle={meta.subtitle}
+                          editing={editingId === 'evening'}
+                          noHeader
+                          onToggleEdit={() => setEditingId(prev => prev === 'evening' ? null : 'evening')}
+                          onToggleCard={cardId => toggleCard('evening', cardId)}
+                          onEditCard={card => setModal({ type: 'edit-card', card })}
+                          onDeleteCard={cardId => deleteCard('evening', cardId)}
+                          onAdd={() => setModal({ type: 'add-card', prefillTime: meta.prefillTime })}
+                          onEditSubtitle={() => { setEveningDraft(toPickerTime(minutesToTime(eveningCutoff))); setEveningModalOpen(true) }}
+                          routinesHref="/routines"
+                        />
+                      </div>
+                    </div>
+                  )
+                })()}
+
+                <Link href="/breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18, padding: '13px 18px', textDecoration: 'none', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(var(--pc),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="rgba(var(--pc),0.9)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2"/><path d="M14.83 14.83A2.5 2.5 0 1 0 16.5 12H2"/><path d="M9.59 19.41A2 2 0 1 0 11 16H2"/></svg>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>breathe</div>
+                      <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>box · 4-7-8 · physiological sigh</div>
+                    </div>
+                  </div>
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </Link>
+              </>
+            ) : (
+              <>
 
             {/* Greeting + date nav */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22 }}>
@@ -2236,6 +2309,9 @@ export default function TodayPage() {
               )}
             </div>}
 
+              </>
+            )}
+
           </div>
         </main>
       </div>
@@ -2251,7 +2327,7 @@ export default function TodayPage() {
           }}
           style={{
             position: 'fixed',
-            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
+            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 90px)',
             left: '50%', transform: 'translateX(-50%)',
             zIndex: 50,
             display: 'flex', alignItems: 'center', gap: 7,

@@ -339,3 +339,13 @@ create table if not exists weekly_reviews (
 );
 alter table weekly_reviews enable row level security;
 create policy "Users manage own weekly reviews" on weekly_reviews for all using (auth.uid() = user_id);
+
+-- MIGRATIONS — habit improvements (why, mvp, days_of_week, time_of_day)
+alter table habits add column if not exists why          text;
+alter table habits add column if not exists mvp          text;
+alter table habits add column if not exists days_of_week integer[];
+alter table habits add column if not exists time_of_day  text default 'anytime';
+-- note: target column may be named target_count in older schemas; add both for safety
+alter table habits add column if not exists target       integer not null default 1;
+-- habit_completions needs count column for multi-completion support
+alter table habit_completions add column if not exists count integer not null default 1;
