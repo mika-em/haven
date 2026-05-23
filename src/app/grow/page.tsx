@@ -773,45 +773,149 @@ function AllHabitsHeatmap({ habits, comps }: {
   habits: Habit[]
   comps: { habit_id: string; date: string; count: number }[]
 }) {
-  const WEEKS = 8
+  const [show, setShow] = useState(false)
   const today = localDateStr()
-  const dates: string[] = []
-  const base = new Date(today + 'T12:00:00')
-  for (let i = WEEKS * 7 - 1; i >= 0; i--) {
-    const d = new Date(base)
-    d.setDate(d.getDate() - i)
-    dates.push(d.toISOString().split('T')[0])
-  }
+  const now = new Date(today + 'T12:00:00')
+  const year = now.getFullYear()
+  const month = now.getMonth()
+
+  // Build calendar grid for current month (Mon-based, offset padding)
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const firstDow = new Date(year, month, 1).getDay()
+  const offset = firstDow === 0 ? 6 : firstDow - 1  // Mon=0 … Sun=6
+  const cells: (number | null)[] = [
+    ...Array(offset).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ]
+  while (cells.length % 7 !== 0) cells.push(null)
+  const rows: (number | null)[][] = []
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7))
+
+  const monthLabel = now.toLocaleDateString('en', { month: 'long', year: 'numeric' })
+  const todayDay = now.getDate()
+  const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+  const last30Start = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
+
   if (!habits.length) return null
+
   return (
-    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '12px 14px', marginBottom: 14 }}>
-      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.55, marginBottom: 10 }}>history</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-        {habits.map(habit => {
-          const doneSet = new Set(comps.filter(c => c.habit_id === habit.id && c.count >= habit.target).map(c => c.date))
-          const streak = calcStreak(habit.id, habit.target, comps)
-          return (
-            <div key={habit.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{ width: 52, flexShrink: 0, fontSize: 10, color: 'var(--soft)', opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {habit.name}
+    <div style={{ marginBottom: 14 }}>
+      <button
+        onClick={() => setShow(s => !s)}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          background: show ? 'var(--glass)' : 'transparent',
+          backdropFilter: show ? 'blur(12px)' : 'none',
+          border: '1px solid rgba(var(--rc),0.1)',
+          borderRadius: show ? '14px 14px 0 0' : 14,
+          padding: '9px 14px', cursor: 'pointer',
+        }}
+      >
+        <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif' }}>
+          this month
+        </span>
+        <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round"
+          style={{ transition: 'transform 0.2s', transform: show ? 'rotate(180deg)' : 'none', flexShrink: 0 }}>
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </button>
+
+      {show && (
+        <div style={{
+          background: 'var(--glass)', backdropFilter: 'blur(12px)',
+          border: '1px solid rgba(var(--rc),0.1)', borderTop: 'none',
+          borderRadius: '0 0 14px 14px', padding: '14px',
+        }}>
+          {/* Month name */}
+          <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', opacity: 0.6, marginBottom: 10, fontFamily: 'DM Sans, sans-serif' }}>
+            {monthLabel}
+          </div>
+
+          {/* Shared day-of-week header */}
+          <div style={{ display: 'flex', gap: 3, marginBottom: 6, paddingLeft: 52, paddingRight: 40 }}>
+            {DOW.map((l, i) => (
+              <div key={i} style={{ flex: 1, textAlign: 'center', fontSize: 9, fontWeight: 600, color: 'var(--soft)', opacity: 0.4, fontFamily: 'DM Sans, sans-serif' }}>
+                {l}
               </div>
-              <div style={{ flex: 1, display: 'flex', gap: 1.5 }}>
-                {dates.map(date => (
-                  <div key={date} style={{
-                    flex: 1, height: 7, borderRadius: 1.5,
-                    background: date > today ? 'transparent' : doneSet.has(date)
-                      ? (streak >= 30 ? 'rgba(200,168,112,0.85)' : 'var(--rose)')
-                      : 'rgba(var(--rc),0.1)',
-                  }} />
-                ))}
-              </div>
-              <div style={{ width: 20, flexShrink: 0, fontSize: 9, color: 'var(--soft)', opacity: 0.5, textAlign: 'right' }}>
-                {streak > 0 ? `${streak}d` : ''}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+            ))}
+          </div>
+
+          {/* One calendar row per habit */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {habits.map(habit => {
+              const ic = ICONS[habit.icon_idx ?? 0] ?? ICONS[0]
+              const doneSet = new Set(comps.filter(c => c.habit_id === habit.id && c.count >= habit.target).map(c => c.date))
+              const streak = calcStreak(habit.id, habit.target, comps)
+              const doneThisMonth = Array.from(doneSet).filter(d => d.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`)).length
+              const rate30 = Math.round(comps.filter(c => c.habit_id === habit.id && c.count >= habit.target && c.date >= last30Start).length / 30 * 100)
+
+              return (
+                <div key={habit.id}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <div style={{ width: 46, flexShrink: 0, fontSize: 10, fontWeight: 500, color: 'var(--plum)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'DM Sans, sans-serif' }}>
+                      {habit.name}
+                    </div>
+                    <div style={{ flex: 1 }} />
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      {streak > 0 && (
+                        <span style={{ fontSize: 9, fontWeight: 600, color: streak >= 30 ? 'rgba(200,168,112,0.9)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif' }}>
+                          ✦ {streak}d
+                        </span>
+                      )}
+                      <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.5, fontFamily: 'DM Sans, sans-serif' }}>
+                        {doneThisMonth}/{daysInMonth}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Calendar grid */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    {rows.map((row, ri) => (
+                      <div key={ri} style={{ display: 'flex', gap: 3 }}>
+                        {row.map((day, di) => {
+                          if (day === null) {
+                            return <div key={di} style={{ flex: 1, height: 14 }} />
+                          }
+                          const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+                          const done = doneSet.has(dateStr)
+                          const future = dateStr > today
+                          const isToday = day === todayDay
+                          return (
+                            <div key={di} style={{
+                              flex: 1, height: 14, borderRadius: 4,
+                              background: future
+                                ? 'rgba(var(--rc),0.04)'
+                                : done
+                                  ? ic.stroke
+                                  : 'rgba(var(--rc),0.09)',
+                              opacity: future ? 0.4 : 1,
+                              boxShadow: isToday ? `0 0 0 2px rgba(var(--rc),0.35)` : 'none',
+                              transition: 'background 0.2s',
+                              position: 'relative',
+                            }}>
+                              {isToday && (
+                                <div style={{
+                                  position: 'absolute', bottom: 2, left: '50%', transform: 'translateX(-50%)',
+                                  width: 3, height: 3, borderRadius: '50%',
+                                  background: done ? 'rgba(255,255,255,0.6)' : 'rgba(var(--rc),0.5)',
+                                }} />
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.3, marginTop: 12, fontFamily: 'DM Sans, sans-serif' }}>
+            colored = done · faint = missed or upcoming
+          </div>
+        </div>
+      )}
     </div>
   )
 }
