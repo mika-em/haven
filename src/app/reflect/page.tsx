@@ -168,6 +168,8 @@ export default function ReflectPage() {
   const [reflection, setReflection] = useState<EveningReflection | null>(null)
   const sbRef  = useRef<SupabaseClient | null>(null)
   const uidRef = useRef<string | null>(null)
+  const [currentMins] = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() })
+  const isNight = currentMins < 360 || currentMins >= 1260
 
   useEffect(() => {
     async function boot() {
@@ -231,10 +233,13 @@ export default function ReflectPage() {
         {/* Header */}
         <div style={{ marginBottom: 28 }}>
           <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>
-            evening
+            {isNight ? 'evening' : 'reflect'}
           </div>
           <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2, margin: 0 }}>
-            how did today <em style={{ color: 'var(--rose)' }}>go?</em>
+            {isNight
+              ? <>how did today <em style={{ color: 'var(--rose)' }}>go?</em></>
+              : <>a moment for <em style={{ color: 'var(--mauve)' }}>yourself</em></>
+            }
           </h1>
         </div>
 
@@ -259,7 +264,7 @@ export default function ReflectPage() {
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', marginBottom: 3 }}>
-                evening reflection
+                {isNight ? 'evening reflection' : 'daily reflection'}
               </div>
               {reflected ? (
                 <div style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', fontFamily: 'Cormorant Garamond, serif', lineHeight: 1.5 }}>

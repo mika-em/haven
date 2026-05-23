@@ -1173,9 +1173,9 @@ export default function TodayPage() {
 
       if (settings) {
         if (typeof settings.evening_cutoff === 'number') setEveningCutoff(settings.evening_cutoff)
-        if (Array.isArray(settings.morning_routine) && settings.morning_routine.length) {
+        if (Array.isArray(settings.morning_routine)) {
           morningRoutineRef.current = settings.morning_routine as Card[]
-          eveningRoutineRef.current = (settings.evening_routine ?? []) as Card[]
+          eveningRoutineRef.current = (Array.isArray(settings.evening_routine) ? settings.evening_routine : []) as Card[]
           setSections(prev => mergeRoutines(ensureSections(prev), morningRoutineRef.current, eveningRoutineRef.current))
         }
         if (settings.weekly_intentions && typeof settings.weekly_intentions === 'object') {

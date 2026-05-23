@@ -768,53 +768,48 @@ function calcBestStreak(habitId: string, target: number, comps: { habit_id: stri
   return best
 }
 
-function HabitHeatmap({ habitId, target, comps }: { habitId: string; target: number; comps: { habit_id: string; date: string; count: number }[] }) {
-  const WEEKS = 12
+function AllHabitsHeatmap({ habits, comps }: {
+  habits: Habit[]
+  comps: { habit_id: string; date: string; count: number }[]
+}) {
+  const WEEKS = 8
   const today = localDateStr()
-  const doneSet = new Set(comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date))
-  const columns: { date: string; done: boolean; future: boolean }[][] = []
-  const end = new Date(today + 'T12:00:00')
-  for (let w = WEEKS - 1; w >= 0; w--) {
-    const col: { date: string; done: boolean; future: boolean }[] = []
-    for (let day = 6; day >= 0; day--) {
-      const d = new Date(end)
-      d.setDate(d.getDate() - (w * 7 + day))
-      const ds = d.toISOString().split('T')[0]
-      col.push({ date: ds, done: doneSet.has(ds), future: ds > today })
-    }
-    columns.push(col)
+  const dates: string[] = []
+  const base = new Date(today + 'T12:00:00')
+  for (let i = WEEKS * 7 - 1; i >= 0; i--) {
+    const d = new Date(base)
+    d.setDate(d.getDate() - i)
+    dates.push(d.toISOString().split('T')[0])
   }
-
-  const last30Start = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
-  const last30Done = comps.filter(c => c.habit_id === habitId && c.count >= target && c.date >= last30Start).length
-  const completionRate = Math.round(last30Done / 30 * 100)
-  const currentStreak = calcStreak(habitId, target, comps)
-  const bestStreak = calcBestStreak(habitId, target, comps)
-  const totalDone = doneSet.size
-
+  if (!habits.length) return null
   return (
-    <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(var(--rc),0.08)' }}>
-      <div style={{ display: 'flex', gap: 2 }}>
-        {columns.map((col, wi) => (
-          <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-            {col.map(cell => (
-              <div key={cell.date} style={{ height: 8, borderRadius: 2, background: cell.future ? 'transparent' : cell.done ? 'var(--rose)' : 'rgba(var(--rc),0.1)' }} title={cell.date} />
-            ))}
-          </div>
-        ))}
-      </div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-        {[
-          { label: '30d rate', value: `${completionRate}%` },
-          { label: 'streak', value: currentStreak > 0 ? `${currentStreak}d` : '—' },
-          { label: 'best', value: bestStreak > 0 ? `${bestStreak}d` : '—' },
-          { label: 'total', value: `${totalDone}` },
-        ].map(s => (
-          <div key={s.label} style={{ flex: 1, background: 'rgba(var(--rc),0.06)', borderRadius: 8, padding: '7px 4px', textAlign: 'center' }}>
-            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 17, color: 'var(--plum)', fontWeight: 300, lineHeight: 1 }}>{s.value}</div>
-            <div style={{ fontSize: 8, color: 'var(--soft)', opacity: 0.65, fontFamily: 'DM Sans, sans-serif', marginTop: 3, letterSpacing: '0.3px' }}>{s.label}</div>
-          </div>
-        ))}
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '12px 14px', marginBottom: 14 }}>
+      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.55, marginBottom: 10 }}>history</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        {habits.map(habit => {
+          const doneSet = new Set(comps.filter(c => c.habit_id === habit.id && c.count >= habit.target).map(c => c.date))
+          const streak = calcStreak(habit.id, habit.target, comps)
+          return (
+            <div key={habit.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ width: 52, flexShrink: 0, fontSize: 10, color: 'var(--soft)', opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {habit.name}
+              </div>
+              <div style={{ flex: 1, display: 'flex', gap: 1.5 }}>
+                {dates.map(date => (
+                  <div key={date} style={{
+                    flex: 1, height: 7, borderRadius: 1.5,
+                    background: date > today ? 'transparent' : doneSet.has(date)
+                      ? (streak >= 30 ? 'rgba(200,168,112,0.85)' : 'var(--rose)')
+                      : 'rgba(var(--rc),0.1)',
+                  }} />
+                ))}
+              </div>
+              <div style={{ width: 20, flexShrink: 0, fontSize: 9, color: 'var(--soft)', opacity: 0.5, textAlign: 'right' }}>
+                {streak > 0 ? `${streak}d` : ''}
+              </div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -835,7 +830,11 @@ function HabitAddEditModal({ modal, onClose, onSave, onDelete }: {
     (ex?.time_of_day as 'morning' | 'afternoon' | 'evening' | 'anytime' | null | undefined) ?? 'anytime'
   )
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>(
-    ex?.days_of_week && ex.days_of_week.length > 0 ? ex.days_of_week : [0, 1, 2, 3, 4, 5, 6]
+    ex?.days_of_week && ex.days_of_week.length > 0
+      ? ex.days_of_week
+      : ex?.frequency === 'weekly'
+        ? [1, 2, 3, 4, 5]  // weekdays as safe fallback for legacy weekly habits
+        : [0, 1, 2, 3, 4, 5, 6]
   )
   const [err, setErr] = useState('')
 
@@ -1046,7 +1045,6 @@ export default function GrowPage() {
   const [habits,        setHabits]        = useState<Habit[]>([])
   const [habitComps,    setHabitComps]    = useState<{ habit_id: string; date: string; count: number }[]>([])
   const [habitModal,    setHabitModal]    = useState<HabitModalState | null>(null)
-  const [expandedHabit, setExpandedHabit] = useState<string | null>(null)
   const [sparkleHabitId, setSparkleHabitId] = useState<string | null>(null)
   const { sparkleKey, trigger: triggerSparkle } = useSparkle()
 
@@ -1423,7 +1421,7 @@ export default function GrowPage() {
 
           {/* ── Habits ── */}
           <SectionHeader
-            title="daily habits"
+            title="habits"
             action={
               <button onClick={() => setHabitModal({ type: 'add' })} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
                 + add
@@ -1432,97 +1430,67 @@ export default function GrowPage() {
           />
           {habits.length === 0 ? (
             <EmptyState message="build something worth keeping" sub="add a habit to start tracking" />
-          ) : (
-            <>
-              <HabitsTodayBar habits={habits} habitComps={habitComps} />
-              <div style={{ marginBottom: 6 }}>
-              {(() => {
-                const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().split('T')[0] })()
-                return habits.map(habit => {
-                  const today = localDateStr()
-                  const todayComp = habitComps.find(c => c.habit_id === habit.id && c.date === today)
-                  const count = todayComp?.count ?? 0
-                  const done = count >= habit.target
-                  const streak = calcStreak(habit.id, habit.target, habitComps)
-                  const isExpanded = expandedHabit === habit.id
-                  const priorComps = habitComps.filter(c => c.habit_id === habit.id && c.count >= habit.target)
-                  const missedYesterday = !habitComps.find(c => c.habit_id === habit.id && c.date === yesterday && c.count >= habit.target)
-                  const showNeverMissTwice = !done && missedYesterday && priorComps.length > 0
-                  return (
-                    <div key={habit.id} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, position: 'relative', overflow: 'visible' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          ) : (() => {
+            const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().split('T')[0] })()
+            const DAY_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+            return (
+              <>
+                <HabitsTodayBar habits={habits} habitComps={habitComps} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                  {habits.map(habit => {
+                    const todayComp = habitComps.find(c => c.habit_id === habit.id && c.date === todayStr)
+                    const done = (todayComp?.count ?? 0) >= habit.target
+                    const streak = calcStreak(habit.id, habit.target, habitComps)
+                    const isWeekly = habit.frequency === 'weekly' || (habit.days_of_week && habit.days_of_week.length > 0 && habit.days_of_week.length < 7)
+                    const priorComps = habitComps.filter(c => c.habit_id === habit.id && c.count >= habit.target)
+                    const missedYesterday = !habitComps.find(c => c.habit_id === habit.id && c.date === yesterday && c.count >= habit.target)
+                    const showNeverMissTwice = !done && missedYesterday && priorComps.length > 0
+                    return (
+                      <div key={habit.id} style={{
+                        background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18,
+                        padding: '14px 10px 12px', display: 'flex', flexDirection: 'column',
+                        alignItems: 'center', gap: 5, position: 'relative',
+                        border: `1px solid ${done ? 'rgba(var(--rc),0.18)' : 'transparent'}`,
+                        transition: 'border-color 0.3s',
+                      }}>
+                        {/* Edit button */}
+                        <button onClick={() => setHabitModal({ type: 'edit', habit })} style={{ position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 6, border: 'none', background: 'rgba(var(--pc),0.22)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                        {/* Never miss twice dot */}
+                        {showNeverMissTwice && <div style={{ position: 'absolute', top: 9, left: 10, width: 6, height: 6, borderRadius: '50%', background: 'rgba(200,168,112,0.75)' }} />}
                         <HabitRingIcon
-                          habit={habit}
-                          done={done}
-                          streak={streak}
+                          habit={habit} done={done} streak={streak}
                           onToggle={() => handleHabitToggle(habit)}
-                          hasSparkle={sparkleHabitId === habit.id}
-                          sparkleKey={sparkleKey}
+                          hasSparkle={sparkleHabitId === habit.id} sparkleKey={sparkleKey}
                         />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.6 : 1, transition: 'all 0.18s' }}>
-                            {habit.name}
+                        <div style={{ fontSize: 12, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.18s', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {habit.name}
+                        </div>
+                        {isWeekly && habit.days_of_week && (
+                          <div style={{ fontSize: 9, color: 'rgba(108,78,138,0.7)', fontWeight: 600, letterSpacing: '0.5px' }}>
+                            {habit.days_of_week.map(d => DAY_SHORT[d]).join(' · ')}
                           </div>
-                          {habit.why && (
-                            <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', marginTop: 2, opacity: 0.65, lineHeight: 1.3 }}>
-                              {habit.why}
-                            </div>
-                          )}
-                          {(streak > 0 || (habit.time_of_day && habit.time_of_day !== 'anytime')) && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                              {streak > 0 && (
-                                <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.65 }}>
-                                  ✦ {streak}d
-                                </span>
-                              )}
-                              {habit.time_of_day && habit.time_of_day !== 'anytime' && (
-                                <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.45 }}>
-                                  {habit.time_of_day}
-                                </span>
-                              )}
-                            </div>
+                        )}
+                        <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                          {streak > 0 && <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.6 }}>✦ {streak}d</span>}
+                          {habit.time_of_day && habit.time_of_day !== 'anytime' && (
+                            <span style={{ fontSize: 8, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.4 }}>{habit.time_of_day}</span>
                           )}
                         </div>
-                        <button
-                          onClick={() => setExpandedHabit(isExpanded ? null : habit.id)}
-                          style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                        >
-                          <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points={isExpanded ? '18 15 12 9 6 15' : '6 9 12 15 18 9'}/>
-                          </svg>
-                        </button>
-                        <button
-                          onClick={() => setHabitModal({ type: 'edit', habit })}
-                          style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--pc),0.3)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                        >
-                          <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                        </button>
+                        {!done && habit.mvp && (
+                          <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.55, textAlign: 'center', fontStyle: 'italic', lineHeight: 1.3, paddingTop: 4, borderTop: '1px solid rgba(var(--rc),0.06)', width: '100%' }}>
+                            {habit.mvp}
+                          </div>
+                        )}
                       </div>
-
-                      {/* MVP nudge — shown when not done */}
-                      {!done && habit.mvp && (
-                        <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(var(--rc),0.06)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ width: 4, height: 4, borderRadius: '50%', background: 'rgba(var(--rc),0.3)', flexShrink: 0, display: 'inline-block' }} />
-                          <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.7 }}>minimum: <em>{habit.mvp}</em></span>
-                        </div>
-                      )}
-
-                      {/* Never miss twice */}
-                      {showNeverMissTwice && (
-                        <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(var(--rc),0.06)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                          <div style={{ width: 4, height: 4, borderRadius: '50%', background: 'rgba(200,168,112,0.7)', flexShrink: 0 }} />
-                          <span style={{ fontSize: 11, color: 'rgba(200,168,112,0.9)', fontStyle: 'italic' }}>yesterday slipped — pick it back up today</span>
-                        </div>
-                      )}
-
-                      {isExpanded && <HabitHeatmap habitId={habit.id} target={habit.target} comps={habitComps} />}
-                    </div>
-                  )
-                })
-              })()}
-            </div>
-            </>
-          )}
+                    )
+                  })}
+                </div>
+                <AllHabitsHeatmap habits={habits} comps={habitComps} />
+              </>
+            )
+          })()}
           <DashedAddBtn label="+ add habit" onClick={() => setHabitModal({ type: 'add' })} />
 
           {/* ── Intentions — day only ── */}
