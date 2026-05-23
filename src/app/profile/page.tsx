@@ -423,8 +423,8 @@ function ProfilePageContent() {
       .maybeSingle()
 
     if (cfg) {
-      if (Array.isArray(cfg.morning_routine) && cfg.morning_routine.length) setMorning(cfg.morning_routine)
-      if (Array.isArray(cfg.evening_routine) && cfg.evening_routine.length) setEvening(cfg.evening_routine)
+      if (Array.isArray(cfg.morning_routine)) setMorning(cfg.morning_routine)
+      if (Array.isArray(cfg.evening_routine)) setEvening(cfg.evening_routine)
       if (typeof cfg.evening_cutoff === 'number') setEveningCutoff(cfg.evening_cutoff)
     }
 

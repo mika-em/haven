@@ -347,5 +347,7 @@ alter table habits add column if not exists days_of_week integer[];
 alter table habits add column if not exists time_of_day  text default 'anytime';
 -- note: target column may be named target_count in older schemas; add both for safety
 alter table habits add column if not exists target       integer not null default 1;
+-- icon_idx replaces the old text `icon` column; stores index into the ICONS array
+alter table habits add column if not exists icon_idx     integer not null default 0;
 -- habit_completions needs count column for multi-completion support
 alter table habit_completions add column if not exists count integer not null default 1;

@@ -125,8 +125,8 @@ function mergeRoutines(stored: Section[], morning: Card[], evening: Card[]): Sec
       .filter(c => savedIds.has(c.id))
       .map(c => ({ ...c, done: savedById[c.id]?.done ?? false }))
 
-    // Cards added today only (not part of the standing template)
-    const extraCards = savedSection.cards.filter(c => !templateIds.has(c.id))
+    // Cards added today only (not part of any standing routine template)
+    const extraCards = savedSection.cards.filter(c => !templateIds.has(c.id) && !c.routine)
 
     return { ...s, cards: [...templateCards, ...extraCards] }
   })

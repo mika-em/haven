@@ -702,19 +702,20 @@ function HabitRingIcon({ habit, done, streak, onToggle, hasSparkle, sparkleKey }
             style={{ transition: 'stroke-dashoffset 0.45s cubic-bezier(0.4,0,0.2,1), stroke 0.3s ease' }}
           />
         </svg>
-        {/* Icon bubble */}
+        {/* Icon bubble — always show brand color, fade when not yet done */}
         <div style={{
           position: 'absolute', inset: 6, borderRadius: '50%',
-          background: done ? ic.bg : 'rgba(var(--rc),0.06)',
+          background: ic.bg,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          transition: 'background 0.3s ease',
+          opacity: done ? 1 : 0.55,
+          transition: 'opacity 0.3s ease',
         }}>
           <svg
             viewBox="0 0 24 24" width={13} height={13} fill="none"
-            stroke={done ? ic.stroke : 'var(--soft)'}
+            stroke={ic.stroke}
             strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
             dangerouslySetInnerHTML={{ __html: ic.path }}
-            style={{ opacity: done ? 1 : 0.45, transition: 'opacity 0.3s, stroke 0.3s' }}
+            style={{ transition: 'opacity 0.3s' }}
           />
         </div>
       </button>
@@ -1457,8 +1458,6 @@ export default function GrowPage() {
                         <button onClick={() => setHabitModal({ type: 'edit', habit })} style={{ position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 6, border: 'none', background: 'rgba(var(--pc),0.22)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                         </button>
-                        {/* Never miss twice dot */}
-                        {showNeverMissTwice && <div style={{ position: 'absolute', top: 9, left: 10, width: 6, height: 6, borderRadius: '50%', background: 'rgba(200,168,112,0.75)' }} />}
                         <HabitRingIcon
                           habit={habit} done={done} streak={streak}
                           onToggle={() => handleHabitToggle(habit)}
@@ -1481,6 +1480,11 @@ export default function GrowPage() {
                         {!done && habit.mvp && (
                           <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.55, textAlign: 'center', fontStyle: 'italic', lineHeight: 1.3, paddingTop: 4, borderTop: '1px solid rgba(var(--rc),0.06)', width: '100%' }}>
                             {habit.mvp}
+                          </div>
+                        )}
+                        {showNeverMissTwice && (
+                          <div style={{ fontSize: 9, color: 'rgba(200,168,112,0.85)', textAlign: 'center', fontStyle: 'italic', paddingTop: 2 }}>
+                            don&apos;t miss twice
                           </div>
                         )}
                       </div>
