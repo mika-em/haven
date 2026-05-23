@@ -30,9 +30,7 @@ import Link from 'next/link'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
-import AffirmationBanner from '@/components/ui/AffirmationBanner'
 import { HAPTIC } from '@/lib/haptic'
-import { CupSteam } from '@/components/ui/CupSteam'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -1068,44 +1066,6 @@ function FocusTimer() {
   )
 }
 
-// ── Water tracker ─────────────────────────────────────────────────────────────
-
-function WaterTracker({ glasses, goal, onAdd, onRemove }: { glasses: number; goal: number; onAdd: () => void; onRemove: () => void }) {
-  const pct = Math.min(1, glasses / goal)
-  return (
-    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 20px', marginBottom: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>water</div>
-        <span style={{ fontSize: 11, color: glasses >= goal ? 'rgba(80,140,180,0.7)' : 'var(--soft)', fontWeight: glasses >= goal ? 600 : 400 }}>
-          {glasses} / {goal} glasses{glasses >= goal ? ' ✦' : ''}
-        </span>
-      </div>
-
-      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 14 }}>
-        {Array.from({ length: goal }, (_, i) => (
-          <button key={i} onClick={i < glasses ? onRemove : onAdd} style={{
-            width: 30, height: 30, borderRadius: 8, border: 'none', cursor: 'pointer',
-            background: i < glasses ? 'rgba(100,160,210,0.35)' : 'rgba(100,160,210,0.08)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s',
-          }}>
-            <svg viewBox="0 0 24 24" width={13} height={13} fill={i < glasses ? 'rgba(60,130,190,0.75)' : 'rgba(60,130,190,0.18)'} stroke="none">
-              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
-            </svg>
-          </button>
-        ))}
-      </div>
-
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <button onClick={onRemove} disabled={glasses === 0} style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid var(--line)', background: 'transparent', color: 'var(--soft)', cursor: glasses === 0 ? 'not-allowed' : 'pointer', opacity: glasses === 0 ? 0.3 : 1, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 300 }}>−</button>
-        <div style={{ flex: 1, height: 4, borderRadius: 4, background: 'rgba(100,160,210,0.12)', overflow: 'hidden' }}>
-          <div style={{ height: '100%', borderRadius: 4, background: 'rgba(80,140,200,0.45)', width: `${pct * 100}%`, transition: 'width 0.3s' }} />
-        </div>
-        <button onClick={onAdd} disabled={glasses >= goal} style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'rgba(100,160,210,0.35)', color: 'rgba(50,110,170,0.9)', cursor: glasses >= goal ? 'not-allowed' : 'pointer', opacity: glasses >= goal ? 0.4 : 1, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>+</button>
-      </div>
-    </div>
-  )
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function TodayPage() {
@@ -1145,10 +1105,6 @@ export default function TodayPage() {
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
   const [rescheduleDraft, setRescheduleDraft] = useState('')
 
-  // Water tracker
-  const WATER_GOAL = 8
-  const [waterGlasses, setWaterGlasses] = useState(0)
-
   // UX enhancements
   const [currentMins,       setCurrentMins]       = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() })
   const [showDoneCards,     setShowDoneCards]     = useState(false)
@@ -1182,7 +1138,7 @@ export default function TodayPage() {
   // ── Boot ────────────────────────────────────────────────────────────────────
   useEffect(() => {
     const h = new Date().getHours()
-    setGreeting(h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : 'good evening')
+    setGreeting(h < 6 ? 'good night' : h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : h < 21 ? 'good evening' : 'good night')
 
     function migrateDur(sec: Section): Section {
       return { ...sec, cards: sec.cards.map(c => ({ ...c, dur: parseDur((c as Card & { dur: string | number }).dur) })) }
@@ -1231,7 +1187,7 @@ export default function TodayPage() {
       }
 
       const [{ data }, { data: erYest }] = await Promise.all([
-        sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time, water_glasses, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
       ])
       if (erYest?.intention_tomorrow) setYesterdayIntention(erYest.intention_tomorrow as string)
@@ -1255,7 +1211,6 @@ export default function TodayPage() {
       if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
       if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
       if (Array.isArray(data.priorities)) setPriorities(data.priorities)
-      if (typeof data.water_glasses === 'number') setWaterGlasses(data.water_glasses)
       if (data.affirmation) setAffirmation(data.affirmation)
     }
 
@@ -1307,13 +1262,13 @@ export default function TodayPage() {
       sb.from('schedules').upsert({
         user_id: uid, date: viewDate, sections, energy, intention,
         tasks: quickTasks, priorities,
-        ...(viewDate === TODAY ? { water_glasses: waterGlasses, affirmation } : {}),
+        ...(viewDate === TODAY ? { affirmation } : {}),
       }, { onConflict: 'user_id,date' }).then(() => {
         window.dispatchEvent(new CustomEvent('haven-ctx-refresh'))
       })
     }, 1000)
     return () => clearTimeout(timer)
-  }, [sections, energy, intention, quickTasks, priorities, waterGlasses, affirmation, loaded, viewDate])
+  }, [sections, energy, intention, quickTasks, priorities, affirmation, loaded, viewDate])
 
   function savePriority(idx: number) {
     const text = priorityDraft.trim().toLowerCase()
@@ -1323,17 +1278,6 @@ export default function TodayPage() {
   }
   function togglePriority(idx: number) {
     setPriorities(p => p.map((pr, i) => i === idx ? { ...pr, done: !pr.done } : pr))
-  }
-
-  function addWater() {
-    if (waterGlasses >= WATER_GOAL) return
-    const next = waterGlasses + 1
-    setWaterGlasses(next)
-  }
-  function removeWater() {
-    if (waterGlasses <= 0) return
-    const next = waterGlasses - 1
-    setWaterGlasses(next)
   }
 
   function addQuickTask() {
@@ -1396,6 +1340,9 @@ export default function TodayPage() {
   const isViewingPast  = viewDate < TODAY
   const isReadOnly     = !isViewingToday
 
+  // Night mode: before 6 am or after 9 pm
+  const isNight = currentMins < 6 * 60 || currentMins >= 21 * 60
+
   // Next-up card: card currently in progress, else next upcoming, else most recent past
   const nextUpCardId = useMemo(() => {
     const all = sections.flatMap(s => s.cards).filter(c => !c.done)
@@ -1444,6 +1391,12 @@ export default function TodayPage() {
     }
     if (doneCount < total) setCelebrated(false)
   }, [doneCount, total, isViewingToday]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Apply ambient day/night background tone
+  useEffect(() => {
+    document.documentElement.setAttribute('data-time', isNight ? 'night' : 'day')
+    return () => { document.documentElement.removeAttribute('data-time') }
+  }, [isNight])
 
   function saveWeeklyIntention() {
     const val = weeklyIntentionDraft.trim()
@@ -1705,14 +1658,11 @@ export default function TodayPage() {
         <main className="page-main" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 80px)' }}>
           <div style={{ paddingTop: 80 }}>
 
-            <AffirmationBanner />
-
             {/* Greeting + date nav */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>
                   {isViewingToday ? greeting : isViewingPast ? 'past day' : 'upcoming'}
-                  {isViewingToday && <CupSteam variant="coffee" size={16} />}
                 </div>
                 <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
                   {isViewingToday
@@ -1817,13 +1767,6 @@ export default function TodayPage() {
                 </div>
               )}
             </div>
-
-            {/* ── Morning affirmation (shown when set) ── */}
-            {affirmation && isViewingToday && (
-              <div style={{ textAlign: 'center', padding: '4px 8px 12px', marginBottom: 0 }}>
-                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'rgba(var(--mc),0.55)', letterSpacing: '0.3px' }}>✦ {affirmation} ✦</span>
-              </div>
-            )}
 
             {/* ── Priorities + Tasks ── */}
             <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
@@ -2062,7 +2005,7 @@ export default function TodayPage() {
                         onClick={() => setCollapsedSections(prev => { const s = new Set(prev); s.has(section.id) ? s.delete(section.id) : s.add(section.id); return s })}
                         style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
                       >
-                        <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: section.id === 'evening' && isNight ? 'rgba(200,155,80,0.85)' : 'var(--soft)', whiteSpace: 'nowrap' }}>
                           {meta.title}
                         </span>
                         <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.5, transform: collapsedSections.has(section.id) ? 'rotate(-90deg)' : 'none', transition: 'transform 0.18s' }}>
@@ -2130,10 +2073,12 @@ export default function TodayPage() {
                   {/* Card — just the schedule items */}
                   {!collapsedSections.has(section.id) && <div style={{
                     background: isRoutine
-                      ? 'linear-gradient(135deg, rgba(var(--bc),0.12), rgba(var(--pc),0.08))'
+                      ? section.id === 'evening' && isNight
+                        ? 'linear-gradient(135deg, rgba(200,155,80,0.14), rgba(var(--bc),0.08))'
+                        : 'linear-gradient(135deg, rgba(var(--bc),0.12), rgba(var(--pc),0.08))'
                       : 'var(--glass)',
                     backdropFilter: 'blur(12px)',
-                    border: 'none',
+                    border: section.id === 'evening' && isNight ? '1px solid rgba(200,155,80,0.22)' : 'none',
                     borderRadius: 20, padding: '14px 20px', marginBottom: 6,
                   }}>
                     {section.id === 'main' ? (
@@ -2245,14 +2190,13 @@ export default function TodayPage() {
               )
             })}
 
-            {/* ── Right now — water + focus, active tools for the present moment ── */}
+            {/* ── Right now — focus + breathe, active tools for the present moment ── */}
             {isViewingToday && <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 0 10px' }}>
                 <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>right now</span>
                 <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
               </div>
-              <WaterTracker glasses={waterGlasses} goal={WATER_GOAL} onAdd={addWater} onRemove={removeWater} />
-              <FocusTimer />
+              {!isNight && <FocusTimer />}
               <Link href="/breathe" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18, padding: '13px 18px', textDecoration: 'none', marginBottom: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(var(--pc),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

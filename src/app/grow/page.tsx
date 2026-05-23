@@ -15,8 +15,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
-import AffirmationBanner from '@/components/ui/AffirmationBanner'
-import { CupSteam } from '@/components/ui/CupSteam'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -826,11 +824,9 @@ export default function GrowPage() {
         <TopNav />
         <main className="page-main">
 
-          <AffirmationBanner />
-
           {/* Greeting */}
           <div style={{ marginBottom: 22 }}>
-            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 6 }}>grow <CupSteam variant="matcha" size={16} /></div>
+            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>grow</div>
             <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
               learning &amp; <em style={{ color: 'var(--mauve)' }}>becoming</em>
             </div>

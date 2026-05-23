@@ -37,6 +37,8 @@
 html, body {
   height: 100%;
   overscroll-behavior: none;
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 body {
@@ -346,22 +348,6 @@ button, a, [role="button"] {
   animation: pageEnter 0.3s ease both;
 }
 
-/* ── Cup steam animations ─────────────────────────────────────────────── */
-@keyframes cup-steam-a {
-  0%,100% { opacity: 0; transform: translateY(0); }
-  20%     { opacity: 0.8; }
-  80%     { opacity: 0; transform: translateY(-16px); }
-}
-@keyframes cup-steam-b {
-  0%,100% { opacity: 0; transform: translateY(0); }
-  25%     { opacity: 0.7; }
-  85%     { opacity: 0; transform: translateY(-14px); }
-}
-@keyframes cup-steam-c {
-  0%,100% { opacity: 0; transform: translateY(0); }
-  15%     { opacity: 0.85; }
-  75%     { opacity: 0; transform: translateY(-18px); }
-}
 
 
 /* ── Desktop layout ──────────────────────────────────────────────────── */
@@ -402,4 +388,38 @@ button, a, [role="button"] {
 
   /* Remove bottom-nav spacing from page wrapper */
   .pb-28 { padding-bottom: 0 !important; }
+}
+
+/* Pin gradient to viewport so it doesn't tile on long pages */
+.bg-haven { background-attachment: fixed !important; }
+
+/* ── Night mode (9 pm – 6 am) — amber warmth ────────────────────────────── */
+[data-time="night"] .bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(200,155,80,0.13) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(190,130,70,0.08) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 10%, rgba(220,175,80,0.07) 0%, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, rgba(185,145,90,0.07) 0%, transparent 45%),
+    #FAF7F2;
+  background-attachment: fixed;
+}
+[data-time="night"][data-theme="dark"] .bg-haven {
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(160,115,50,0.24) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(120,85,40,0.15) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 10%, rgba(140,95,40,0.12) 0%, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, rgba(105,80,40,0.10) 0%, transparent 45%),
+    #1C1916;
+  background-attachment: fixed;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"])[data-time="night"] .bg-haven {
+    background:
+      radial-gradient(ellipse at 15% 15%, rgba(160,115,50,0.24) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 85%, rgba(120,85,40,0.15) 0%, transparent 55%),
+      radial-gradient(ellipse at 70% 10%, rgba(140,95,40,0.12) 0%, transparent 45%),
+      radial-gradient(ellipse at 30% 90%, rgba(105,80,40,0.10) 0%, transparent 45%),
+      #1C1916;
+    background-attachment: fixed;
+  }
 }

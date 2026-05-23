@@ -20,7 +20,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { requestAndSubscribe, getExistingSubscription, unsubscribeFromPush, notificationPermission } from '@/lib/push'
 import { useDailyContext } from '@/lib/dailyContext'
 import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
-import { CupSteam } from '@/components/ui/CupSteam'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const DEFAULT_EVENING_CUTOFF = 21 * 60 + 30
@@ -859,8 +858,7 @@ function ProfilePageContent() {
 
           {/* ── Affirmation ── */}
           {affirmation && (
-            <div style={{ textAlign: 'center', padding: '8px 0 16px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <CupSteam variant="latte" size={18} />
+            <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
               <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'rgba(var(--mc),0.50)', letterSpacing: '0.3px' }}>
                 {affirmation}
               </div>
