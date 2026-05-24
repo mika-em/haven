@@ -35,12 +35,13 @@ function CardEditorModal({ modal, onClose, onSave }: {
 }) {
   const existing: Card | null = modal?.type === 'edit' ? modal.card : null
 
-  const [iconIdx, setIconIdx] = useState<number>(existing?.iconIdx ?? 0)
-  const [time,    setTime]    = useState<string>(existing ? (toPickerTime(existing.time) ?? '') : '')
-  const [dur,     setDur]     = useState<number>(existing?.dur ?? 0)
-  const [label,   setLabel]   = useState<string>(existing?.label ?? '')
-  const [note,    setNote]    = useState<string>(existing?.note ?? '')
-  const [errors,  setErrors]  = useState<Partial<Record<'label', string>>>({})
+  const [iconIdx,      setIconIdx]      = useState<number>(existing?.iconIdx ?? 0)
+  const [time,         setTime]         = useState<string>(existing ? (toPickerTime(existing.time) ?? '') : '')
+  const [dur,          setDur]          = useState<number>(existing?.dur ?? 0)
+  const [label,        setLabel]        = useState<string>(existing?.label ?? '')
+  const [note,         setNote]         = useState<string>(existing?.note ?? '')
+  const [affirmation,  setAffirmation]  = useState<string>(existing?.affirmation ?? '')
+  const [errors,       setErrors]       = useState<Partial<Record<'label', string>>>({})
 
   if (!modal) return null
   const m = modal  // captured as non-null for closures
@@ -58,13 +59,14 @@ function CardEditorModal({ modal, onClose, onSave }: {
     onSave(m.section, {
       ...(existing ? { id: existing.id } : {}),
       iconIdx,
-      time:     time ? fromPickerTime(time) : 'after',
+      time:        time ? fromPickerTime(time) : 'after',
       dur,
-      label:    label.trim(),
-      note:     note.trim(),
-      tip:      '',
-      highlight: existing?.highlight ?? false,
-      routine:  true,
+      label:       label.trim(),
+      note:        note.trim(),
+      affirmation: affirmation.trim() || undefined,
+      tip:         '',
+      highlight:   existing?.highlight ?? false,
+      routine:     true,
     })
   }
 
@@ -115,15 +117,28 @@ function CardEditorModal({ modal, onClose, onSave }: {
         {errors.label && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{errors.label}</div>}
       </div>
 
-      <div style={{ marginBottom: 4 }}>
+      <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>note</div>
         <textarea
           value={note} onChange={e => setNote(e.target.value)}
           placeholder="optional reminder or intention"
-          autoCapitalize="none" enterKeyHint="done"
+          autoCapitalize="none" enterKeyHint="next"
           rows={2}
           style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties}
         />
+      </div>
+
+      <div style={{ marginBottom: 4 }}>
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>affirmation (optional)</div>
+        <input
+          value={affirmation} onChange={e => setAffirmation(e.target.value)}
+          placeholder="e.g. I show up for myself every day"
+          autoCapitalize="sentences" enterKeyHint="done"
+          style={fieldStyle}
+        />
+        <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>
+          shown as a gentle reminder on this card during your routine
+        </div>
       </div>
     </BottomModal>
   )

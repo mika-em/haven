@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse, type NextRequest } from 'next/server'
+import { getTenureContext, type TenureTier } from '@/lib/tenure'
 
 const client = new Anthropic()
 
@@ -14,7 +15,7 @@ Return a warning (1–2 warm sentences, like a thoughtful friend raising an eyeb
 
 TIME-BASED (use currentHour — takes priority over content-based checks):
 - currentHour >= 20 and there are ANY tasks → canMoveToTomorrow: true. Copy: "these might be tomorrow tasks 🌙"
-- currentHour >= 15 and more than 2 tasks total → canMoveToTomorrow: true. Copy: "that's a lot for the afternoon — want to move some to tomorrow?"
+- currentHour >= 15 and more than 2 tasks total → canMoveToTomorrow: true. Copy: "that's a lot for the afternoon — maybe move some to tomorrow?"
 
 CONTENT-BASED:
 - Total apparent tasks exceed 6 → canMoveToTomorrow: true. Copy: "6+ tasks is a lot — your top 3 matter most"
@@ -33,12 +34,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body                    = await request.json()
-    const tasks: string[]         = Array.isArray(body.tasks) ? body.tasks : []
-    const energy: string          = body.energy ?? 'medium'
-    const availableHours: number  = typeof body.availableHours === 'number' ? body.availableHours : 8
-    const genDesc: string         = typeof body.genDesc === 'string' ? body.genDesc.trim() : ''
-    const currentHour: number     = typeof body.currentHour === 'number' ? body.currentHour : new Date().getHours()
+    const body                       = await request.json()
+    const tasks: string[]            = Array.isArray(body.tasks) ? body.tasks : []
+    const energy: string             = body.energy ?? 'medium'
+    const availableHours: number     = typeof body.availableHours === 'number' ? body.availableHours : 8
+    const genDesc: string            = typeof body.genDesc === 'string' ? body.genDesc.trim() : ''
+    const currentHour: number        = typeof body.currentHour === 'number' ? body.currentHour : new Date().getHours()
+    const tenure: TenureTier         = body.tenure ?? 'established'
+    const daysSinceJoined: number    = typeof body.daysSinceJoined === 'number' ? body.daysSinceJoined : 999
 
     if (!tasks.length && !genDesc) return NextResponse.json({ warning: null, canMoveToTomorrow: false })
 
@@ -53,7 +56,7 @@ export async function POST(request: NextRequest) {
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 200,
-      system: SYSTEM,
+      system: SYSTEM + getTenureContext(tenure, daysSinceJoined),
       messages: [{ role: 'user', content: userContent }],
     })
 

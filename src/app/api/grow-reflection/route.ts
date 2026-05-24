@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse, type NextRequest } from 'next/server'
+import { getTenureContext, type TenureTier } from '@/lib/tenure'
 
 const client = new Anthropic()
 
@@ -20,12 +21,16 @@ export async function POST(request: NextRequest) {
   }
 
   let wins: string[], learning: { label: string; stage: string; note?: string }[], intentions: { label: string; dueDate?: string; note?: string }[]
+  let tenure: TenureTier
+  let daysSinceJoined: number
 
   try {
-    const body = await request.json()
-    wins       = body.wins       ?? []
-    learning   = body.learning   ?? []
-    intentions = body.intentions ?? []
+    const body      = await request.json()
+    wins            = body.wins       ?? []
+    learning        = body.learning   ?? []
+    intentions      = body.intentions ?? []
+    tenure          = body.tenure ?? 'established'
+    daysSinceJoined = typeof body.daysSinceJoined === 'number' ? body.daysSinceJoined : 999
   } catch {
     return NextResponse.json({ error: 'invalid request body' }, { status: 400 })
   }
@@ -44,7 +49,7 @@ export async function POST(request: NextRequest) {
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 400,
-      system: SYSTEM,
+      system: SYSTEM + getTenureContext(tenure, daysSinceJoined),
       messages: [{ role: 'user', content: prompt }],
     })
     const text = message.content[0].type === 'text' ? message.content[0].text : ''

@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse, type NextRequest } from 'next/server'
+import { getTenureContext, type TenureTier } from '@/lib/tenure'
 
 const client = new Anthropic()
 
@@ -32,8 +33,9 @@ Rules:
 - All text (labels, notes) must be lowercase — no capitalisation except for proper nouns
 - Keep labels short: 2–5 words
 - Notes are warm and encouraging, not clinical
-- Respect any fixed commitments the user mentions
-- Account for energy level when scheduling hard tasks
+- Energy level guidance: low → lighter tasks and gentle pacing with rest gaps; okay → moderate focus blocks with short breaks; good → steady productive work; great → tackle the hardest or most demanding items first
+- If "Fixed commitments:" is listed, treat those as immovable time blocks and schedule all other tasks around them
+- If "Carry over from yesterday:" is listed, surface those tasks near the top of the generated schedule
 - No emojis anywhere`
 
 export async function POST(request: NextRequest) {
@@ -46,14 +48,18 @@ export async function POST(request: NextRequest) {
   let startAfter: string
   let tasks:      string[] = []
   let priorities: string[] = []
+  let tenure:     TenureTier
+  let daysSinceJoined: number
 
   try {
     const body  = await request.json()
-    description = body.description?.trim() ?? ''
-    energy      = body.energy      ?? 'medium'
-    startAfter  = body.startAfter  ?? '9:00'
-    tasks       = Array.isArray(body.tasks)      ? body.tasks      : []
-    priorities  = Array.isArray(body.priorities) ? body.priorities : []
+    description    = body.description?.trim() ?? ''
+    energy         = body.energy      ?? 'medium'
+    startAfter     = body.startAfter  ?? '9:00'
+    tasks          = Array.isArray(body.tasks)      ? body.tasks      : []
+    priorities     = Array.isArray(body.priorities) ? body.priorities : []
+    tenure         = body.tenure          ?? 'established'
+    daysSinceJoined = typeof body.daysSinceJoined === 'number' ? body.daysSinceJoined : 999
     if (!description && !tasks.length && !priorities.length) throw new Error('missing context')
   } catch {
     return NextResponse.json({ error: 'invalid request body' }, { status: 400 })
@@ -73,7 +79,7 @@ export async function POST(request: NextRequest) {
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 1500,
-      system: SYSTEM,
+      system: SYSTEM + getTenureContext(tenure, daysSinceJoined),
       messages: [
         {
           role: 'user',

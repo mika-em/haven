@@ -31,6 +31,7 @@ import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
 import { HAPTIC } from '@/lib/haptic'
+import { useDailyContext } from '@/lib/dailyContext'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -421,6 +422,7 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate =
               </div>
               {card.note && <div style={{ fontSize: 11, fontWeight: 300, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{card.note}</div>}
               {card.tip  && <div style={{ fontSize: 10.5, color: 'var(--rose)', marginTop: 2, fontStyle: 'italic', opacity: 0.85 }}>{card.tip}</div>}
+              {card.routine && card.affirmation && <div style={{ fontSize: 11, fontStyle: 'italic', color: 'var(--mauve)', opacity: 0.65, marginTop: 3, lineHeight: 1.4 }}>{card.affirmation}</div>}
             </button>
           )}
         </div>
@@ -428,7 +430,7 @@ function ScheduleCard({ card, editing, onToggle, onEdit, onDelete, onDuplicate =
         {/* Right side controls */}
         <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexShrink: 0 }}>
           {isConflict && !card.done && (
-            <div title="time overlap with another task" style={{ width: 7, height: 7, borderRadius: '50%', background: '#D4845A', flexShrink: 0 }} />
+            <div title="time overlap with another task" style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--rose)', flexShrink: 0 }} />
           )}
           {editing && (
             card.routine ? (
@@ -473,6 +475,10 @@ const ENERGY_OPTS = [
   { val: 1, level: 'medium' as const, label: 'steady', color: '#7A9F7E' },
   { val: 2, level: 'high'   as const, label: 'full',   color: '#C4943C' },
 ]
+
+const BREW_ENERGY_MAP: Record<'low'|'okay'|'good'|'great', 'low'|'medium'|'high'> = {
+  low: 'low', okay: 'medium', good: 'medium', great: 'high',
+}
 
 function energyToFloat(v: 'high' | 'medium' | 'low' | null): number {
   return v === 'high' ? 2 : v === 'low' ? 0 : 1
@@ -798,7 +804,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
 
         {step === 1 && (
           <>
-            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 34, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 34, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
               good morning
             </h1>
             <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 16, lineHeight: 1.5, textAlign: 'center' }}>
@@ -835,7 +841,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
 
         {step === 2 && (
           <>
-            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
               who do you want to be today?
             </h1>
             <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: yesterdayIntention ? 14 : 24, lineHeight: 1.5, textAlign: 'center' }}>
@@ -844,7 +850,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
             {yesterdayIntention && (
               <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid rgba(var(--rc),0.12)', borderRadius: 14, padding: '12px 16px', marginBottom: 20 }}>
                 <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'rgba(var(--rc),0.5)', marginBottom: 6 }}>last night you said</div>
-                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', margin: 0, lineHeight: 1.5 }}>{yesterdayIntention}</p>
+                <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', margin: 0, lineHeight: 1.5 }}>{yesterdayIntention}</p>
               </div>
             )}
             <textarea
@@ -867,7 +873,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
                 &ldquo;{affirmations[affirmIdx]}&rdquo;
               </p>
             )}
-            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 300, marginBottom: 6, textAlign: 'center' }}>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
               your 3 commitments
             </h1>
             <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
@@ -1022,6 +1028,8 @@ function FocusTimer() {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function TodayPage() {
+  const { tenure, daysSinceJoined } = useDailyContext()
+
   const [greeting, setGreeting]             = useState('')
   const [userName, setUserName]             = useState('')
   const [wakeTime, setWakeTime]             = useState('')
@@ -1038,7 +1046,9 @@ export default function TodayPage() {
   const [editingId, setEditingId]     = useState<string | null>(null)
   const [modal, setModal]             = useState<ModalState>(null)
   const { toast, showToast }          = useToast()
-  const [genDesc, setGenDesc]         = useState('')
+  const [brewEnergy, setBrewEnergy]   = useState<'low'|'okay'|'good'|'great'|null>(null)
+  const [brewCommitments, setBrewCommitments] = useState('')
+  const [brewCarryover,   setBrewCarryover]   = useState('')
   const [generating, setGenerating]   = useState(false)
   const [reviewing, setReviewing]     = useState(false)
   const [planReview, setPlanReview]   = useState<{ warning: string; canMoveToTomorrow: boolean } | null>(null)
@@ -1058,6 +1068,16 @@ export default function TodayPage() {
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
   const [rescheduleDraft, setRescheduleDraft] = useState('')
 
+  // Afternoon rescope check-in
+  const [rescopeDismissed, setRescopeDismissed] = useState(false)
+  const [rescopeOpen,      setRescopeOpen]      = useState(false)
+  const [rescopeStep,      setRescopeStep]      = useState(0)
+  const [rescopeEnergy,    setRescopeEnergy]    = useState<'drained'|'low'|'okay'|'good'|null>(null)
+  const [rescopeNote,      setRescopeNote]      = useState('')
+  const [rescopeMessages,  setRescopeMessages]  = useState<{role:'user'|'assistant';content:string}[]>([])
+  const [rescopeFollowup,  setRescopeFollowup]  = useState('')
+  const [rescoping,        setRescoping]        = useState(false)
+
   // UX enhancements
   const [currentMins,       setCurrentMins]       = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() })
   const [renamingCardId,    setRenamingCardId]    = useState<string | null>(null)
@@ -1065,11 +1085,16 @@ export default function TodayPage() {
   const [durationPickerCard,setDurationPickerCard]= useState<string | null>(null)
   const [celebrated,        setCelebrated]        = useState(false)
   const { sparkleKey: celebSparkleKey, trigger: celebTrigger } = useSparkle()
+  const [nudge, setNudge] = useState<{ completedId: string; nextLabel: string } | null>(null)
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Habits
-  const [habits,      setHabits]      = useState<{ id: string; name: string; icon_idx: number; frequency: string; target: number; sort_order: number }[]>([])
+  const [habits,      setHabits]      = useState<{ id: string; name: string; icon_idx: number; frequency: string; target: number; sort_order: number; days_of_week?: number[] | null }[]>([])
   const [habitComps,  setHabitComps]  = useState<{ habit_id: string; date: string; count: number }[]>([])
   const [habitsOpen,  setHabitsOpen]  = useState(false)
+
+  // Active Grow intentions — for priority suggestions
+  const [intents, setIntents] = useState<{ id: string; label: string }[]>([])
 
   // Evening reflection (in night view)
   const [reflWentWell,         setReflWentWell]         = useState('')
@@ -1103,6 +1128,7 @@ export default function TodayPage() {
     setSections(buildFreshDay(morning, evening))
     quickTasksBooted.current = true
     setLoaded(true)
+    if (localStorage.getItem(`haven-rescope-${TODAY}`)) setRescopeDismissed(true)
 
     // ── Async Supabase sync
     async function syncSupabase() {
@@ -1135,16 +1161,25 @@ export default function TodayPage() {
       }
 
       const thirtyAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
-      const [{ data }, { data: erYest }, { data: habitsData }, { data: compsData }, { data: erToday }] = await Promise.all([
+      const [{ data }, { data: erYest }, { data: habitsData }, { data: compsData }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }] = await Promise.all([
         sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
         sb.from('habit_completions').select('*').eq('user_id', user.id).gte('date', thirtyAgo),
         sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('grow_items').select('id, label, stage').eq('user_id', user.id).eq('type', 'intent'),
+        sb.from('schedules').select('priorities').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
       ])
       if (erYest?.intention_tomorrow) setYesterdayIntention(erYest.intention_tomorrow as string)
       if (habitsData) setHabits(habitsData as typeof habits)
       if (compsData)  setHabitComps(compsData as typeof habitComps)
+      if (intentsData) {
+        setIntents(
+          (intentsData as { id: string; label: string; stage?: string }[])
+            .filter(r => r.stage !== 'done')
+            .map(r => ({ id: r.id, label: r.label }))
+        )
+      }
       if (erToday) {
         const r = erToday as { went_well?: string; gratitudes?: string[]; intention_tomorrow?: string }
         if (r.went_well || r.gratitudes?.length) {
@@ -1174,11 +1209,23 @@ export default function TodayPage() {
         return
       }
       if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur)), morningRoutineRef.current, eveningRoutineRef.current))
-      if (data.energy)    setEnergy(data.energy as 'high' | 'medium' | 'low')
+      if (data.energy) {
+        setEnergy(data.energy as 'high' | 'medium' | 'low')
+        const brewMap: Record<string, 'low'|'okay'|'good'|'great'> = { low: 'low', medium: 'okay', high: 'good' }
+        setBrewEnergy(brewMap[data.energy] ?? 'okay')
+      }
       if (data.intention) { setIntention(data.intention); setDraft(data.intention); setIntentionSet(true) }
       if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
       if (Array.isArray(data.priorities)) setPriorities(data.priorities)
       if (data.affirmation) setAffirmation(data.affirmation)
+
+      // Pre-populate carryover from yesterday's incomplete priorities
+      if (yesterdaySchedule?.priorities) {
+        const undone = (yesterdaySchedule.priorities as { text: string; done: boolean }[])
+          .filter(p => !p.done && p.text.trim())
+          .map(p => p.text.trim())
+        if (undone.length) setBrewCarryover(undone.join(', '))
+      }
     }
 
     syncSupabase()
@@ -1211,6 +1258,14 @@ export default function TodayPage() {
     setPriorities(p => p.map((pr, i) => i === idx ? { ...pr, text } : pr))
     setEditingPriority(null)
     setPriorityDraft('')
+  }
+
+  function fillPriorityFromIntent(label: string) {
+    setPriorities(prev => {
+      const emptyIdx = prev.findIndex(p => !p.text.trim())
+      if (emptyIdx === -1) return prev
+      return prev.map((pr, i) => i === emptyIdx ? { ...pr, text: label.toLowerCase() } : pr)
+    })
   }
   function togglePriority(idx: number) {
     setPriorities(p => p.map((pr, i) => i === idx ? { ...pr, done: !pr.done } : pr))
@@ -1260,8 +1315,9 @@ export default function TodayPage() {
   const morningEndMins = getMorningEndMins(wakeTime, morningCards)
   const morningEndStr  = formatTimeDisplay(minutesToTime(morningEndMins))
 
-  // Night mode: before 6 am or after 9 pm
-  const isNight = currentMins < 6 * 60 || currentMins >= 21 * 60
+  // Night mode: before 6 am or at/after the user's evening cutoff (default 9pm)
+  const isNight   = currentMins < 6 * 60 || currentMins >= eveningCutoff
+  const todayDow  = new Date().getDay()  // 0=Sun…6=Sat
 
   // Next-up card: card currently in progress, else next upcoming, else most recent past
   const nextUpCardId = useMemo(() => {
@@ -1307,6 +1363,14 @@ export default function TodayPage() {
     if (doneCount < total) setCelebrated(false)
   }, [doneCount, total]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Dismiss nudge on scroll
+  useEffect(() => {
+    if (!nudge) return
+    function dismiss() { setNudge(null); if (nudgeTimer.current) clearTimeout(nudgeTimer.current) }
+    window.addEventListener('scroll', dismiss, { passive: true })
+    return () => window.removeEventListener('scroll', dismiss)
+  }, [nudge])
+
   // Apply ambient day/night background tone
   useEffect(() => {
     document.documentElement.setAttribute('data-time', isNight ? 'night' : 'day')
@@ -1344,12 +1408,34 @@ export default function TodayPage() {
 
   function toggleCard(sectionId: string, cardId: string) {
     HAPTIC.light()
-    setSections(prev => {
-      const updated = prev.map(s =>
-        s.id !== sectionId ? s : { ...s, cards: s.cards.map(c => c.id !== cardId ? c : { ...c, done: !c.done }) }
-      )
-      return updated
-    })
+
+    // Compute nudge before state update (while sections is current)
+    const sec = sections.find(s => s.id === sectionId)
+    const card = sec?.cards.find(c => c.id === cardId)
+    const becomingDone = card && !card.done && !card.routine && sectionId === 'main'
+    if (becomingDone && card) {
+      const totalUndone = sections.flatMap(s => s.cards).filter(c => !c.done).length
+      if (totalUndone > 1) {
+        const cardTime = timeToMinutes(card.time) ?? 0
+        const mainCards = sections.find(s => s.id === 'main')?.cards ?? []
+        const candidates = mainCards
+          .filter(c => !c.done && !c.routine && c.id !== cardId)
+          .sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
+        const next = candidates.find(c => (timeToMinutes(c.time) ?? 0) >= cardTime) ?? candidates[0]
+        if (next) {
+          if (nudgeTimer.current) clearTimeout(nudgeTimer.current)
+          nudgeTimer.current = setTimeout(() => {
+            const label = next.label.length > 30 ? next.label.slice(0, 30) + '…' : next.label
+            setNudge({ completedId: cardId, nextLabel: label })
+            nudgeTimer.current = setTimeout(() => setNudge(null), 4000)
+          }, 600)
+        }
+      }
+    }
+
+    setSections(prev => prev.map(s =>
+      s.id !== sectionId ? s : { ...s, cards: s.cards.map(c => c.id !== cardId ? c : { ...c, done: !c.done }) }
+    ))
   }
 
   function deleteCard(sectionId: string, cardId: string) {
@@ -1379,12 +1465,35 @@ export default function TodayPage() {
   function saveEveningCutoff() {
     const mins = timeToMinutes(fromPickerTime(eveningDraft))
     if (mins === null) return
+
+    // Shift all evening routine cards so the first one starts at the new cutoff time
+    const eveningSection = sections.find(s => s.id === 'evening')
+    const routineCards   = eveningSection?.cards.filter(c => c.routine) ?? []
+    const earliest       = routineCards.length
+      ? Math.min(...routineCards.map(c => timeToMinutes(c.time) ?? mins))
+      : null
+    const offset = earliest !== null ? mins - earliest : 0
+
+    const shiftedCards = (eveningSection?.cards ?? []).map(c => {
+      if (!c.routine) return c
+      const t = timeToMinutes(c.time)
+      return t !== null ? { ...c, time: minutesToTime(t + offset) } : c
+    })
+
+    setSections(prev => prev.map(s =>
+      s.id === 'evening' ? { ...s, cards: shiftedCards } : s
+    ))
+    const newRoutine = shiftedCards.filter(c => c.routine)
+    eveningRoutineRef.current = newRoutine
+
     setEveningCutoff(mins)
     setEveningModalOpen(false)
+
     if (sbRef.current && userIdRef.current) {
       sbRef.current.from('user_settings').upsert({
         user_id: userIdRef.current,
         evening_cutoff: mins,
+        evening_routine: newRoutine,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'user_id' }).then(() => {})
     }
@@ -1442,10 +1551,15 @@ export default function TodayPage() {
     if (generating) return
     setPlanReview(null)
     setGenerating(true)
+    const apiEnergy = brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium'
+    const brewDesc  = [
+      brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
+      brewCarryover.trim()   ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
+    ].filter(Boolean).join('\n')
     try {
       const res = await fetch('/api/generate-schedule', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: genDesc, energy: energy ?? 'medium', startAfter: minutesToTime(morningEndMins), tasks: undoneTasks, priorities: activePriorities }),
+        body: JSON.stringify({ description: brewDesc, energy: apiEnergy, startAfter: minutesToTime(morningEndMins), tasks: undoneTasks, priorities: activePriorities, tenure, daysSinceJoined }),
       })
       const data = await res.json()
       if (data.error) throw new Error(data.error)
@@ -1473,7 +1587,6 @@ export default function TodayPage() {
 
         // Only replace the main section — morning and evening routines are NEVER touched
         setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: mainCards } : s))
-        setGenDesc('')
         showToast('schedule generated')
       }
     } catch { showToast('could not generate — check your API key') }
@@ -1481,7 +1594,11 @@ export default function TodayPage() {
   }
 
   async function movePlanToTomorrow() {
-    if (sbRef.current && userIdRef.current && genDesc.trim()) {
+    const brewDesc = [
+      brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
+      brewCarryover.trim()   ? `Carry over: ${brewCarryover.trim()}` : '',
+    ].filter(Boolean).join('\n')
+    if (sbRef.current && userIdRef.current && brewDesc.trim()) {
       const tomorrow = new Date()
       tomorrow.setDate(tomorrow.getDate() + 1)
       const tomorrowDate = tomorrow.toISOString().slice(0, 10)
@@ -1491,10 +1608,9 @@ export default function TodayPage() {
       const existing: QuickTask[] = Array.isArray(data?.tasks) ? data.tasks : []
       await sbRef.current.from('schedules').upsert(
         { user_id: userIdRef.current, date: tomorrowDate,
-          tasks: [...existing, { id: uid(), text: genDesc.trim(), done: false }] },
+          tasks: [...existing, { id: uid(), text: brewDesc, done: false }] },
         { onConflict: 'user_id,date' }
       )
-      setGenDesc('')
     }
     setPlanReview(null)
     showToast('moved to tomorrow')
@@ -1503,7 +1619,11 @@ export default function TodayPage() {
   async function generateSchedule() {
     if (generating || reviewing) return
     const undoneTasks = quickTasks.filter(t => !t.done).map(t => t.text)
-    if (!undoneTasks.length && !genDesc.trim()) { await doGenerate(); return }
+    const brewDesc = [
+      brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
+      brewCarryover.trim()   ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
+    ].filter(Boolean).join('\n')
+    if (!undoneTasks.length && !brewDesc.trim()) { await doGenerate(); return }
     setReviewing(true)
     try {
       const availableHours = (eveningCutoff - morningEndMins) / 60
@@ -1511,10 +1631,12 @@ export default function TodayPage() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tasks: undoneTasks,
-          energy: energy ?? 'medium',
+          energy: brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium',
           availableHours,
-          genDesc,
+          genDesc: brewDesc,
           currentHour: new Date().getHours(),
+          tenure,
+          daysSinceJoined,
         }),
       })
       const data = await res.json()
@@ -1526,6 +1648,67 @@ export default function TodayPage() {
     } catch { /* fall through */ }
     setReviewing(false)
     await doGenerate()
+  }
+
+  function openRescope() {
+    setRescopeStep(0); setRescopeEnergy(null); setRescopeNote('')
+    setRescopeMessages([]); setRescopeFollowup('')
+    setRescopeOpen(true)
+  }
+
+  function dismissRescope() {
+    localStorage.setItem(`haven-rescope-${TODAY}`, '1')
+    setRescopeDismissed(true)
+  }
+
+  async function submitRescope() {
+    if (!rescopeEnergy || rescoping) return
+    setRescoping(true)
+    const allCards  = sections.flatMap(s => s.cards)
+    const completed = allCards.filter(c => c.done).map(c => c.label)
+    const pending   = allCards.filter(c => !c.done).map(c => c.label)
+    const h = Math.floor(currentMins / 60), m = currentMins % 60
+    const timeStr = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+    const userMsg = [
+      `Current time: ${timeStr}`,
+      `Energy: ${rescopeEnergy}`,
+      `Completed today: ${completed.length ? completed.join(', ') : 'nothing yet'}`,
+      `Still pending: ${pending.length ? pending.join(', ') : 'nothing planned'}`,
+      rescopeNote.trim() ? `Note: ${rescopeNote.trim()}` : '',
+    ].filter(Boolean).join('\n')
+    try {
+      const res  = await fetch('/api/rescope', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: userMsg }], tenure, daysSinceJoined }),
+      })
+      const data = await res.json()
+      if (data.message) {
+        setRescopeMessages([
+          { role: 'user',      content: userMsg     },
+          { role: 'assistant', content: data.message },
+        ])
+      }
+    } catch { /* silent */ }
+    setRescoping(false)
+  }
+
+  async function sendRescopeFollowup() {
+    const text = rescopeFollowup.trim()
+    if (!text || rescoping) return
+    setRescoping(true)
+    const updated = [...rescopeMessages, { role: 'user' as const, content: text }]
+    setRescopeMessages(updated)
+    setRescopeFollowup('')
+    try {
+      const res  = await fetch('/api/rescope', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: updated, tenure, daysSinceJoined }),
+      })
+      const data = await res.json()
+      if (data.message)
+        setRescopeMessages(prev => [...prev, { role: 'assistant', content: data.message }])
+    } catch { /* silent */ }
+    setRescoping(false)
   }
 
   function setIntentionValue() {
@@ -1593,6 +1776,7 @@ export default function TodayPage() {
   }
 
   async function saveReflection() {
+    const isFirstSave = !reflReflected
     setReflReflecting(false)
     setReflReflected(true)
     if (sbRef.current && userIdRef.current) {
@@ -1602,6 +1786,13 @@ export default function TodayPage() {
         gratitudes: reflGratitudes.map(g => g.trim()).filter(Boolean),
         intention_tomorrow: reflIntentionTomorrow.trim(),
       }, { onConflict: 'user_id,date' })
+      // First save only — mirror "what went well" into the shared wins table
+      if (isFirstSave && reflWentWell.trim()) {
+        await sbRef.current.from('wins').insert({
+          user_id: userIdRef.current,
+          text: reflWentWell.trim(),
+        })
+      }
     }
   }
 
@@ -1627,16 +1818,15 @@ export default function TodayPage() {
               <>
                 {/* ── Night view ── */}
                 <div style={{ marginBottom: 28 }}>
-                  <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 44, fontWeight: 300, fontStyle: 'italic', color: 'var(--plum)', lineHeight: 1.1, margin: '0 0 4px' }}>
-                    goodnight
+                  <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 44, fontWeight: 400, fontStyle: 'italic', color: 'var(--plum)', lineHeight: 1.1, margin: 0 }}>
+                    goodnight{userName ? `, ${userName.split(' ')[0].toLowerCase()}.` : '.'}
                   </h1>
-                  {userName && <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, fontWeight: 300, color: 'var(--mauve)', lineHeight: 1.2 }}>{userName}</div>}
                 </div>
 
                 {intention && (
                   <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid rgba(200,155,80,0.5)', borderRadius: 20, padding: '18px 20px', marginBottom: 14 }}>
                     <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>today&apos;s intention</div>
-                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: 'var(--plum)', lineHeight: 1.5 }}>{intention}</div>
+                    <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 18, color: 'var(--plum)', lineHeight: 1.5 }}>{intention}</div>
                   </div>
                 )}
 
@@ -1661,10 +1851,10 @@ export default function TodayPage() {
                 <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 14 }}>
                   {reflReflecting ? (
                     <>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontWeight: 300, fontSize: 13, color: 'var(--soft)', opacity: 0.8, marginBottom: 8 }}>what went well</div>
+                      <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, marginBottom: 8 }}>what felt good</div>
                       <textarea value={reflWentWell} onChange={e => setReflWentWell(e.target.value)} placeholder="something you're proud of…" rows={3} autoCapitalize="sentences"
                         style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(var(--rc),0.1)', borderRadius: 0, padding: '6px 0 12px', fontSize: 16, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.7, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', boxSizing: 'border-box' } as React.CSSProperties} />
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontWeight: 300, fontSize: 13, color: 'var(--soft)', opacity: 0.8, margin: '14px 0 8px' }}>grateful for</div>
+                      <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, margin: '14px 0 8px' }}>grateful for</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 14 }}>
                         {[0, 1, 2].map(i => (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid rgba(var(--rc),0.07)' }}>
@@ -1675,7 +1865,7 @@ export default function TodayPage() {
                           </div>
                         ))}
                       </div>
-                      <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontWeight: 300, fontSize: 13, color: 'var(--soft)', opacity: 0.8, marginBottom: 8 }}>tomorrow I will</div>
+                      <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, marginBottom: 8 }}>one thing for tomorrow</div>
                       <textarea value={reflIntentionTomorrow} onChange={e => setReflIntentionTomorrow(e.target.value)} placeholder="one small intention…" rows={2} autoCapitalize="sentences"
                         style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(var(--rc),0.1)', borderRadius: 0, padding: '6px 0 12px', fontSize: 16, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.7, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', boxSizing: 'border-box', marginBottom: 16 } as React.CSSProperties} />
                       <div style={{ display: 'flex', gap: 8 }}>
@@ -1701,7 +1891,7 @@ export default function TodayPage() {
                     </>
                   ) : (
                     <>
-                      <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: 'var(--plum)', lineHeight: 1.6, margin: '0 0 18px', opacity: 0.8 }}>take a moment before you rest.</p>
+                      <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 18, color: 'var(--plum)', lineHeight: 1.6, margin: '0 0 18px', opacity: 0.8 }}>take a moment before you rest.</p>
                       <button onClick={() => setReflReflecting(true)} style={{ width: '100%', padding: '14px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--mauve), rgba(var(--mc),0.7))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: 'pointer' }}>reflect on your day</button>
                     </>
                   )}
@@ -1716,7 +1906,7 @@ export default function TodayPage() {
                 <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>
                   {greeting}
                 </div>
-                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 28, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>
+                <div style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 400, color: 'var(--plum)', lineHeight: 1.2 }}>
                   {userName ? <><em style={{ color: 'var(--rose)' }}>{userName}</em>, {DAILY_TITLE} <span style={{ color: 'var(--mauve)', fontSize: 19, display: 'inline-block', animation: 'starPop 0.6s cubic-bezier(0.34,1.56,0.64,1) both' }}>✦</span></> : <>{DAILY_TITLE} <span style={{ color: 'var(--mauve)', fontSize: 19, display: 'inline-block', animation: 'starPop 0.6s cubic-bezier(0.34,1.56,0.64,1) both' }}>✦</span></>}
                 </div>
               </div>
@@ -1783,6 +1973,30 @@ export default function TodayPage() {
                 ))}
               </div>
 
+              {/* ── Intention suggestions from Grow ── */}
+              {intents.length > 0 && priorities.some(p => !p.text.trim()) && (
+                <div style={{ padding: '0 20px 14px', borderTop: '1px solid rgba(var(--rc),0.06)' }}>
+                  <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.55, margin: '12px 0 8px' }}>
+                    from your intentions
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {intents.map(intent => (
+                      <button
+                        key={intent.id}
+                        onClick={() => fillPriorityFromIntent(intent.label)}
+                        style={{ background: 'none', border: '1px solid rgba(var(--rc),0.1)', borderRadius: 10, padding: '7px 12px', cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8 }}
+                      >
+                        <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.5, flexShrink: 0 }}>↗</span>
+                        <span style={{ fontSize: 12, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', lineHeight: 1.4 }}>
+                          this aligns with your intention to{' '}
+                          <em style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, color: 'var(--mauve)', fontStyle: 'italic' }}>{intent.label}</em>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
             </div>
 
             {/* ── Progress ── */}
@@ -1794,6 +2008,18 @@ export default function TodayPage() {
                 <div style={{ height: '100%', borderRadius: 4, background: isNight ? 'linear-gradient(90deg, rgba(196,148,60,0.7), rgba(196,148,60,1))' : 'linear-gradient(90deg, var(--sage), var(--sage-d))', width: `${pct}%`, transition: 'width 0.4s ease' }} />
               </div>
             </div>
+
+            {/* ── Afternoon rescope trigger ── */}
+            {!isNight && currentMins >= 13 * 60 && currentMins < 18 * 60 && total > 0 && pct < 30 && !rescopeDismissed && rescopeMessages.length === 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(var(--rc),0.07)', border: '1px solid rgba(var(--rc),0.12)', borderRadius: 16, padding: '12px 14px', marginBottom: 10 }}>
+                <button onClick={openRescope} style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', padding: 0 }}>
+                  <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', lineHeight: 1.4 }}>
+                    today not going as planned? let&apos;s figure out what&apos;s still possible →
+                  </span>
+                </button>
+                <button onClick={dismissRescope} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--soft)', fontSize: 18, padding: '2px 4px', lineHeight: 1, flexShrink: 0, opacity: 0.6 }}>×</button>
+              </div>
+            )}
 
             {/* ── Celebration ── */}
             {celebrated && (
@@ -1818,7 +2044,7 @@ export default function TodayPage() {
                 </button>
                 {habitsOpen && (
                   <div style={{ padding: '0 16px 14px' }}>
-                    {habits.map(h => {
+                    {habits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow)).map(h => {
                       const ic = ICONS[h.icon_idx] ?? ICONS[0]
                       const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
                       return (
@@ -1852,9 +2078,14 @@ export default function TodayPage() {
               </div>
             )}
             {loaded && (() => {
+              const SECTION_ORDER: Record<SectionId, number> = { morning: 0, main: 1, evening: 2 }
               const flatCards = sections
                 .flatMap(s => s.cards.map(c => ({ ...c, sectionId: s.id as SectionId })))
-                .sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
+                .sort((a, b) => {
+                  const so = SECTION_ORDER[a.sectionId] - SECTION_ORDER[b.sectionId]
+                  if (so !== 0) return so
+                  return (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0)
+                })
               const mainCardIds = sections.find(s => s.id === 'main')?.cards.map(c => c.id) ?? []
               const undoneFlat = flatCards.filter(c => !c.done)
               const editing = !!editingId
@@ -1882,8 +2113,16 @@ export default function TodayPage() {
                         const pMins = i > 0 ? (timeToMinutes(flatCards[i - 1].time) ?? 0) : -Infinity
                         const showNow = !nowInserted && !card.done && cMins >= currentMins && pMins < currentMins
                         if (showNow) nowInserted = true
+                        const prevSection = i > 0 ? flatCards[i - 1].sectionId : null
+                        const showSectionLabel = card.sectionId !== prevSection && (card.sectionId === 'morning' || card.sectionId === 'evening')
+                        const sectionLabel = card.sectionId === 'morning' ? 'morning' : 'evening'
                         return (
                           <Fragment key={card.id}>
+                            {showSectionLabel && (
+                              <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.45, padding: i === 0 ? '2px 0 6px' : '12px 0 6px' }}>
+                                {sectionLabel}
+                              </div>
+                            )}
                             {showNow && <NowLine currentMins={currentMins} />}
                             {card.routine ? (
                               <ScheduleCard card={card as Card} editing={editing}
@@ -1909,6 +2148,12 @@ export default function TodayPage() {
                                 onSaveRename={saveInlineRename}
                               />
                             )}
+                            {nudge?.completedId === card.id && (
+                              <div key={`nudge-${card.id}`} style={{ fontSize: 11, color: 'var(--soft)', padding: '0 2px 6px', opacity: 0, animation: 'nudgeFade 4s ease forwards', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+                                <style>{`@keyframes nudgeFade{0%{opacity:0}10%{opacity:0.65}80%{opacity:0.65}100%{opacity:0}}`}</style>
+                                up next → {nudge.nextLabel}
+                              </div>
+                            )}
                           </Fragment>
                         )
                       })}
@@ -1924,7 +2169,7 @@ export default function TodayPage() {
             {/* Generate my day — only on today */}
             <div style={{ marginTop: 8, marginBottom: 22 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 10px' }}>
-                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>generate my day</span>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>brew my day</span>
                 <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
               </div>
 
@@ -1938,22 +2183,42 @@ export default function TodayPage() {
                 </div>
               ) : (
                 <>
-                  {(() => {
-                    const zone = energy ? floatToEnergy(energyToFloat(energy)) : null
-                    const sel  = zone ? ENERGY_OPTS.find(o => o.level === zone) : null
-                    return (
-                      <div style={{ marginBottom: 10 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                          <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>energy</span>
-                          {sel && <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: sel.color, fontWeight: 300 }}>{sel.label}</span>}
-                        </div>
-                        <EnergySlider value={energy} onChange={setEnergy} />
-                      </div>
-                    )
-                  })()}
-                  <textarea value={genDesc} onChange={e => setGenDesc(e.target.value)} placeholder="anything else to add?" rows={2} autoCapitalize="none" enterKeyHint="send" style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', fontSize: 16, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.6, fontFamily: 'DM Sans, sans-serif', marginBottom: 8 }} />
+                  {/* Energy pills */}
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>how&apos;s your energy?</div>
+                    <div style={{ display: 'flex', gap: 7 }}>
+                      {(['low', 'okay', 'good', 'great'] as const).map(lvl => {
+                        const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
+                        const labels: Record<string, string> = { low: 'low', okay: 'okay', good: 'good', great: 'great' }
+                        const active = brewEnergy === lvl
+                        return (
+                          <button key={lvl} onClick={() => setBrewEnergy(lvl)}
+                            style={{ flex: 1, padding: '8px 4px', borderRadius: 12, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'transparent', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', opacity: active ? 1 : 0.65 }}>
+                            {labels[lvl]}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Optional fields */}
+                  <div style={{ marginBottom: 8 }}>
+                    <input
+                      value={brewCommitments} onChange={e => setBrewCommitments(e.target.value)}
+                      placeholder="any fixed commitments? (optional)"
+                      autoCapitalize="none"
+                      style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box', marginBottom: 8 }}
+                    />
+                    <input
+                      value={brewCarryover} onChange={e => setBrewCarryover(e.target.value)}
+                      placeholder="carrying over from yesterday? (optional)"
+                      autoCapitalize="none"
+                      style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box' }}
+                    />
+                  </div>
+
                   {planReview ? (
-                    <div style={{ background: 'rgba(var(--rc),0.08)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 16, padding: '16px 18px', marginBottom: 8 }}>
+                    <div style={{ background: 'rgba(var(--rc),0.08)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 16, padding: '16px 18px', marginBottom: 8, marginTop: 8 }}>
                       <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', lineHeight: 1.55, margin: '0 0 14px' }}>
                         {planReview.warning}
                       </p>
@@ -1972,7 +2237,8 @@ export default function TodayPage() {
                       </div>
                     </div>
                   ) : (
-                    <button onClick={generateSchedule} disabled={generating || reviewing} style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: (generating || reviewing) ? 'not-allowed' : 'pointer', opacity: (generating || reviewing) ? 0.55 : 1, transition: 'opacity 0.2s' }}>
+                    <button onClick={generateSchedule} disabled={!brewEnergy || generating || reviewing}
+                      style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: (!brewEnergy || generating || reviewing) ? 'not-allowed' : 'pointer', opacity: (!brewEnergy || generating || reviewing) ? 0.55 : 1, transition: 'opacity 0.2s', marginTop: 8 }}>
                       brew my day
                     </button>
                   )}
@@ -2031,6 +2297,127 @@ export default function TodayPage() {
               <button onClick={() => setRescheduleOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
               <button onClick={rescheduleFrom} disabled={!rescheduleDraft} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: rescheduleDraft ? 'pointer' : 'not-allowed', opacity: rescheduleDraft ? 1 : 0.5 }}>reschedule</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {rescopeOpen && (
+        <div onClick={e => { if (e.target === e.currentTarget) setRescopeOpen(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+          <div style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 28px)`, width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', animation: 'slideUp 0.25s ease both' }}>
+            {/* header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', fontStyle: 'italic', fontWeight: 300, margin: 0 }}>afternoon check-in</h3>
+              <button onClick={() => setRescopeOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--soft)', fontSize: 20, lineHeight: 1, padding: '2px 4px', opacity: 0.6 }}>×</button>
+            </div>
+
+            {/* ── Setup steps ── */}
+            {rescopeMessages.length === 0 && !rescoping && (
+              <>
+                {/* Step 0 — task overview */}
+                {rescopeStep === 0 && (() => {
+                  const allCards  = sections.flatMap(s => s.cards)
+                  const completed = allCards.filter(c => c.done)
+                  const pending   = allCards.filter(c => !c.done)
+                  return (
+                    <>
+                      <p style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 14 }}>today so far</p>
+                      {completed.length > 0 && (
+                        <div style={{ marginBottom: 12 }}>
+                          {completed.map(c => (
+                            <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0' }}>
+                              <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--sage-d)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                              <span style={{ fontSize: 14, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', textDecoration: 'line-through', textDecorationColor: 'rgba(var(--rc),0.3)' }}>{c.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {pending.length > 0 && (
+                        <div style={{ marginBottom: 20 }}>
+                          {pending.map(c => (
+                            <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0' }}>
+                              <div style={{ width: 14, height: 14, borderRadius: '50%', border: '1.5px solid rgba(var(--rc),0.25)', flexShrink: 0 }} />
+                              <span style={{ fontSize: 14, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>{c.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {completed.length === 0 && pending.length === 0 && (
+                        <p style={{ fontSize: 14, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', marginBottom: 20, fontStyle: 'italic' }}>no tasks scheduled yet today</p>
+                      )}
+                      <button onClick={() => setRescopeStep(1)} style={{ width: '100%', padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, cursor: 'pointer' }}>next →</button>
+                    </>
+                  )
+                })()}
+
+                {/* Step 1 — energy */}
+                {rescopeStep === 1 && (
+                  <>
+                    <p style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 18 }}>how are you feeling?</p>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 24 }}>
+                      {(['drained','low','okay','good'] as const).map(v => (
+                        <button key={v} onClick={() => setRescopeEnergy(v)} style={{ padding: '9px 16px', borderRadius: 20, border: 'none', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, background: rescopeEnergy === v ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(var(--rc),0.1)', color: rescopeEnergy === v ? 'white' : 'var(--soft)', transition: 'all 0.15s' }}>
+                          {v === 'good' ? 'pretty good' : v}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => setRescopeStep(0)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>← back</button>
+                      <button onClick={() => setRescopeStep(2)} disabled={!rescopeEnergy} style={{ flex: 2, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, cursor: rescopeEnergy ? 'pointer' : 'not-allowed', opacity: rescopeEnergy ? 1 : 0.45 }}>next →</button>
+                    </div>
+                  </>
+                )}
+
+                {/* Step 2 — note + submit */}
+                {rescopeStep === 2 && (
+                  <>
+                    <p style={{ fontSize: 11, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>anything else going on?</p>
+                    <textarea
+                      value={rescopeNote} onChange={e => setRescopeNote(e.target.value)}
+                      placeholder="optional — meetings, energy dips, distractions..."
+                      rows={3} autoCapitalize="sentences"
+                      style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', fontSize: 15, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.6, fontFamily: 'DM Sans, sans-serif', marginBottom: 16, boxSizing: 'border-box' }}
+                    />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => setRescopeStep(1)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>← back</button>
+                      <button onClick={submitRescope} style={{ flex: 2, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, cursor: 'pointer' }}>help me rescope →</button>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {/* ── Loading ── */}
+            {rescoping && rescopeMessages.length === 0 && (
+              <div style={{ textAlign: 'center', padding: '28px 0' }}>
+                <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
+                <Sparkles size={24} color="var(--rose)" style={{ display: 'block', margin: '0 auto 12px', animation: 'sparkle-pulse 1.6s ease-in-out infinite' }} />
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: 0 }}>thinking...</p>
+              </div>
+            )}
+
+            {/* ── Chat ── */}
+            {rescopeMessages.length > 0 && (
+              <>
+                <div style={{ marginBottom: 20 }}>
+                  {rescopeMessages.filter(m => m.role === 'assistant').map((m, i) => (
+                    <p key={i} style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--plum)', lineHeight: 1.65, margin: '0 0 16px' }}>{m.content}</p>
+                  ))}
+                  {rescopeMessages.filter(m => m.role === 'user').slice(1).map((m, i) => (
+                    <p key={`u${i}`} style={{ fontSize: 13, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', textAlign: 'right', margin: '0 0 8px', lineHeight: 1.5 }}>{m.content}</p>
+                  ))}
+                  {rescoping && <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--soft)', margin: '8px 0 0', opacity: 0.6 }}>...</p>}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <textarea
+                    value={rescopeFollowup} onChange={e => setRescopeFollowup(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendRescopeFollowup() } }}
+                    placeholder="follow up..." rows={2} autoCapitalize="sentences"
+                    style={{ flex: 1, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '10px 13px', fontSize: 15, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.5, fontFamily: 'DM Sans, sans-serif' }}
+                  />
+                  <button onClick={sendRescopeFollowup} disabled={!rescopeFollowup.trim() || rescoping} style={{ padding: '0 16px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: rescopeFollowup.trim() && !rescoping ? 'pointer' : 'not-allowed', opacity: rescopeFollowup.trim() && !rescoping ? 1 : 0.45, flexShrink: 0 }}>send</button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

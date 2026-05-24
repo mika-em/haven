@@ -49,10 +49,6 @@ export async function middleware(request: NextRequest) {
   // Accessible when authenticated or not
   if (pathname.startsWith('/routines')) return response
 
-  // Redirect new authenticated users to onboarding if not yet onboarded
-  // (onboarding itself must be reachable when authenticated)
-  if (pathname.startsWith('/onboarding')) return response
-
   // All other routes require auth
   if (!session) {
     return NextResponse.redirect(new URL('/login', request.url))

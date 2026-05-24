@@ -412,8 +412,8 @@ function ProfilePageContent() {
             </div>
           </div>
 
-          {/* ── Routines ── */}
-          <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 18 }}>routines</div>
+          {/* ── Rituals ── */}
+          <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 18 }}>rituals</div>
 
           <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 22, opacity: 0.8 }}>
             changes take effect immediately. your routine loads fresh each day, ready to check off.

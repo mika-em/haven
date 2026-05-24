@@ -10,7 +10,8 @@ export interface Card {
   iconIdx: number
   done: boolean
   highlight: boolean
-  routine?: boolean  // true = part of standing routine template
+  routine?: boolean     // true = part of standing routine template
+  affirmation?: string  // optional personal mantra shown on the routine card
 }
 
 export function formatDur(min: number): string {
