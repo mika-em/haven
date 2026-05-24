@@ -14,7 +14,7 @@ Return { "warning": null, "canMoveToTomorrow": false } if the plan looks reasona
 Return a warning (1–2 warm sentences, like a thoughtful friend raising an eyebrow — no bullet points, no em-dashes, no lecture, under 40 words) and set canMoveToTomorrow appropriately if any of:
 
 TIME-BASED (use currentHour — takes priority over content-based checks):
-- currentHour >= 20 and there are ANY tasks → canMoveToTomorrow: true. Copy: "these might be tomorrow tasks 🌙"
+- currentHour >= 20 and there are ANY tasks → canMoveToTomorrow: true. Copy: "these might be tomorrow tasks"
 - currentHour >= 15 and more than 2 tasks total → canMoveToTomorrow: true. Copy: "that's a lot for the afternoon — maybe move some to tomorrow?"
 
 CONTENT-BASED:

@@ -1587,6 +1587,9 @@ export default function TodayPage() {
 
         // Only replace the main section — morning and evening routines are NEVER touched
         setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: mainCards } : s))
+        setBrewCommitments('')
+        setBrewCarryover('')
+        setQuickTasks([])
         showToast('schedule generated')
       }
     } catch { showToast('could not generate — check your API key') }

@@ -222,6 +222,7 @@ function WeeklyPromptCard({
   const COUNTER_AT   = 400
   const HISTORY_PAGE = 8
 
+  const [open,     setOpen]     = useState(false)
   const [response, setResponse] = useState('')
   const [savedVis, setSavedVis] = useState(false)
   const [history,  setHistory]  = useState<{ week_start: string; prompt_text: string; response: string }[]>([])
@@ -268,35 +269,47 @@ function WeeklyPromptCard({
   return (
     <>
       <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid var(--blush-mid)', borderRadius: 20, padding: '16px 20px', marginBottom: 10 }}>
-        <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>this week</div>
-        <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', lineHeight: 1.55, margin: '0 0 14px' }}>{prompt}</p>
-        <textarea
-          value={response}
-          onChange={e => handleChange(e.target.value)}
-          placeholder="write something..."
-          rows={3}
-          style={{
-            width: '100%', boxSizing: 'border-box',
-            background: 'rgba(61,40,48,0.04)',
-            border: '1px solid var(--line)',
-            borderRadius: 12,
-            padding: '10px 12px',
-            fontFamily: 'DM Sans, sans-serif',
-            fontSize: 14,
-            color: 'var(--mauve)',
-            lineHeight: 1.6,
-            resize: 'none',
-            outline: 'none',
-          }}
-        />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 5, minHeight: 16 }}>
-          <span style={{ fontSize: 11, color: 'var(--soft)', opacity: savedVis ? 1 : 0, transition: 'opacity 0.5s', fontFamily: 'DM Sans, sans-serif' }}>saved</span>
-          {response.length >= COUNTER_AT && (
-            <span style={{ fontSize: 11, fontFamily: 'DM Sans, sans-serif', color: response.length > MAX - 30 ? '#b85868' : 'var(--soft)' }}>
-              {MAX - response.length}
-            </span>
-          )}
-        </div>
+        <button
+          onClick={() => setOpen(o => !o)}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+        >
+          <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)' }}>this week</div>
+          <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" style={{ opacity: 0.5, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s', flexShrink: 0 }}>
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+        <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', lineHeight: 1.55, margin: open ? '10px 0 14px' : '10px 0 0' }}>{prompt}</p>
+        {open && (
+          <>
+            <textarea
+              value={response}
+              onChange={e => handleChange(e.target.value)}
+              placeholder="write something..."
+              rows={3}
+              style={{
+                width: '100%', boxSizing: 'border-box',
+                background: 'rgba(61,40,48,0.04)',
+                border: '1px solid var(--line)',
+                borderRadius: 12,
+                padding: '10px 12px',
+                fontFamily: 'DM Sans, sans-serif',
+                fontSize: 14,
+                color: 'var(--mauve)',
+                lineHeight: 1.6,
+                resize: 'none',
+                outline: 'none',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 5, minHeight: 16 }}>
+              <span style={{ fontSize: 11, color: 'var(--soft)', opacity: savedVis ? 1 : 0, transition: 'opacity 0.5s', fontFamily: 'DM Sans, sans-serif' }}>saved</span>
+              {response.length >= COUNTER_AT && (
+                <span style={{ fontSize: 11, fontFamily: 'DM Sans, sans-serif', color: response.length > MAX - 30 ? '#b85868' : 'var(--soft)' }}>
+                  {MAX - response.length}
+                </span>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {history.length > 0 && (
@@ -704,6 +717,72 @@ function GrowthSummaryCard({ habitsDone, habitsTotal, winsCount, intentsCount, o
   habits: Habit[]; habitComps: HabitComp[]
   tenure: import('@/lib/tenure').TenureTier; daysSinceJoined: number
 }) {
+  const contextMsg = useMemo(() => {
+    if (tenure === 'new') {
+      if (daysSinceJoined <= 3) return 'welcome — just showing up is the whole thing right now'
+      if (daysSinceJoined <= 7) return `day ${daysSinceJoined} in — every habit you log here is a brick`
+      return 'end of week one — the rhythm you build now will stick'
+    }
+
+    const today = localDateStr()
+    const monday = getMondayOfWeek()
+    const dow = new Date().getDay()
+    const daysSinceMonday = dow === 0 ? 6 : dow - 1
+    const daysElapsed = daysSinceMonday + 1
+    const seed = parseInt(today.replace(/-/g, '')) % 1000
+
+    const weekDone = habitComps.filter(c => {
+      if (c.date < monday || c.date > today) return false
+      const h = habits.find(h => h.id === c.habit_id)
+      return h != null && c.count >= h.target
+    }).length
+    const totalPossible = habits.length * daysElapsed
+    const weekPct = totalPossible > 0 ? weekDone / totalPossible : 0
+
+    type Msg = { text: string; priority: number }
+    const candidates: Msg[] = []
+
+    if (tenure === 'established') {
+      const MILESTONES = [7, 14, 21, 30, 60, 90, 100, 180, 365]
+      for (const h of habits) {
+        const streak = calcStreak(h.id, h.target, habitComps)
+        for (const milestone of MILESTONES) {
+          const daysAway = milestone - streak
+          if (daysAway > 0 && daysAway <= 2) {
+            candidates.push({
+              text: `you're ${daysAway} day${daysAway === 1 ? '' : 's'} away from your ${milestone}d streak on ${h.name}`,
+              priority: 0,
+            })
+          }
+        }
+      }
+    }
+
+    if (winsCount === 0 && daysSinceMonday >= 3) {
+      candidates.push({ text: "haven't logged wins yet — what went well?", priority: 1 })
+    }
+
+    let habitMsg = ''
+    if (tenure === 'building') {
+      if (weekPct >= 0.8)      habitMsg = 'strong start — you\'re building something real'
+      else if (weekPct >= 0.5) habitMsg = 'finding your rhythm — keep going'
+      else if (weekPct > 0)    habitMsg = 'still finding your rhythm — that\'s fine'
+      else                     habitMsg = 'this week is still ahead of you'
+    } else {
+      if (weekPct >= 0.8)      habitMsg = 'strong week — you showed up when it counted'
+      else if (weekPct >= 0.5) habitMsg = 'solid progress — consistency builds over time'
+      else if (weekPct > 0)    habitMsg = 'gentle week — every small step still counts'
+      else                     habitMsg = 'this week is still ahead of you'
+    }
+    if (winsCount >= 3) habitMsg += ` — and ${winsCount} wins logged`
+    candidates.push({ text: habitMsg, priority: 2 })
+
+    candidates.sort((a, b) => a.priority - b.priority)
+    const top = candidates[0].priority
+    const pool = candidates.filter(c => c.priority === top)
+    return pool[seed % pool.length].text
+  }, [habits, habitComps, winsCount, tenure, daysSinceJoined])
+
   if (habitsTotal === 0) {
     return (
       <div style={{
@@ -735,75 +814,6 @@ function GrowthSummaryCard({ habitsDone, habitsTotal, winsCount, intentsCount, o
     { value: `${winsCount}`,                 label: 'wins this week', ratio: Math.min(winsCount / 5, 1),                      color: 'rgba(200,168,112,0.9)' },
     { value: `${intentsCount}`,              label: 'intentions',     ratio: Math.min(intentsCount / 3, 1),                   color: 'rgba(108,78,138,0.72)' },
   ]
-
-  const contextMsg = useMemo(() => {
-    // New users (< 14 days) — no history exists, show day-count framing only
-    if (tenure === 'new') {
-      if (daysSinceJoined <= 3) return 'welcome — just showing up is the whole thing right now'
-      if (daysSinceJoined <= 7) return `day ${daysSinceJoined} in — every habit you log here is a brick`
-      return 'end of week one — the rhythm you build now will stick'
-    }
-
-    const today = localDateStr()
-    const monday = getMondayOfWeek()
-    const dow = new Date().getDay()
-    const daysSinceMonday = dow === 0 ? 6 : dow - 1
-    const daysElapsed = daysSinceMonday + 1
-    const seed = parseInt(today.replace(/-/g, '')) % 1000
-
-    const weekDone = habitComps.filter(c => {
-      if (c.date < monday || c.date > today) return false
-      const h = habits.find(h => h.id === c.habit_id)
-      return h != null && c.count >= h.target
-    }).length
-    const totalPossible = habits.length * daysElapsed
-    const weekPct = totalPossible > 0 ? weekDone / totalPossible : 0
-
-    type Msg = { text: string; priority: number }
-    const candidates: Msg[] = []
-
-    // Streak milestones only for established users (building users don't have long streaks yet)
-    if (tenure === 'established') {
-      const MILESTONES = [7, 14, 21, 30, 60, 90, 100, 180, 365]
-      for (const h of habits) {
-        const streak = calcStreak(h.id, h.target, habitComps)
-        for (const milestone of MILESTONES) {
-          const daysAway = milestone - streak
-          if (daysAway > 0 && daysAway <= 2) {
-            candidates.push({
-              text: `you're ${daysAway} day${daysAway === 1 ? '' : 's'} away from your ${milestone}d streak on ${h.name}`,
-              priority: 0,
-            })
-          }
-        }
-      }
-    }
-
-    if (winsCount === 0 && daysSinceMonday >= 3) {
-      candidates.push({ text: "haven't logged wins yet — what went well?", priority: 1 })
-    }
-
-    let habitMsg = ''
-    if (tenure === 'building') {
-      // Softer language for building tier — no "gentle week" framing
-      if (weekPct >= 0.8)      habitMsg = 'strong start — you\'re building something real'
-      else if (weekPct >= 0.5) habitMsg = 'finding your rhythm — keep going'
-      else if (weekPct > 0)    habitMsg = 'still finding your rhythm — that\'s fine'
-      else                     habitMsg = 'this week is still ahead of you'
-    } else {
-      if (weekPct >= 0.8)      habitMsg = 'strong week — you showed up when it counted'
-      else if (weekPct >= 0.5) habitMsg = 'solid progress — consistency builds over time'
-      else if (weekPct > 0)    habitMsg = 'gentle week — every small step still counts'
-      else                     habitMsg = 'this week is still ahead of you'
-    }
-    if (winsCount >= 3) habitMsg += ` — and ${winsCount} wins logged`
-    candidates.push({ text: habitMsg, priority: 2 })
-
-    candidates.sort((a, b) => a.priority - b.priority)
-    const top = candidates[0].priority
-    const pool = candidates.filter(c => c.priority === top)
-    return pool[seed % pool.length].text
-  }, [habits, habitComps, winsCount, tenure, daysSinceJoined])
 
   return (
     <div style={{
@@ -1790,16 +1800,6 @@ export default function GrowPage() {
               tenure={tenure}
               daysSinceJoined={daysSinceJoined}
             />
-            <Link href="/lock-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(135deg, rgba(var(--mc),0.08), rgba(var(--pc),0.12))', backdropFilter: 'blur(12px)', border: '1px solid rgba(var(--mc),0.12)', borderRadius: 20, padding: '14px 18px', marginBottom: 18, textDecoration: 'none' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ fontSize: 18, opacity: 0.8 }}>✦</span>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>the great lock in</div>
-                  <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 1 }}>goals · bridge · identity votes</div>
-                </div>
-              </div>
-              <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            </Link>
           </>}
 
           {/* ── Evening reflection shortcut — night only ── */}
