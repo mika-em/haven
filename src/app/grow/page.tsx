@@ -1522,7 +1522,7 @@ export default function GrowPage() {
 
           {/* ── Habits ── */}
           <SectionHeader
-            title="habits"
+            title="rituals"
             washi="var(--sage)"
             action={
               <button onClick={() => setHabitModal({ type: 'add' })} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
@@ -1550,8 +1550,8 @@ export default function GrowPage() {
                     return (
                       <div key={habit.id} style={{
                         background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18,
-                        padding: '14px 10px 12px', display: 'flex', flexDirection: 'column',
-                        alignItems: 'center', gap: 5, position: 'relative',
+                        padding: '16px 12px 14px', display: 'flex', flexDirection: 'column',
+                        alignItems: 'center', gap: 6, position: 'relative',
                         border: `1px solid ${done ? 'rgba(138,175,142,0.35)' : 'transparent'}`,
                         transition: 'border-color 0.3s',
                       }}>
@@ -1564,7 +1564,7 @@ export default function GrowPage() {
                           onToggle={() => handleHabitToggle(habit)}
                           hasSparkle={sparkleHabitId === habit.id} sparkleKey={sparkleKey}
                         />
-                        <div style={{ fontSize: 12, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.18s', maxWidth: '100%', wordBreak: 'break-word' }}>
+                        <div style={{ fontSize: 12, fontWeight: 400, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.25s', maxWidth: '100%', wordBreak: 'break-word' }}>
                           {habit.name}
                         </div>
                         {isWeekly && habit.days_of_week && (
@@ -1573,7 +1573,7 @@ export default function GrowPage() {
                           </div>
                         )}
                         <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
-                          {streak > 0 && <span style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.6 }}>✦ {streak}d</span>}
+                          {streak > 0 && <span style={{ fontSize: 8, color: 'var(--soft)', opacity: 0.4 }}>✦ {streak}d</span>}
                           {habit.time_of_day && habit.time_of_day !== 'anytime' && (
                             <span style={{ fontSize: 8, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.4 }}>{habit.time_of_day}</span>
                           )}
@@ -1596,7 +1596,7 @@ export default function GrowPage() {
               </>
             )
           })()}
-          <DashedAddBtn label="+ add habit" onClick={() => setHabitModal({ type: 'add' })} />
+          <DashedAddBtn label="+ add ritual" onClick={() => setHabitModal({ type: 'add' })} />
 
           {/* ── Intentions — day only ── */}
           {/* ── Intentions / Learn / Reading — day only ── */}

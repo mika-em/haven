@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import BottomNav from '@/components/layout/BottomNav'
 import TopNav from '@/components/layout/TopNav'
-import { getColorTheme, setColorTheme, type ColorTheme } from '@/lib/theme'
+import { getColorTheme, setColorTheme, getTheme, setTheme, type ColorTheme, type Theme } from '@/lib/theme'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import {
@@ -12,27 +12,32 @@ import {
   formatDur, formatTimeDisplay, toPickerTime, fromPickerTime,
   insertCardSorted, minutesToTime, timeToMinutes,
   DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE,
-  readRoutines, saveRoutines, localDateStr,
+  saveRoutines, localDateStr,
 } from '@/lib/schedule'
 import { ICONS } from '@/lib/icons'
 import { tryCreateClient } from '@/lib/supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { requestAndSubscribe, getExistingSubscription, unsubscribeFromPush, notificationPermission } from '@/lib/push'
-import { useDailyContext } from '@/lib/dailyContext'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const DEFAULT_EVENING_CUTOFF = 21 * 60 + 30
 const TODAY = localDateStr()
 
 const AVATAR_GRADIENTS = [
-  'linear-gradient(135deg, #c47880, #8a5868)',  // rose / mauve  (default)
-  'linear-gradient(135deg, #e8c0a0, #c07840)',  // peach / amber
-  'linear-gradient(135deg, #7ab8a0, #3a8068)',  // sage / teal
-  'linear-gradient(135deg, #a8c8e8, #4870b0)',  // sky / blue
-  'linear-gradient(135deg, #a888d0, #604898)',  // lavender / plum
-  'linear-gradient(135deg, #f0a8a8, #c07070)',  // blush / coral
-  'linear-gradient(135deg, #a8c888, #608048)',  // moss / green
-  'linear-gradient(135deg, #8898b8, #3a5070)',  // storm / slate
+  'linear-gradient(135deg, #c47880, #8a5868)',
+  'linear-gradient(135deg, #e8c0a0, #c07840)',
+  'linear-gradient(135deg, #7ab8a0, #3a8068)',
+  'linear-gradient(135deg, #a8c8e8, #4870b0)',
+  'linear-gradient(135deg, #a888d0, #604898)',
+  'linear-gradient(135deg, #f0a8a8, #c07070)',
+  'linear-gradient(135deg, #a8c888, #608048)',
+  'linear-gradient(135deg, #8898b8, #3a5070)',
+]
+
+const COLOR_THEMES: { id: ColorTheme; label: string; swatch: string }[] = [
+  { id: 'haven', label: 'haven', swatch: '#c47880' },
+  { id: 'sage',  label: 'sage',  swatch: '#6b9e78' },
+  { id: 'ocean', label: 'ocean', swatch: '#4a8eb0' },
+  { id: 'bloom', label: 'bloom', swatch: '#9878c8' },
 ]
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -41,161 +46,9 @@ type RoutineModal =
   | { type: 'edit'; section: 'morning' | 'evening'; card: Card }
   | null
 
-interface DayEntry {
-  date: string
-  energy: string | null
-  intention: string | null
-  tasksDone: number
-  tasksTotal: number
-  morningDone: boolean
-  eveningDone: boolean
-}
-
-interface WeekStat {
-  date: string
-  intention: string | null
-  energy: string | null
-  tasksDone: number
-  tasksTotal: number
-}
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
-
 function initials(email: string) { return email.split('@')[0].slice(0, 2).toUpperCase() }
-
-
-function fmtDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00')
-  const days   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
-  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-  return `${days[d.getDay()]} ${months[d.getMonth()]} ${d.getDate()}`
-}
-
-const ENERGY_LABEL: Record<string, string> = { high: 'high', medium: 'mid', low: 'low' }
-
-// ── Mood / Energy chart ───────────────────────────────────────────────────────
-
-const MOOD_VAL: Record<string, number> = { rough: 1, low: 2, okay: 3, good: 4, great: 5 }
-const ENERGY_VAL: Record<string, number> = { low: 1, medium: 2, high: 3 }
-
-function MoodEnergyChart({ data }: { data: { date: string; mood: string | null; energy: string | null }[] }) {
-  const [range, setRange] = useState<7 | 14 | 30>(14)
-
-  if (!data.length) return null
-
-  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - range + 1)
-  const cutoffStr = cutoff.toISOString().split('T')[0]
-  const slice = data.filter(d => d.date >= cutoffStr)
-  if (!slice.length) return null
-
-  const W = 320, H = 90, PAD = { l: 6, r: 6, t: 8, b: 20 }
-  const innerW = W - PAD.l - PAD.r
-  const innerH = H - PAD.t - PAD.b
-  const n = slice.length
-
-  function xPos(i: number) { return PAD.l + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW) }
-  function yMood(v: number | null) { return v == null ? null : PAD.t + innerH - ((v - 1) / 4) * innerH }
-  function yEnergy(v: number | null) { return v == null ? null : PAD.t + innerH - ((v - 1) / 2) * innerH }
-
-  function makePath(pts: { x: number; y: number }[]) {
-    if (!pts.length) return ''
-    return pts.reduce((acc, p, i) => {
-      if (i === 0) return `M${p.x},${p.y}`
-      const prev = pts[i - 1]
-      const mx = (prev.x + p.x) / 2
-      return `${acc} C${mx},${prev.y} ${mx},${p.y} ${p.x},${p.y}`
-    }, '')
-  }
-
-  const moodPts  = slice.map((d, i) => { const y = yMood(d.mood ? (MOOD_VAL[d.mood] ?? null) : null); return y != null ? { x: xPos(i), y } : null }).filter(Boolean) as { x: number; y: number }[]
-  const energyPts = slice.map((d, i) => { const y = yEnergy(d.energy ? (ENERGY_VAL[d.energy] ?? null) : null); return y != null ? { x: xPos(i), y } : null }).filter(Boolean) as { x: number; y: number }[]
-
-  const moodPath   = makePath(moodPts)
-  const energyPath = makePath(energyPts)
-
-  // x-axis date labels — show first, mid, last
-  const labelIdxs = n <= 3 ? slice.map((_, i) => i) : [0, Math.floor((n - 1) / 2), n - 1]
-  function shortDate(ds: string) {
-    const d = new Date(ds + 'T12:00:00')
-    return `${d.getMonth() + 1}/${d.getDate()}`
-  }
-
-  return (
-    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 18px 18px', marginBottom: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>mood & energy</div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          {([7, 14, 30] as const).map(r => (
-            <button key={r} onClick={() => setRange(r)} style={{
-              padding: '3px 8px', borderRadius: 8, border: `1px solid ${range === r ? 'var(--rose)' : 'var(--line)'}`,
-              background: range === r ? 'rgba(var(--rc),0.12)' : 'transparent',
-              fontSize: 9, fontWeight: range === r ? 700 : 500, color: range === r ? 'var(--rose)' : 'var(--soft)',
-              cursor: 'pointer', fontFamily: 'DM Sans, sans-serif',
-            }}>{r}d</button>
-          ))}
-        </div>
-      </div>
-
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ overflow: 'visible' }}>
-        {/* Grid lines */}
-        {[0, 0.5, 1].map(f => (
-          <line key={f} x1={PAD.l} y1={PAD.t + innerH * (1 - f)} x2={W - PAD.r} y2={PAD.t + innerH * (1 - f)}
-            stroke="rgba(var(--rc),0.08)" strokeWidth={1} />
-        ))}
-
-        {/* Energy path */}
-        {energyPath && <path d={energyPath} fill="none" stroke="rgba(168,187,160,0.55)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
-        {energyPts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={2.5} fill="rgba(168,187,160,0.8)" />)}
-
-        {/* Mood path */}
-        {moodPath && <path d={moodPath} fill="none" stroke="rgba(var(--rc),0.7)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
-        {moodPts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={2.5} fill="var(--rose)" />)}
-
-        {/* Date labels */}
-        {labelIdxs.map(i => (
-          <text key={i} x={xPos(i)} y={H - 4} textAnchor="middle" fontSize={7.5} fill="rgba(var(--mc),0.45)" fontFamily="DM Sans, sans-serif">
-            {shortDate(slice[i].date)}
-          </text>
-        ))}
-      </svg>
-
-      {/* Legend */}
-      <div style={{ display: 'flex', gap: 14, marginTop: 8, justifyContent: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <div style={{ width: 16, height: 2, borderRadius: 2, background: 'rgba(var(--rc),0.7)' }} />
-          <span style={{ fontSize: 9, color: 'var(--soft)' }}>mood</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <div style={{ width: 16, height: 2, borderRadius: 2, background: 'rgba(168,187,160,0.55)' }} />
-          <span style={{ fontSize: 9, color: 'var(--soft)' }}>energy</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Section divider ───────────────────────────────────────────────────────────
-function SectionLabel({ eyebrow, title, accent, collapsed, onToggle }: { eyebrow: string; title: React.ReactNode; accent?: string; collapsed?: boolean; onToggle?: () => void }) {
-  void accent
-  return (
-    <button
-      onClick={onToggle}
-      disabled={!onToggle}
-      style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', width: '100%', background: 'none', border: 'none', padding: 0, cursor: onToggle ? 'pointer' : 'default', textAlign: 'left', marginBottom: 18 }}
-    >
-      <div>
-        <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 4 }}>{eyebrow}</div>
-        <div style={{ fontFamily: 'Cormorant Garamond,serif', fontSize: 22, fontWeight: 300, color: 'var(--plum)', lineHeight: 1.2 }}>{title}</div>
-      </div>
-      {onToggle && (
-        <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.4, marginTop: 6, flexShrink: 0, transform: collapsed ? 'rotate(-90deg)' : 'none', transition: 'transform 0.18s' }}>
-          <polyline points="6 9 12 15 18 9"/>
-        </svg>
-      )}
-    </button>
-  )
-}
 
 // ── Routine card editor modal ─────────────────────────────────────────────────
 function RoutineCardModal({ modal, onClose, onSave }: {
@@ -312,38 +165,6 @@ function RoutineSection({ title, cards, onAdd, onEdit, onDelete, onReorder }: {
   )
 }
 
-// ── Day log card ──────────────────────────────────────────────────────────────
-function DayCard({ entry }: { entry: DayEntry }) {
-  const pct = entry.tasksTotal > 0 ? Math.round(entry.tasksDone / entry.tasksTotal * 100) : 0
-  return (
-    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: entry.intention ? 5 : 0 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--plum)', flex: 1 }}>{fmtDate(entry.date)}</span>
-        {entry.energy && <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.8 }}>{ENERGY_LABEL[entry.energy] ?? entry.energy}</span>}
-        {entry.morningDone && (
-          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(var(--bc),0.3)', color: 'var(--rose)', padding: '2px 7px', borderRadius: 6 }}>am ✓</span>
-        )}
-        {entry.eveningDone && (
-          <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', background: 'rgba(var(--pc),0.25)', color: 'var(--mauve)', padding: '2px 7px', borderRadius: 6 }}>pm ✓</span>
-        )}
-        {entry.tasksTotal > 0 && (
-          <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500, flexShrink: 0 }}>{entry.tasksDone}/{entry.tasksTotal}</span>
-        )}
-      </div>
-      {entry.intention && (
-        <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', fontFamily: 'Cormorant Garamond,serif', opacity: 0.8, lineHeight: 1.4 }}>
-          {entry.intention.length > 80 ? entry.intention.slice(0, 80) + '…' : entry.intention}
-        </div>
-      )}
-      {entry.tasksTotal > 0 && (
-        <div style={{ marginTop: 7, height: 2, borderRadius: 2, background: 'rgba(var(--rc),0.1)', overflow: 'hidden' }}>
-          <div style={{ height: '100%', borderRadius: 2, background: 'linear-gradient(90deg,var(--blush),var(--rose))', width: `${pct}%`, transition: 'width 0.3s' }} />
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function ProfilePage() {
   return <Suspense><ProfilePageContent /></Suspense>
@@ -352,62 +173,40 @@ export default function ProfilePage() {
 function ProfilePageContent() {
   const searchParams = useSearchParams()
   const backHref = searchParams.get('from') ?? '/today'
-  const { affirmation } = useDailyContext()
 
-  const [email,         setEmail]         = useState('')
-  const [displayName,   setDisplayName]   = useState('')
-  const [editingName,   setEditingName]   = useState(false)
+  const [email,              setEmail]              = useState('')
+  const [displayName,        setDisplayName]        = useState('')
+  const [editingName,        setEditingName]        = useState(false)
   const [avatarIcon,         setAvatarIcon]         = useState<number | null>(null)
   const [avatarGradient,     setAvatarGradient]     = useState(0)
   const [avatarIconDraft,    setAvatarIconDraft]    = useState<number | null>(null)
   const [avatarGradientDraft, setAvatarGradientDraft] = useState(0)
   const [showAvatarPicker,   setShowAvatarPicker]   = useState(false)
   const [avatarHovered,      setAvatarHovered]      = useState(false)
-  const [todayWake,     setTodayWake]     = useState('')
-  const [morning,       setMorning]       = useState<Card[]>(DEFAULT_MORNING_ROUTINE)
-  const [evening,       setEvening]       = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
-  const [eveningCutoff, setEveningCutoff] = useState(DEFAULT_EVENING_CUTOFF)
-  const [dayLog,        setDayLog]        = useState<DayEntry[]>([])
-  const [moodData,      setMoodData]      = useState<{ date: string; mood: string | null; energy: string | null }[]>([])
-  const [weekStats,     setWeekStats]     = useState<WeekStat[]>([])
-  const [routineModal,  setRoutineModal]  = useState<RoutineModal>(null)
-  const [saved,         setSaved]         = useState(false)
-  const [historyReady,  setHistoryReady]  = useState(false)
+  const [todayWake,          setTodayWake]          = useState('')
+  const [morning,            setMorning]            = useState<Card[]>(DEFAULT_MORNING_ROUTINE)
+  const [evening,            setEvening]            = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
+  const [eveningCutoff,      setEveningCutoff]      = useState(DEFAULT_EVENING_CUTOFF)
+  const [routineModal,       setRoutineModal]       = useState<RoutineModal>(null)
+  const [saved,              setSaved]              = useState(false)
+  const [theme,              setThemeState]         = useState<Theme>('system')
+  const [colorTheme,         setColorThemeState]    = useState<ColorTheme>('haven')
 
-  const [currentMins] = useState(() => { const now = new Date(); return now.getHours() * 60 + now.getMinutes() })
-  const isNight = currentMins < 360 || currentMins >= 1260
-
-  // Collapsible sections
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  function toggleSection(id: string) {
-    setCollapsed(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
-  }
-
-  // Notifications
-  const [notifEnabled,  setNotifEnabled]  = useState(false)
-  const [notifLoading,  setNotifLoading]  = useState(false)
-  const [notifStatus,   setNotifStatus]   = useState<'idle' | 'saving' | 'saved' | 'denied' | 'unsupported'>('idle')
-
-  const sbRef     = useRef<SupabaseClient | null>(null)
-  const uidRef    = useRef<string | null>(null)
+  const sbRef      = useRef<SupabaseClient | null>(null)
+  const uidRef     = useRef<string | null>(null)
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     boot()
-    // Check existing push subscription state on mount
-    const perm = notificationPermission()
-    if (perm === 'unsupported') { setNotifStatus('unsupported'); return }
-    if (perm === 'denied') { setNotifStatus('denied'); return }
-    getExistingSubscription().then(sub => {
-      if (sub) setNotifEnabled(true)
-    })
+    setThemeState(getTheme())
+    setColorThemeState(getColorTheme())
   }, [])
 
   async function boot() {
     const sb = tryCreateClient()
-    if (!sb) { setHistoryReady(true); return }
+    if (!sb) return
     const { data: { user } } = await sb.auth.getUser()
-    if (!user) { setHistoryReady(true); return }
+    if (!user) return
     sbRef.current = sb; uidRef.current = user.id
     setEmail(user.email ?? '')
     setDisplayName(user.user_metadata?.full_name ?? user.user_metadata?.name ?? '')
@@ -416,84 +215,25 @@ function ProfilePageContent() {
     const ag = user.user_metadata?.avatar_gradient
     if (typeof ag === 'number') setAvatarGradient(ag)
 
-    // Load user settings (Supabase-first) + push subscription remind_at
     const { data: cfg } = await sb.from('user_settings')
       .select('morning_routine,evening_routine,evening_cutoff')
       .eq('user_id', user.id)
       .maybeSingle()
-
     if (cfg) {
       if (Array.isArray(cfg.morning_routine)) setMorning(cfg.morning_routine)
       if (Array.isArray(cfg.evening_routine)) setEvening(cfg.evening_routine)
       if (typeof cfg.evening_cutoff === 'number') setEveningCutoff(cfg.evening_cutoff)
     }
 
-    // Load mood/energy for chart (last 30 days)
-    const { data: ciData } = await sb.from('check_ins')
-      .select('date,mood,energy')
-      .eq('user_id', user.id)
-      .gte('date', (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })())
-      .order('date')
-    if (ciData) setMoodData(ciData as { date: string; mood: string | null; energy: string | null }[])
-
-    // Load day log — past dates only, with at least some content
-    // Load today's wake time
     const { data: todaySchedule } = await sb.from('schedules')
       .select('wake_time').eq('user_id', user.id).eq('date', TODAY).maybeSingle()
     if (todaySchedule?.wake_time) setTodayWake(todaySchedule.wake_time as string)
+  }
 
-    const { data: schedules } = await sb.from('schedules')
-      .select('date,energy,intention,sections')
-      .eq('user_id', user.id)
-      .lte('date', TODAY)
-      .order('date', { ascending: false })
-      .limit(90)
-    if (schedules) {
-      setDayLog((schedules as { date: string; energy: string | null; intention: string | null; sections: { id: string; cards: { done: boolean }[] }[] | null }[])
-        .map(r => {
-          const secs = r.sections ?? []
-          const allCards = secs.flatMap(s => s.cards ?? [])
-          return {
-            date: r.date,
-            energy: r.energy,
-            intention: r.intention,
-            tasksDone: allCards.filter(c => c.done).length,
-            tasksTotal: allCards.length,
-            morningDone: (secs.find(s => s.id === 'morning')?.cards ?? []).every(c => c.done) &&
-                         (secs.find(s => s.id === 'morning')?.cards ?? []).length > 0,
-            eveningDone: (secs.find(s => s.id === 'evening')?.cards ?? []).every(c => c.done) &&
-                         (secs.find(s => s.id === 'evening')?.cards ?? []).length > 0,
-          }
-        })
-        .filter(e => e.tasksDone > 0 || e.energy || e.intention))
-    }
-
-    // Load week-in-review data (past 7 days)
-    const weekStart = (() => {
-      const d = new Date(); d.setDate(d.getDate() - 6)
-      return d.toISOString().split('T')[0]
-    })()
-    const { data: weekData } = await sb.from('schedules')
-      .select('date, intention, energy, sections')
-      .eq('user_id', user.id)
-      .gte('date', weekStart)
-      .order('date', { ascending: false })
-    if (weekData) {
-      setWeekStats((weekData as { date: string; intention: string | null; energy: string | null; sections: unknown }[])
-        .map(r => {
-          const secs = (r.sections as { id: string; cards: { done: boolean }[] }[] | null) ?? []
-          const allCards = secs.flatMap(s => s.cards ?? [])
-          return {
-            date: r.date,
-            intention: r.intention,
-            energy: r.energy,
-            tasksDone: allCards.filter(c => c.done).length,
-            tasksTotal: allCards.length,
-          }
-        }))
-    }
-
-    setHistoryReady(true)
+  function flashSaved() {
+    setSaved(true)
+    if (savedTimer.current) clearTimeout(savedTimer.current)
+    savedTimer.current = setTimeout(() => setSaved(false), 1800)
   }
 
   async function saveAvatar() {
@@ -510,12 +250,6 @@ function ProfilePageContent() {
     if (!sbRef.current) return
     await sbRef.current.auth.updateUser({ data: { full_name: displayName.trim() } })
     flashSaved()
-  }
-
-  function flashSaved() {
-    setSaved(true)
-    if (savedTimer.current) clearTimeout(savedTimer.current)
-    savedTimer.current = setTimeout(() => setSaved(false), 1800)
   }
 
   async function persistSettings(m: Card[], e: Card[], ec?: number) {
@@ -562,36 +296,24 @@ function ProfilePageContent() {
     persistSettings(newM, newE)
   }
 
-  async function handleNotifToggle() {
-    if (notifLoading) return
-    setNotifLoading(true)
-    try {
-      if (notifEnabled) {
-        await unsubscribeFromPush()
-        await fetch('/api/push/subscribe', { method: 'DELETE' })
-        setNotifEnabled(false)
-        setNotifStatus('idle')
-      } else {
-        const sub = await requestAndSubscribe()
-        if (!sub) {
-          setNotifStatus(Notification.permission === 'denied' ? 'denied' : 'idle')
-          return
-        }
-        const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
-        setNotifStatus('saving')
-        await fetch('/api/push/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ subscription: json }),
-        })
-        setNotifEnabled(true)
-        setNotifStatus('saved')
-        setTimeout(() => setNotifStatus('idle'), 2000)
-      }
-    } finally {
-      setNotifLoading(false)
-    }
+  function handleTheme(t: Theme) {
+    setThemeState(t)
+    setTheme(t)
   }
+
+  function handleColorTheme(c: ColorTheme) {
+    setColorThemeState(c)
+    setColorTheme(c)
+  }
+
+  const segBtn = (active: boolean): React.CSSProperties => ({
+    flex: 1, padding: '7px 0', border: 'none', borderRadius: 9, cursor: 'pointer',
+    fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: active ? 700 : 500,
+    background: active ? 'var(--surface-hi)' : 'transparent',
+    color: active ? 'var(--plum)' : 'var(--soft)',
+    boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+    transition: 'all 0.15s',
+  })
 
   return (
     <>
@@ -651,82 +373,48 @@ function ProfilePageContent() {
             </div>
           </div>
 
-          {/* ── Affirmation ── */}
-          {affirmation && (
-            <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
-              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'rgba(var(--mc),0.50)', letterSpacing: '0.3px' }}>
-                {affirmation}
-              </div>
-            </div>
-          )}
+          {/* ── Appearance ── */}
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 28 }}>
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 16 }}>appearance</div>
 
-          {/* ── Week in review ── */}
-          {weekStats.length > 0 && (
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 16 }}>this week</div>
-
-              {/* 7-day completion grid */}
-              <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
-                {weekStats.map(day => {
-                  const pct = day.tasksTotal > 0 ? day.tasksDone / day.tasksTotal : 0
-                  const d = new Date(day.date + 'T00:00:00')
-                  const dayLabel = ['su','mo','tu','we','th','fr','sa'][d.getDay()]
-                  return (
-                    <div key={day.date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                      <div style={{ width: '100%', aspectRatio: '1', borderRadius: 8, background: pct > 0.8 ? 'var(--sage)' : pct > 0.5 ? 'var(--rose)' : pct > 0 ? 'rgba(200,168,112,0.55)' : 'rgba(var(--rc),0.08)' }} />
-                      <span style={{ fontSize: 8, color: 'var(--soft)', opacity: 0.6, fontFamily: 'DM Sans, sans-serif' }}>{dayLabel}</span>
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* Summary stats */}
-              <div style={{ display: 'flex', gap: 8 }}>
-                {[
-                  { label: 'avg tasks done', value: weekStats.length ? `${Math.round(weekStats.reduce((s, d) => s + (d.tasksTotal > 0 ? d.tasksDone / d.tasksTotal : 0), 0) / weekStats.length * 100)}%` : '—' },
-                  { label: 'days with intention', value: `${weekStats.filter(d => d.intention).length}` },
-                  { label: 'energy logged', value: `${weekStats.filter(d => d.energy).length}d` },
-                ].map(stat => (
-                  <div key={stat.label} style={{ flex: 1, background: 'rgba(var(--rc),0.08)', borderRadius: 12, padding: '10px 12px', border: '1px solid rgba(var(--rc),0.1)' }}>
-                    <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 22, color: 'var(--plum)', fontWeight: 300 }}>{stat.value}</div>
-                    <div style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.7, fontFamily: 'DM Sans, sans-serif', marginTop: 2, lineHeight: 1.3 }}>{stat.label}</div>
-                  </div>
+            {/* Mode */}
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8, opacity: 0.7 }}>mode</div>
+              <div style={{ display: 'flex', gap: 4, background: 'rgba(var(--rc),0.07)', borderRadius: 12, padding: 4 }}>
+                {(['system', 'light', 'dark'] as Theme[]).map(t => (
+                  <button key={t} onClick={() => handleTheme(t)} style={segBtn(theme === t)}>
+                    {t === 'system' ? 'auto' : t}
+                  </button>
                 ))}
               </div>
             </div>
-          )}
 
-          {/* ── Mood / Energy chart ── */}
-          {moodData.length > 0 && <MoodEnergyChart data={moodData} />}
-
-          {/* ── Night message ── */}
-          {isNight && (
-            <div style={{ textAlign: 'center', padding: '4px 0 24px' }}>
-              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--soft)', opacity: 0.65, lineHeight: 1.6 }}>
-                rest now — your routines will be here tomorrow
+            {/* Color */}
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 10, opacity: 0.7 }}>color</div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                {COLOR_THEMES.map(ct => (
+                  <button
+                    key={ct.id}
+                    onClick={() => handleColorTheme(ct.id)}
+                    style={{
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
+                      background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', borderRadius: 10,
+                      outline: colorTheme === ct.id ? `2px solid ${ct.swatch}` : '2px solid transparent',
+                      outlineOffset: 1, transition: 'outline-color 0.15s',
+                    }}
+                  >
+                    <div style={{ width: 26, height: 26, borderRadius: '50%', background: ct.swatch }} />
+                    <span style={{ fontSize: 9, fontWeight: colorTheme === ct.id ? 700 : 400, color: colorTheme === ct.id ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.3px' }}>{ct.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          )}
-
-          {/* ── Day log, Routines, Appearance, Notifications — day only ── */}
-          {!isNight && <>
-
-          {/* ── Day log history ── */}
-          <SectionLabel eyebrow="history" title={<>your <em style={{ color: 'var(--mauve)' }}>day log</em></>} collapsed={collapsed.has('history')} onToggle={() => toggleSection('history')} />
-
-          {!collapsed.has('history') && (!historyReady ? (
-            <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6 }}>loading…</p>
-          ) : dayLog.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7 }}>
-              no days logged yet — your history will appear here once you start checking off tasks and logging energy.
-            </p>
-          ) : dayLog.map(entry => (
-            <DayCard key={entry.date} entry={entry} />
-          )))}
+          </div>
 
           {/* ── Routines ── */}
-          <SectionLabel eyebrow="my routines" title="morning & evening" collapsed={collapsed.has('routines')} onToggle={() => toggleSection('routines')} />
-          {!collapsed.has('routines') && <>
+          <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 18 }}>routines</div>
+
           <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 22, opacity: 0.8 }}>
             changes take effect immediately. your routine loads fresh each day, ready to check off.
           </p>
@@ -786,100 +474,6 @@ function ProfilePageContent() {
               />
             </div>
           </div>
-          </>}
-
-          {/* ── Appearance ── */}
-          <div style={{ marginBottom: 32 }}>
-            <SectionLabel eyebrow="appearance" title="theme & colour" collapsed={collapsed.has('appearance')} onToggle={() => toggleSection('appearance')} />
-            {!collapsed.has('appearance') && <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '16px 18px' }}>
-              {(() => {
-                const themes: { id: ColorTheme; label: string; color: string; desc: string }[] = [
-                  { id: 'haven', label: 'haven',  color: '#C47880', desc: 'rose & mauve' },
-                  { id: 'sage',  label: 'sage',   color: '#6B9E78', desc: 'earthy greens' },
-                  { id: 'ocean', label: 'ocean',  color: '#4A8EB0', desc: 'blue & teal' },
-                  { id: 'bloom', label: 'bloom',  color: '#9878C8', desc: 'lavender & plum' },
-                ]
-                const [active, setActive] = [getColorTheme(), (c: ColorTheme) => { setColorTheme(c); window.location.reload() }]
-                return (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    {themes.map(t => (
-                      <button
-                        key={t.id}
-                        onClick={() => setActive(t.id)}
-                        style={{
-                          background: active === t.id ? `${t.color}22` : 'transparent',
-                          border: `1.5px solid ${active === t.id ? t.color : 'var(--line)'}`,
-                          borderRadius: 12, padding: '10px 12px', cursor: 'pointer',
-                          textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10,
-                          transition: 'all 0.15s',
-                        }}
-                      >
-                        <div style={{ width: 18, height: 18, borderRadius: '50%', background: t.color, flexShrink: 0 }} />
-                        <div>
-                          <div style={{ fontSize: 12, fontWeight: 600, color: active === t.id ? t.color : 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>{t.label}</div>
-                          <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 1 }}>{t.desc}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )
-              })()}
-            </div>}
-          </div>
-
-          {/* ── Notifications ── */}
-          {notifStatus !== 'unsupported' && (
-            <div style={{ marginBottom: 32 }}>
-              <SectionLabel eyebrow="reminders" title={<>daily <em style={{ color: 'var(--mauve)' }}>notifications</em></>} collapsed={collapsed.has('reminders')} onToggle={() => toggleSection('reminders')} />
-              {!collapsed.has('reminders') && <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '14px 16px' }}>
-                {notifStatus === 'denied' ? (
-                  <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.5, margin: 0 }}>
-                    notifications are blocked in your browser. go to browser settings → site permissions to allow them.
-                  </p>
-                ) : (
-                  <>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--soft)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.7 }}>
-                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                      </svg>
-                      <span style={{ fontSize: 12, color: 'var(--soft)', flex: 1 }}>daily habit reminder</span>
-                      <button
-                        onClick={handleNotifToggle}
-                        disabled={notifLoading}
-                        style={{
-                          width: 44, height: 24, borderRadius: 12, border: 'none', padding: 2,
-                          background: notifEnabled ? 'var(--rose)' : 'rgba(var(--rc),0.2)',
-                          cursor: notifLoading ? 'not-allowed' : 'pointer',
-                          transition: 'background 0.2s', display: 'flex', alignItems: 'center',
-                          flexShrink: 0, opacity: notifLoading ? 0.6 : 1,
-                        }}
-                      >
-                        <div style={{
-                          width: 20, height: 20, borderRadius: '50%', background: 'white',
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                          transform: notifEnabled ? 'translateX(20px)' : 'translateX(0)',
-                          transition: 'transform 0.2s',
-                        }} />
-                      </button>
-                    </div>
-                    {notifStatus === 'saving' && (
-                      <p style={{ fontSize: 11, color: 'var(--soft)', margin: '8px 0 0', opacity: 0.7 }}>saving…</p>
-                    )}
-                    {notifStatus === 'saved' && (
-                      <p style={{ fontSize: 11, color: 'var(--sage-d)', margin: '8px 0 0' }}>✓ notifications enabled</p>
-                    )}
-                    {!notifEnabled && notifStatus === 'idle' && (
-                      <p style={{ fontSize: 11, color: 'var(--soft)', margin: '8px 0 0', opacity: 0.6, lineHeight: 1.5 }}>
-                        get a daily push at 8 AM to check your habits — works even when the app is closed
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>}
-            </div>
-          )}
-
-          </>} {/* end !isNight */}
 
         </main>
       </div>
@@ -895,7 +489,6 @@ function ProfilePageContent() {
           onClose={() => setShowAvatarPicker(false)}
           onSave={saveAvatar}
         >
-          {/* Gradient swatches */}
           <div style={{ marginBottom: 18 }}>
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>color</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -914,7 +507,6 @@ function ProfilePageContent() {
             </div>
           </div>
 
-          {/* Icon picker */}
           <div>
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>icon</div>
             <IconPicker selected={avatarIconDraft ?? -1} onSelect={idx => setAvatarIconDraft(idx)} />

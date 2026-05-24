@@ -44,18 +44,32 @@ export async function POST(request: NextRequest) {
   let description: string
   let energy: string
   let startAfter: string
+  let tasks:      string[] = []
+  let priorities: string[] = []
 
   try {
-    const body = await request.json()
-    description = body.description?.trim()
+    const body  = await request.json()
+    description = body.description?.trim() ?? ''
     energy      = body.energy      ?? 'medium'
     startAfter  = body.startAfter  ?? '9:00'
-    if (!description) throw new Error('missing description')
+    tasks       = Array.isArray(body.tasks)      ? body.tasks      : []
+    priorities  = Array.isArray(body.priorities) ? body.priorities : []
+    if (!description && !tasks.length && !priorities.length) throw new Error('missing context')
   } catch {
     return NextResponse.json({ error: 'invalid request body' }, { status: 400 })
   }
 
   try {
+    const prioritiesList = priorities.map((p, i) => `${i + 1}. ${p}`).join('\n')
+    const tasksList      = tasks.map(t => `- ${t}`).join('\n')
+    const userContent    = [
+      `Energy level today: ${energy}`,
+      `Morning routine ends at: ${startAfter} — schedule all tasks AFTER this time`,
+      priorities.length ? `\nTop priorities:\n${prioritiesList}` : '',
+      tasks.length      ? `\nTasks to get done:\n${tasksList}`   : '',
+      description       ? `\nAdditional context: ${description}` : '',
+    ].filter(Boolean).join('\n')
+
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 1500,
@@ -63,7 +77,7 @@ export async function POST(request: NextRequest) {
       messages: [
         {
           role: 'user',
-          content: `Energy level today: ${energy}\nMorning routine ends at: ${startAfter} — schedule all tasks AFTER this time\n\nMy day: ${description}`,
+          content: userContent,
         },
       ],
     })

@@ -78,9 +78,9 @@ body {
 /* System dark — suppressed when user explicitly chose light */
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) {
-    --cream:       #1A1410;   /* dark espresso */
-    --blush:       #3C2820;
-    --blush-mid:   #4A3428;
+    --cream:       #1E1610;   /* warm espresso amber */
+    --blush:       #3E2A1E;
+    --blush-mid:   #4C3628;
     --rose:        #D49070;   /* warm terracotta */
     --mauve:       #C09080;
     --plum:        #F5EDE4;   /* light parchment text */
@@ -90,10 +90,10 @@ body {
     --gold:        #C8A860;
     --soft:        #B89080;
     --line:        rgba(184,116,96,0.18);
-    --glass:       rgba(28,20,16,0.92);
-    --nav-bg:      rgba(18,12,8,0.97);
-    --surface:     rgba(24,17,13,0.99);
-    --surface-hi:  rgba(28,21,17,1);
+    --glass:       rgba(36,24,14,0.93);
+    --nav-bg:      rgba(22,14,8,0.97);
+    --surface:     rgba(30,19,12,0.99);
+    --surface-hi:  rgba(34,22,13,1);
     --field:       rgba(255,255,255,0.06);
     --rc: 212, 144, 112;
     --pc: 155, 168, 196;
@@ -110,15 +110,15 @@ body {
       radial-gradient(ellipse at 85% 85%, rgba(100,130,80,0.12) 0%, transparent 55%),
       radial-gradient(ellipse at 72% 12%, rgba(120,80,50,0.10) 0%, transparent 45%),
       radial-gradient(ellipse at 28% 88%, rgba(80,70,60,0.08) 0%, transparent 45%),
-      #1A1410;
+      #1E1610;
   }
 }
 
 /* Manual dark override — works even when system is in light mode */
 html[data-theme="dark"] {
-  --cream:       #1A1410;
-  --blush:       #3C2820;
-  --blush-mid:   #4A3428;
+  --cream:       #1E1610;
+  --blush:       #3E2A1E;
+  --blush-mid:   #4C3628;
   --rose:        #D49070;
   --mauve:       #C09080;
   --plum:        #F5EDE4;
@@ -128,10 +128,10 @@ html[data-theme="dark"] {
   --gold:        #C8A860;
   --soft:        #B89080;
   --line:        rgba(184,116,96,0.18);
-  --glass:       rgba(28,20,16,0.92);
-  --nav-bg:      rgba(18,12,8,0.97);
-  --surface:     rgba(24,17,13,0.99);
-  --surface-hi:  rgba(28,21,17,1);
+  --glass:       rgba(36,24,14,0.93);
+  --nav-bg:      rgba(22,14,8,0.97);
+  --surface:     rgba(30,19,12,0.99);
+  --surface-hi:  rgba(34,22,13,1);
   --field:       rgba(255,255,255,0.06);
   --rc: 212, 144, 112;
   --pc: 155, 168, 196;
@@ -148,7 +148,7 @@ html[data-theme="dark"] .bg-haven {
     radial-gradient(ellipse at 85% 85%, rgba(100,130,80,0.12) 0%, transparent 55%),
     radial-gradient(ellipse at 72% 12%, rgba(120,80,50,0.10) 0%, transparent 45%),
     radial-gradient(ellipse at 28% 88%, rgba(80,70,60,0.08) 0%, transparent 45%),
-    #1A1410;
+    #1E1610;
 }
 
 /* ── Color themes ────────────────────────────────────────────────────────── */
@@ -320,7 +320,7 @@ button, a, [role="button"] {
   max-width: 430px;
   margin: 0 auto;
   padding: calc(env(safe-area-inset-top, 0px) + 80px) 22px 0;
-  animation: pageFadeIn 0.22s ease-out both;
+  animation: pageFadeIn 0.38s ease-out both;
 }
 
 @keyframes pageFadeIn {
@@ -367,7 +367,7 @@ button, a, [role="button"] {
 }
 
 .page-enter {
-  animation: pageEnter 0.3s ease both;
+  animation: pageEnter 0.45s ease both;
 }
 
 
