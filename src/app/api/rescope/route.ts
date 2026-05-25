@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getTenureContext, type TenureTier } from '@/lib/tenure'
+import { COACHING_CONTEXT } from '@/lib/coaching'
 
 const client = new Anthropic()
 
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     const message = await client.messages.create({
       model:      'claude-sonnet-4-6',
       max_tokens: 400,
-      system:     SYSTEM + getTenureContext(tenure, daysSinceJoined),
+      system:     SYSTEM + COACHING_CONTEXT + getTenureContext(tenure, daysSinceJoined),
       messages,
     })
     const text = message.content[0].type === 'text' ? message.content[0].text : ''

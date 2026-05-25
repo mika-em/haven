@@ -9,6 +9,7 @@ import WheelChart from '@/components/ui/WheelChart'
 import { type CheckIn, type WheelEntry, type WheelArea, MOOD_STYLE, WHEEL_AREAS, wheelAverage } from '@/lib/self'
 import { localDateStr } from '@/lib/schedule'
 import { tryCreateClient } from '@/lib/supabase'
+import { useDailyContext } from '@/lib/dailyContext'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -353,11 +354,250 @@ function WheelInsights({ entries }: { entries: WheelEntry[] }) {
   )
 }
 
+// ── Energy data types ─────────────────────────────────────────────────────────
+
+type EnergyRow = { date: string; energy?: string | null; energy_evening?: string | null }
+
+const ENERGY_NUM: Record<string, number> = { low: 1, okay: 2, medium: 2, good: 3, high: 3, great: 4 }
+const ENERGY_COLOR: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: '#C86878' }
+const ENERGY_LABEL: Record<number, string> = { 1: 'low', 2: 'okay', 3: 'good', 4: 'great' }
+
+// ── Energy chart (SVG, 8-week morning energy) ─────────────────────────────────
+
+function EnergyChart({ rows }: { rows: EnergyRow[] }) {
+  const VW = 300, VH = 68, PAD_X = 6, PAD_Y = 8
+
+  // Only rows with a morning energy reading
+  const points = rows
+    .filter(r => r.energy && ENERGY_NUM[r.energy] !== undefined)
+    .map(r => ({ date: r.date, val: ENERGY_NUM[r.energy!] }))
+
+  if (points.length === 0) {
+    return (
+      <div style={{ background: 'var(--glass)', borderRadius: 16, padding: '20px 16px', textAlign: 'center' }}>
+        <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--mauve)', margin: 0, opacity: 0.7 }}>
+          energy from morning setup will appear here
+        </p>
+      </div>
+    )
+  }
+
+  const earliest = new Date(points[0].date + 'T12:00:00').getTime()
+  const latest   = new Date(points[points.length - 1].date + 'T12:00:00').getTime()
+  const span     = Math.max(latest - earliest, 86_400_000)
+
+  function xOf(date: string) {
+    const t = new Date(date + 'T12:00:00').getTime()
+    return PAD_X + ((t - earliest) / span) * (VW - PAD_X * 2)
+  }
+  function yOf(val: number) {
+    return VH - PAD_Y - ((val - 1) / 3) * (VH - PAD_Y * 2)
+  }
+
+  const polyPts = points.map(p => `${xOf(p.date).toFixed(1)},${yOf(p.val).toFixed(1)}`).join(' ')
+
+  // Week boundary ticks (Monday dates within range)
+  const weekTicks: string[] = []
+  const cursor = new Date(points[0].date + 'T12:00:00')
+  // advance to next Monday
+  cursor.setDate(cursor.getDate() + ((8 - cursor.getDay()) % 7 || 7))
+  while (cursor.getTime() <= latest) {
+    weekTicks.push(cursor.toISOString().split('T')[0])
+    cursor.setDate(cursor.getDate() + 7)
+  }
+
+  const lastPt = points[points.length - 1]
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${VW} ${VH}`} style={{ width: '100%', overflow: 'visible', display: 'block' }}>
+        {/* Y-axis grid lines */}
+        {[1, 2, 3, 4].map(v => (
+          <line key={v} x1={PAD_X} x2={VW - PAD_X} y1={yOf(v)} y2={yOf(v)}
+            stroke="rgba(var(--rc),0.07)" strokeWidth="1" />
+        ))}
+        {/* Week boundary ticks */}
+        {weekTicks.map(d => (
+          <line key={d} x1={xOf(d)} x2={xOf(d)} y1={PAD_Y} y2={VH - PAD_Y}
+            stroke="rgba(var(--rc),0.1)" strokeWidth="1" strokeDasharray="2 3" />
+        ))}
+        {/* Connecting line */}
+        <polyline points={polyPts}
+          fill="none" stroke="rgba(var(--rc),0.25)" strokeWidth="1.5"
+          strokeLinecap="round" strokeLinejoin="round" />
+        {/* Dots */}
+        {points.map((p, i) => (
+          <circle key={i} cx={xOf(p.date)} cy={yOf(p.val)} r="3.5"
+            fill={ENERGY_COLOR[ENERGY_LABEL[p.val]] ?? 'var(--soft)'}
+            opacity="0.85" />
+        ))}
+        {/* Latest value label */}
+        <text x={xOf(lastPt.date) + 6} y={yOf(lastPt.val) + 4}
+          fontSize="9" fill="var(--soft)" fontFamily="DM Sans,sans-serif" opacity="0.6">
+          {ENERGY_LABEL[lastPt.val]}
+        </text>
+      </svg>
+
+      {/* Y-axis labels */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, paddingLeft: PAD_X, paddingRight: PAD_X }}>
+        {weekTicks.slice(0, 6).map(d => {
+          const dt = new Date(d + 'T12:00:00')
+          return (
+            <span key={d} style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.45, fontFamily: 'DM Sans, sans-serif' }}>
+              {dt.toLocaleDateString('en', { month: 'short', day: 'numeric' })}
+            </span>
+          )
+        })}
+      </div>
+
+      {/* Legend */}
+      <div style={{ display: 'flex', gap: 12, marginTop: 10, flexWrap: 'wrap' }}>
+        {(['low', 'okay', 'good', 'great'] as const).map(lvl => (
+          <div key={lvl} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <div style={{ width: 7, height: 7, borderRadius: '50%', background: ENERGY_COLOR[lvl] }} />
+            <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>{lvl}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Energy insight card ───────────────────────────────────────────────────────
+
+const INSIGHT_TTL_MS = 7 * 24 * 60 * 60 * 1000  // 7 days
+
+function EnergyInsightCard({ rows, tenure, daysSinceJoined, userId }: {
+  rows: EnergyRow[]
+  tenure: string
+  daysSinceJoined: number
+  userId: string | null
+}) {
+  const [insight,  setInsight]  = useState<string | null>(null)
+  const [loading,  setLoading]  = useState(false)
+  const [loadedAt, setLoadedAt] = useState<number | null>(null)
+
+  // Cache key per user
+  const cacheKey = userId ? `haven-energy-insight-${userId}` : null
+
+  useEffect(() => {
+    if (!rows.length) return
+
+    // Try localStorage cache first
+    if (cacheKey) {
+      try {
+        const raw = localStorage.getItem(cacheKey)
+        if (raw) {
+          const cached = JSON.parse(raw) as { text: string; ts: number }
+          if (Date.now() - cached.ts < INSIGHT_TTL_MS) {
+            setInsight(cached.text)
+            setLoadedAt(cached.ts)
+            return
+          }
+        }
+      } catch { /* ignore */ }
+    }
+
+    // Also try user_settings (SSR-safe: rows loaded means SB is available)
+    fetchInsight()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows.length, userId])
+
+  async function fetchInsight() {
+    if (loading || !rows.length) return
+    setLoading(true)
+    try {
+      // Try user_settings cache first (cross-device)
+      const sb = tryCreateClient()
+      if (sb && userId) {
+        const { data: settings } = await sb.from('user_settings')
+          .select('energy_insight')
+          .eq('user_id', userId)
+          .maybeSingle()
+        const cached = settings?.energy_insight as { text: string; generated_at: string } | null
+        if (cached?.text && cached.generated_at) {
+          const age = Date.now() - new Date(cached.generated_at).getTime()
+          if (age < INSIGHT_TTL_MS) {
+            setInsight(cached.text)
+            setLoadedAt(new Date(cached.generated_at).getTime())
+            setLoading(false)
+            return
+          }
+        }
+      }
+
+      // Generate fresh insight
+      const res = await fetch('/api/energy-insights', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ schedules: rows, tenure, daysSinceJoined }),
+      })
+      const data = await res.json()
+      if (data.insight) {
+        const text: string = data.insight
+        const now = Date.now()
+        setInsight(text)
+        setLoadedAt(now)
+
+        // Persist in localStorage
+        if (cacheKey) {
+          localStorage.setItem(cacheKey, JSON.stringify({ text, ts: now }))
+        }
+        // Persist in user_settings
+        if (sb && userId) {
+          await sb.from('user_settings').upsert(
+            { user_id: userId, energy_insight: { text, generated_at: new Date(now).toISOString() } },
+            { onConflict: 'user_id' }
+          )
+        }
+      }
+    } catch { /* silent */ }
+    setLoading(false)
+  }
+
+  if (!rows.length) return null
+
+  return (
+    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid rgba(var(--mc),0.35)', borderRadius: 16, padding: '16px 18px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.7 }}>
+          energy patterns
+        </div>
+        {!loading && (
+          <button onClick={fetchInsight} style={{ fontSize: 9, fontWeight: 600, color: 'var(--soft)', background: 'none', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.5px', textTransform: 'uppercase', opacity: 0.55 }}>
+            refresh
+          </button>
+        )}
+      </div>
+      {loading ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--mauve)', opacity: 0.5, animation: 'sparkle-pulse 1.2s ease-in-out infinite' }} />
+          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--soft)', opacity: 0.6 }}>noticing patterns…</span>
+        </div>
+      ) : insight ? (
+        <>
+          <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--plum)', lineHeight: 1.6, margin: 0 }}>
+            {insight}
+          </p>
+          {loadedAt && (
+            <div style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.4, marginTop: 10, fontFamily: 'DM Sans, sans-serif' }}>
+              updated {new Date(loadedAt).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
+            </div>
+          )}
+        </>
+      ) : null}
+    </div>
+  )
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function TrendsPage() {
+  const { tenure, daysSinceJoined } = useDailyContext()
   const [checkIns,     setCheckIns]     = useState<CheckIn[]>([])
   const [wheelEntries, setWheelEntries] = useState<WheelEntry[]>([])
+  const [energyRows,   setEnergyRows]   = useState<EnergyRow[]>([])
+  const [userId,       setUserId]       = useState<string | null>(null)
 
   useEffect(() => {
     async function loadFromDb() {
@@ -365,8 +605,14 @@ export default function TrendsPage() {
       if (!sb) return
       const { data: { user } } = await sb.auth.getUser()
       if (!user) return
+      setUserId(user.id)
 
-      const [{ data: ciData }, { data: weData }] = await Promise.all([
+      const eightWeeksAgo = (() => {
+        const d = new Date(); d.setDate(d.getDate() - 56)
+        return d.toISOString().split('T')[0]
+      })()
+
+      const [{ data: ciData }, { data: weData }, { data: schedData }] = await Promise.all([
         sb.from('check_ins')
           .select('date, mood, energy, sleep, note, gratitudes')
           .eq('user_id', user.id)
@@ -377,6 +623,11 @@ export default function TrendsPage() {
           .eq('user_id', user.id)
           .order('date', { ascending: false })
           .limit(120),
+        sb.from('schedules')
+          .select('date, energy, energy_evening')
+          .eq('user_id', user.id)
+          .gte('date', eightWeeksAgo)
+          .order('date', { ascending: true }),
       ])
 
       if (ciData?.length) {
@@ -396,6 +647,13 @@ export default function TrendsPage() {
           date:   r.date as string,
           scores: r.scores as Record<WheelArea, number>,
           notes:  (r.notes as Record<WheelArea, string>) ?? {},
+        })))
+      }
+      if (schedData?.length) {
+        setEnergyRows(schedData.map((r: Record<string, unknown>) => ({
+          date:          r.date as string,
+          energy:        (r.energy as string) ?? null,
+          energy_evening:(r.energy_evening as string) ?? null,
         })))
       }
     }
@@ -435,6 +693,20 @@ export default function TrendsPage() {
             <MoodGrid checkIns={checkIns} />
           </div>
         )}
+
+        {/* ── Energy ── */}
+        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>morning energy — last 8 weeks</div>
+        <div style={{ background: 'var(--glass)', borderRadius: 20, padding: '16px 18px', marginBottom: 10 }}>
+          <EnergyChart rows={energyRows} />
+        </div>
+        <div style={{ marginBottom: 24 }}>
+          <EnergyInsightCard
+            rows={energyRows}
+            tenure={tenure}
+            daysSinceJoined={daysSinceJoined}
+            userId={userId}
+          />
+        </div>
 
         {/* ── Wheel insights ── */}
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>wheel of life</div>

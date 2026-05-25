@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getTenureContext, type TenureTier } from '@/lib/tenure'
+import { COACHING_CONTEXT } from '@/lib/coaching'
 
 const client = new Anthropic()
 
@@ -93,7 +94,7 @@ This is a hard day for the user. They are struggling and need gentleness.
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 1500,
-      system: SYSTEM + getTenureContext(tenure, daysSinceJoined) + hardDaySuffix,
+      system: SYSTEM + COACHING_CONTEXT + getTenureContext(tenure, daysSinceJoined) + hardDaySuffix,
       messages: [
         {
           role: 'user',

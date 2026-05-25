@@ -1108,6 +1108,7 @@ export default function TodayPage() {
   const [reflWentWell,         setReflWentWell]         = useState('')
   const [reflGratitudes,       setReflGratitudes]       = useState(['', '', ''])
   const [reflIntentionTomorrow,setReflIntentionTomorrow]= useState('')
+  const [reflEveningEnergy,    setReflEveningEnergy]    = useState<'low'|'okay'|'good'|'great'|null>(null)
   const [reflReflected,        setReflReflected]        = useState(false)
   const [reflReflecting,       setReflReflecting]       = useState(false)
 
@@ -1171,7 +1172,7 @@ export default function TodayPage() {
 
       const thirtyAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
       const [{ data }, { data: erYest }, { data: habitsData }, { data: compsData }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }] = await Promise.all([
-        sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('schedules').select('sections, energy, energy_evening, intention, tasks, priorities, wake_time, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
         sb.from('habit_completions').select('*').eq('user_id', user.id).gte('date', thirtyAgo),
@@ -1235,6 +1236,7 @@ export default function TodayPage() {
       if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
       if (Array.isArray(data.priorities)) setPriorities(data.priorities)
       if (data.affirmation) setAffirmation(data.affirmation)
+      if (data.energy_evening) setReflEveningEnergy(data.energy_evening as 'low'|'okay'|'good'|'great')
       if (data.energy === 'low' && !localStorage.getItem(`haven-hard-day-dismissed-${TODAY}`)) {
         setIsHardDay(true)
         localStorage.setItem(`haven-hard-day-${TODAY}`, '1')
@@ -1836,6 +1838,12 @@ export default function TodayPage() {
         gratitudes: reflGratitudes.map(g => g.trim()).filter(Boolean),
         intention_tomorrow: reflIntentionTomorrow.trim(),
       }, { onConflict: 'user_id,date' })
+      if (reflEveningEnergy) {
+        await sbRef.current.from('schedules').upsert(
+          { user_id: userIdRef.current, date: TODAY, energy_evening: reflEveningEnergy },
+          { onConflict: 'user_id,date' }
+        )
+      }
       // First save only — mirror "what went well" into the shared wins table
       if (isFirstSave && reflWentWell.trim()) {
         await sbRef.current.from('wins').insert({
@@ -1901,6 +1909,19 @@ export default function TodayPage() {
                 <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 14 }}>
                   {reflReflecting ? (
                     <>
+                      <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, marginBottom: 10 }}>how did your energy feel today overall?</div>
+                      <div style={{ display: 'flex', gap: 7, marginBottom: 20 }}>
+                        {(['low', 'okay', 'good', 'great'] as const).map(lvl => {
+                          const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
+                          const active = reflEveningEnergy === lvl
+                          return (
+                            <button key={lvl} onClick={() => setReflEveningEnergy(prev => prev === lvl ? null : lvl)}
+                              style={{ flex: 1, padding: '8px 4px', borderRadius: 12, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'transparent', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s' }}>
+                              {lvl}
+                            </button>
+                          )
+                        })}
+                      </div>
                       <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, marginBottom: 8 }}>what felt good</div>
                       <textarea value={reflWentWell} onChange={e => setReflWentWell(e.target.value)} placeholder="something you're proud of…" rows={3} autoCapitalize="sentences"
                         style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(var(--rc),0.1)', borderRadius: 0, padding: '6px 0 12px', fontSize: 16, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.7, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', boxSizing: 'border-box' } as React.CSSProperties} />
@@ -1937,6 +1958,11 @@ export default function TodayPage() {
                         </div>
                       )}
                       {reflIntentionTomorrow && <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', margin: '12px 0 0', opacity: 0.75 }}>tomorrow: {reflIntentionTomorrow}</p>}
+                      {reflEveningEnergy && (
+                        <p style={{ fontSize: 11, color: 'var(--soft)', margin: '10px 0 0', opacity: 0.55, fontFamily: 'DM Sans, sans-serif' }}>
+                          energy today: {reflEveningEnergy}
+                        </p>
+                      )}
                       <button onClick={() => { setReflReflecting(true) }} style={{ marginTop: 14, fontSize: 10, color: 'var(--soft)', background: 'none', border: '1px solid rgba(var(--rc),0.18)', borderRadius: 8, padding: '5px 14px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>edit</button>
                     </>
                   ) : (
