@@ -443,7 +443,7 @@ function MonthlyWordSection({ userId }: { userId: string | null }) {
   return (
     <div>
       <div style={{ ...cardStyle, padding: '20px 20px' }}>
-        <div style={labelStyle}>this month's word</div>
+        <div style={labelStyle}>this month&apos;s word</div>
 
         {currentWord && !editing ? (
           <div style={{ textAlign: 'center', padding: '10px 0 4px' }}>
