@@ -83,6 +83,15 @@ const READ_TYPE_STYLE: Record<ContentType, { label: string; color: string }> = {
   podcast: { label: 'podcast', color: 'rgba(var(--rc),0.9)' },
 }
 
+const WORK_BORDER_COLOR: Record<GrowCategory, string> = {
+  work: '#c9957a', personal: '#7a9e7e', health: '#5dcaa5', creative: '#9f8fba', other: '#b4b2a9',
+}
+const READ_BORDER_COLOR: Record<ContentType, string> = {
+  book: '#7f77dd', article: '#d85a30', course: '#ba7517', podcast: '#1d9e75',
+}
+
+interface MonthlyGoal { id: string; text: string; done: boolean }
+
 // ── Week helpers ──────────────────────────────────────────────────────────────
 
 function getMondayOfDate(dateStr: string): string {
@@ -480,18 +489,16 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone, onAdvance
   )
 
   if (isContent) {
-    const typeStyle    = READ_TYPE_STYLE[item.type as ContentType]
+    const borderColor  = READ_BORDER_COLOR[item.type as ContentType]
     const stageDisplay = CONTENT_STAGE_LABEL[stage] ?? CONTENT_STAGE_LABEL.done!
     return (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s' }}>
-        <div style={{ width: 7, height: 7, borderRadius: '50%', background: typeStyle.color, flexShrink: 0, marginTop: 6, opacity: 0.7 }} />
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s', borderLeft: `2px solid ${borderColor}` }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
             {item.label}
           </div>
           {item.note && <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2, lineHeight: 1.4 }}>{item.note}</div>}
           <div style={{ display: 'flex', gap: 5, marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', color: typeStyle.color, opacity: 0.8 }}>{typeStyle.label}</span>
             <Chip label={stageDisplay.label} bg={stageDisplay.bg} color={stageDisplay.color} onClick={onAdvanceStage} />
           </div>
         </div>
@@ -501,7 +508,7 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone, onAdvance
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s', borderLeft: `2px solid ${WORK_BORDER_COLOR[category as GrowCategory] ?? '#b4b2a9'}` }}>
       <div style={{ flexShrink: 0 }}><IconBubble iconIdx={item.iconIdx} size={28} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
@@ -1392,6 +1399,8 @@ function rowToItem(r: DbGrowRow): GrowItem {
 type GrowModal =
   | { type: 'add-learn' }
   | { type: 'edit-learn';  item: GrowItem }
+  | { type: 'add-read' }
+  | { type: 'edit-read';   item: GrowItem }
   | { type: 'add-intent' }
   | { type: 'edit-intent'; item: GrowItem }
   | { type: 'add-win' }
@@ -1405,16 +1414,25 @@ export default function GrowPage() {
   const [wins,    setWins]    = useState<Win[]>(DEFAULT_WINS)
   const [intents, setIntents] = useState<GrowItem[]>(DEFAULT_INTENTS)
 
-  const [intentsOpen, setIntentsOpen] = useState(true)
   const [learnOpen,   setLearnOpen]   = useState(true)
+  const [readOpen,    setReadOpen]    = useState(true)
   const [winsOpen,    setWinsOpen]    = useState(true)
+  const [monthGoalsOpen, setMonthGoalsOpen] = useState(true)
 
   const [learnEditing,        setLearnEditing]        = useState(false)
+  const [readEditing,         setReadEditing]         = useState(false)
   const [winsEditing,         setWinsEditing]         = useState(false)
-  const [intentsEditing,      setIntentsEditing]      = useState(false)
-  const [learnFilter,         setLearnFilter]         = useState<GrowCategory | ContentType | 'all'>('all')
+  const [learnFilter,         setLearnFilter]         = useState<GrowCategory | 'all'>('all')
+  const [readFilter,          setReadFilter]          = useState<ContentType | 'all'>('all')
   const [showCompletedLearn,  setShowCompletedLearn]  = useState(false)
+  const [showCompletedRead,   setShowCompletedRead]   = useState(false)
   const [showWinsHistory,     setShowWinsHistory]     = useState(false)
+  const [monthlyGoals,        setMonthlyGoals]        = useState<MonthlyGoal[]>([])
+  const [monthGoalInput,      setMonthGoalInput]      = useState('')
+  const [showCompletedGoals,  setShowCompletedGoals]  = useState(false)
+  const [showNewMonthPrompt,  setShowNewMonthPrompt]  = useState(false)
+  const [carryForwardGoals,   setCarryForwardGoals]   = useState<MonthlyGoal[]>([])
+  const monthlyGoalsAllRef = useRef<Record<string, MonthlyGoal[]>>({})
 
   // Modal state
   const [modal,            setModal]            = useState<GrowModal | null>(null)
@@ -1461,7 +1479,7 @@ export default function GrowPage() {
       const [{ data: items }, { data: winsData }, { data: settingsData }, { data: habitsData }, { data: compsData }] = await Promise.all([
         sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
         sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
-        sb.from('user_settings').select('weekly_intentions, evening_cutoff').eq('user_id', user.id).maybeSingle(),
+        sb.from('user_settings').select('weekly_intentions, evening_cutoff, monthly_goals').eq('user_id', user.id).maybeSingle(),
         sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
         sb.from('habit_completions').select('habit_id,date,count,status').eq('user_id', user.id).gte('date', heatmapStart),
       ])
@@ -1491,6 +1509,19 @@ export default function GrowPage() {
         weeklyIntentionsRef.current = map
         setWeeklyIntention(map[getMondayOfWeek()] ?? '')
       }
+      const yearMonth = new Date().toISOString().slice(0, 7)
+      if (settingsData?.monthly_goals) {
+        const allGoals = settingsData.monthly_goals as Record<string, MonthlyGoal[]>
+        monthlyGoalsAllRef.current = allGoals
+        const currentGoals = allGoals[yearMonth] ?? []
+        setMonthlyGoals(currentGoals)
+        const prevYM = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7) })()
+        const prevIncomplete = (allGoals[prevYM] ?? []).filter(g => !g.done)
+        if (currentGoals.length === 0 && prevIncomplete.length > 0) {
+          setShowNewMonthPrompt(true)
+          setCarryForwardGoals(prevIncomplete)
+        }
+      }
       setLoaded(true)
     }
     boot()
@@ -1498,12 +1529,15 @@ export default function GrowPage() {
 
   // ── Modal open ────────────────────────────────────────────────────────────
   function openModal(m: GrowModal) {
-    const item = (m.type === 'edit-learn' || m.type === 'edit-intent') ? m.item : null
+    const item = (m.type === 'edit-learn' || m.type === 'edit-intent' || m.type === 'edit-read') ? m.item : null
     setItemLabel(item?.label ?? ''); setItemNote(item?.note ?? ''); setItemIcon(item?.iconIdx ?? 0)
     setItemCat(item?.category ?? 'work'); setItemDue(item?.dueDate ?? '')
-    if (m.type === 'edit-learn' && item) {
+    if ((m.type === 'edit-learn' || m.type === 'edit-read') && item) {
       setItemContentType(item.type)
       setItemReadStage((item.stage === 'learning' || item.stage === 'done') ? item.stage : 'exploring')
+    } else if (m.type === 'add-read') {
+      setItemContentType('book')
+      setItemReadStage('exploring')
     } else {
       setItemContentType('learn')
       setItemReadStage('exploring')
@@ -1552,8 +1586,8 @@ export default function GrowPage() {
   async function saveGrowItem() {
     if (!itemLabel.trim() || !modal) return
     const m          = modal
-    const isLearnMod = m.type === 'add-learn'  || m.type === 'edit-learn'
-    const isEdit     = m.type === 'edit-learn' || m.type === 'edit-intent'
+    const isLearnMod = m.type === 'add-learn'  || m.type === 'edit-learn' || m.type === 'add-read' || m.type === 'edit-read'
+    const isEdit     = m.type === 'edit-learn' || m.type === 'edit-intent' || m.type === 'edit-read'
     const isContent  = isLearnMod && isContentType(itemContentType)
     const setter     = isLearnMod ? setLearn : setIntents
 
@@ -1641,6 +1675,18 @@ export default function GrowPage() {
       if (error) showToast('couldn\'t delete — try again')
     }
   }
+
+  async function saveMonthlyGoals(goals: MonthlyGoal[]) {
+    setMonthlyGoals(goals)
+    const yearMonth = new Date().toISOString().slice(0, 7)
+    monthlyGoalsAllRef.current[yearMonth] = goals
+    if (!sbRef.current || !userIdRef.current) return
+    await sbRef.current.from('user_settings').upsert(
+      { user_id: userIdRef.current, monthly_goals: monthlyGoalsAllRef.current },
+      { onConflict: 'user_id' }
+    )
+  }
+
   // ── Habit handlers ────────────────────────────────────────────────────────
   async function handleHabitToggle(habit: Habit) {
     const sb = sbRef.current; const uid = userIdRef.current
@@ -1717,21 +1763,25 @@ export default function GrowPage() {
   }
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const filteredLearn    = learnFilter === 'all'
-    ? learn
-    : isContentType(learnFilter)
-      ? learn.filter(l => l.type === learnFilter)
-      : learn.filter(l => !isContentType(l.type) && l.category === learnFilter)
+  const workItems        = learn.filter(x => !isContentType(x.type))
+  const readItems        = learn.filter(x => isContentType(x.type))
+  const filteredLearn    = learnFilter === 'all' ? workItems : workItems.filter(l => l.category === learnFilter)
+  const filteredRead     = readFilter === 'all' ? readItems : readItems.filter(r => r.type === readFilter)
   const activeLearn      = filteredLearn.filter(item => (item.stage ?? 'exploring') !== 'done')
-  const completedLearn   = learn.filter(item => (item.stage ?? 'exploring') === 'done')
+  const completedLearn   = workItems.filter(item => (item.stage ?? 'exploring') === 'done')
+  const activeRead       = filteredRead.filter(item => (item.stage ?? 'exploring') !== 'done')
+  const completedRead    = readItems.filter(item => (item.stage ?? 'exploring') === 'done')
+  const activeGoals      = monthlyGoals.filter(g => !g.done)
+  const doneGoals        = monthlyGoals.filter(g => g.done)
   const monday           = getMondayOfWeek()
   const todayStr         = localDateStr()
   const habitsDone       = habits.filter(h => (habitComps.find(c => c.habit_id === h.id && c.date === todayStr)?.count ?? 0) >= h.target).length
   const thisWeekWins     = wins.filter(w => w.date && w.date >= monday)
   const pastWins         = wins.filter(w => !w.date || w.date < monday)
   const isWin            = modal?.type === 'add-win'
-  const isLearnModal    = modal?.type === 'add-learn' || modal?.type === 'edit-learn'
-  const isGrowItemModal = modal !== null && !isWin
+  const isReadModal      = modal?.type === 'add-read'  || modal?.type === 'edit-read'
+  const isLearnModal     = modal?.type === 'add-learn' || modal?.type === 'edit-learn' || isReadModal
+  const isGrowItemModal  = modal !== null && !isWin
 
   return (
     <>
@@ -1747,31 +1797,9 @@ export default function GrowPage() {
         <TopNav />
         <main className="page-main" style={{ paddingBottom: 96 }}>
 
-          {/* Greeting */}
+          {/* Header */}
           <div style={{ marginBottom: 22 }}>
-            <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--soft)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 5 }}>grow</div>
-            {isNight ? (
-              <>
-                <div style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 400, color: 'var(--plum)', lineHeight: 1.2 }}>
-                  winding down, <em style={{ color: 'var(--mauve)' }}>reflecting</em>
-                </div>
-                <div style={{ marginTop: 8, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--soft)', opacity: 0.75 }}>
-                  what did today teach you?
-                </div>
-              </>
-            ) : (
-              <>
-                <div style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 400, color: 'var(--plum)', lineHeight: 1.2 }}>
-                  learning &amp; <em style={{ color: 'var(--mauve)' }}>becoming</em>
-                </div>
-                {weeklyIntention && (
-                  <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.7 }}>this week</span>
-                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'rgba(var(--mc),0.7)' }}>{weeklyIntention}</span>
-                  </div>
-                )}
-              </>
-            )}
+            <div style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 400, color: 'var(--plum)', lineHeight: 1.2 }}>grow</div>
           </div>
 
           {/* ── Loading skeleton ── */}
@@ -1787,21 +1815,6 @@ export default function GrowPage() {
           )}
 
           {loaded && <>
-
-          {/* ── Growth summary & Lock In — day only ── */}
-          {!isNight && <>
-            <GrowthSummaryCard
-              habitsDone={habitsDone}
-              habitsTotal={habits.length}
-              winsCount={thisWeekWins.length}
-              intentsCount={intents.length}
-              onAddHabit={() => setHabitModal({ type: 'add' })}
-              habits={habits}
-              habitComps={habitComps}
-              tenure={tenure}
-              daysSinceJoined={daysSinceJoined}
-            />
-          </>}
 
           {/* ── Evening reflection shortcut — night only ── */}
           {isNight && (
@@ -1821,18 +1834,9 @@ export default function GrowPage() {
             </Link>
           )}
 
-          {/* ── Weekly reflection prompt ── */}
-          {!isNight && (
-            <WeeklyPromptCard
-              prompt={getCurrentPrompt().prompt}
-              weekStart={getMondayOfWeek()}
-              userId={userId}
-            />
-          )}
-
           {/* ── Habits ── */}
           <SectionHeader
-            title="rituals"
+            title="habits"
             washi="var(--sage)"
             action={
               <button onClick={() => setHabitModal({ type: 'add' })} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
@@ -1919,53 +1923,14 @@ export default function GrowPage() {
                     )
                   })}
                 </div>
-                <AllHabitsHeatmap habits={habits} comps={habitComps} joinedAt={joinedAt} />
               </>
             )
           })()}
-          {habits.length > 0 && <DashedAddBtn label="+ add ritual" onClick={() => setHabitModal({ type: 'add' })} />}
+          {habits.length > 0 && <DashedAddBtn label="+ add habit" onClick={() => setHabitModal({ type: 'add' })} />}
 
-          {/* ── Intentions — day only ── */}
-          {/* ── Intentions / Learn / Reading — day only ── */}
+          {/* ── What I'm working on (skills & projects) ── */}
           {!isNight && <>
 
-          <CollapsibleSection
-            title="intentions this month"
-            washi="var(--periwinkle)"
-            open={intentsOpen}
-            onToggle={() => setIntentsOpen(o => !o)}
-            action={<EditToggle editing={intentsEditing} onToggle={() => setIntentsEditing(e => !e)} />}
-          >
-          {intents.length === 0 ? (
-            <EmptyState
-              message="what are you working toward?"
-              action={<DashedAddBtn label="+ add your first intention" onClick={() => openModal({ type: 'add-intent' })} />}
-            />
-          ) : intents.map(item => {
-            const doneSteps = (item.milestones ?? []).filter(m => m.done).length
-            return (
-              <div key={item.id}>
-                {!dismissedMilestones.has(`${item.id}-${doneSteps}`) && (
-                  <MilestoneCard
-                    habit={{ id: item.id, name: item.label, streak: doneSteps }}
-                    onDismiss={() => setDismissedMilestones(prev => new Set([...prev, `${item.id}-${doneSteps}`]))}
-                  />
-                )}
-                <IntentionRow
-                  item={item} editing={intentsEditing}
-                  onEdit={() => openModal({ type: 'edit-intent', item })}
-                  onDelete={() => deleteGrowItem(item.id, false)}
-                  onToggleMilestone={mId => toggleMilestone(item.id, mId)}
-                  onAddMilestone={label => addMilestone(item.id, label)}
-                  onDeleteMilestone={mId => deleteMilestone(item.id, mId)}
-                />
-              </div>
-            )
-          })}
-          {intents.length > 0 && <DashedAddBtn label="+ add intention" onClick={() => openModal({ type: 'add-intent' })} />}
-          </CollapsibleSection>
-
-          {/* ── What I'm working on ── */}
           <CollapsibleSection
             title="what I'm working on"
             washi="var(--gold)"
@@ -1980,16 +1945,6 @@ export default function GrowPage() {
                 return (
                   <button key={cat} onClick={() => setLearnFilter(cat)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (style?.color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (style?.bg ?? 'rgba(var(--bc),0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (style?.color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
                     {cat}
-                  </button>
-                )
-              })}
-              {(CONTENT_TYPES as readonly ContentType[]).map(ct => {
-                const active = learnFilter === ct
-                const ts     = READ_TYPE_STYLE[ct]
-                return (
-                  <button key={ct} onClick={() => setLearnFilter(ct)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? ts.color : 'var(--line)'}`, background: active ? 'rgba(0,0,0,0.06)' : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? ts.color : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span style={{ width: 5, height: 5, borderRadius: '50%', background: ts.color, display: 'inline-block', opacity: 0.8 }} />
-                    {ct}
                   </button>
                 )
               })}
@@ -2014,7 +1969,7 @@ export default function GrowPage() {
                 onAdvanceStage={() => advanceLearnStage(item.id)}
               />
             ))}
-            {(learn.length > 0 || learnFilter !== 'all') && <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-learn' })} />}
+            {(workItems.length > 0 || learnFilter !== 'all') && <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-learn' })} />}
             {completedLearn.length > 0 && (
               <div style={{ marginBottom: 10 }}>
                 <button onClick={() => setShowCompletedLearn(e => !e)} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showCompletedLearn ? 8 : 0 }}>
@@ -2027,11 +1982,61 @@ export default function GrowPage() {
             )}
           </CollapsibleSection>
 
+          {/* ── Reading list ── */}
+          <CollapsibleSection
+            title="reading list"
+            washi="var(--periwinkle)"
+            open={readOpen}
+            onToggle={() => setReadOpen(o => !o)}
+            action={<EditToggle editing={readEditing} onToggle={() => setReadEditing(e => !e)} />}
+          >
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
+              {(['all', 'book', 'article', 'course', 'podcast'] as const).map(ct => {
+                const active = readFilter === ct
+                const color  = ct !== 'all' ? READ_BORDER_COLOR[ct as ContentType] : undefined
+                return (
+                  <button key={ct} onClick={() => setReadFilter(ct)} style={{ padding: '4px 10px', borderRadius: 8, cursor: 'pointer', border: `1px solid ${active ? (color ?? 'var(--rose)') : 'var(--line)'}`, background: active ? (color ? `${color}22` : 'rgba(var(--bc),0.35)') : 'var(--field)', fontSize: 10, fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: active ? (color ?? 'var(--mauve)') : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s' }}>
+                    {ct}
+                  </button>
+                )
+              })}
+            </div>
+            {activeRead.length === 0 ? (
+              readFilter === 'all' ? (
+                <EmptyState
+                  message="what are you reading or want to read?"
+                  action={<DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-read' })} />}
+                />
+              ) : (
+                <EmptyState message={`no ${readFilter}s yet`} />
+              )
+            ) : activeRead.map(item => (
+              <LearnItemRow
+                key={item.id} item={item} editing={readEditing}
+                onEdit={() => openModal({ type: 'edit-read', item })}
+                onDelete={() => deleteGrowItem(item.id, true)}
+                onToggleDone={() => toggleLearnDone(item.id)}
+                onAdvanceStage={() => advanceLearnStage(item.id)}
+              />
+            ))}
+            {(readItems.length > 0 || readFilter !== 'all') && <DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-read' })} />}
+            {completedRead.length > 0 && (
+              <div style={{ marginBottom: 10 }}>
+                <button onClick={() => setShowCompletedRead(e => !e)} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showCompletedRead ? 8 : 0 }}>
+                  {showCompletedRead ? 'hide completed' : `completed (${completedRead.length})`}
+                </button>
+                {showCompletedRead && completedRead.map(item => (
+                  <LearnItemRow key={item.id} item={item} editing={readEditing} onEdit={() => openModal({ type: 'edit-read', item })} onDelete={() => deleteGrowItem(item.id, true)} onToggleDone={() => toggleLearnDone(item.id)} onAdvanceStage={() => advanceLearnStage(item.id)} />
+                ))}
+              </div>
+            )}
+          </CollapsibleSection>
+
           </>} {/* end !isNight */}
 
           {/* ── Small wins ── */}
           <CollapsibleSection
-            title="small wins this week"
+            title="small wins"
             washi="var(--gold)"
             open={winsOpen}
             onToggle={() => setWinsOpen(o => !o)}
@@ -2078,6 +2083,98 @@ export default function GrowPage() {
             )}
           </CollapsibleSection>
 
+          {/* ── Monthly goals ── */}
+          <CollapsibleSection
+            title="monthly goals"
+            washi="var(--sage)"
+            open={monthGoalsOpen}
+            onToggle={() => setMonthGoalsOpen(o => !o)}
+          >
+            {showNewMonthPrompt && carryForwardGoals.length > 0 && (
+              <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 12 }}>
+                <p style={{ fontSize: 13, color: 'var(--plum)', margin: '0 0 10px', lineHeight: 1.5, fontFamily: 'DM Sans, sans-serif' }}>
+                  ready to set your goals for {new Date().toLocaleDateString('en', { month: 'long' })}?
+                </p>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    onClick={() => {
+                      const carried = carryForwardGoals.map(g => ({ ...g, id: uid(), done: false }))
+                      saveMonthlyGoals([...monthlyGoals, ...carried])
+                      setShowNewMonthPrompt(false)
+                    }}
+                    style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--rc),0.06)', fontSize: 11, color: 'var(--mauve)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
+                  >
+                    carry forward {carryForwardGoals.length} incomplete
+                  </button>
+                  <button
+                    onClick={() => setShowNewMonthPrompt(false)}
+                    style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: 'none', fontSize: 11, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
+                  >
+                    start fresh
+                  </button>
+                </div>
+              </div>
+            )}
+            {activeGoals.map((goal, i) => (
+              <div key={goal.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 4px', borderBottom: i < activeGoals.length - 1 ? '1px solid rgba(var(--rc),0.06)' : 'none' }}>
+                <button
+                  onClick={() => saveMonthlyGoals(monthlyGoals.map(g => g.id === goal.id ? { ...g, done: true } : g))}
+                  style={{ width: 18, height: 18, borderRadius: 6, flexShrink: 0, border: '1.5px solid rgba(var(--rc),0.35)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                />
+                <span style={{ fontSize: 13, color: 'var(--plum)', flex: 1, lineHeight: 1.4 }}>{goal.text}</span>
+                <button
+                  onClick={() => saveMonthlyGoals(monthlyGoals.filter(g => g.id !== goal.id))}
+                  style={{ background: 'none', border: 'none', color: 'rgba(var(--rc),0.35)', cursor: 'pointer', padding: 0, flexShrink: 0, display: 'flex' }}
+                >
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            ))}
+            <div style={{ display: 'flex', gap: 8, marginTop: activeGoals.length > 0 ? 10 : 0 }}>
+              <input
+                value={monthGoalInput}
+                onChange={e => setMonthGoalInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && monthGoalInput.trim()) {
+                    saveMonthlyGoals([...monthlyGoals, { id: uid(), text: monthGoalInput.trim(), done: false }])
+                    setMonthGoalInput('')
+                  }
+                }}
+                placeholder="add a goal..."
+                autoCapitalize="none" enterKeyHint="done"
+                style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 10, padding: '8px 12px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
+              />
+              <button
+                onClick={() => {
+                  if (!monthGoalInput.trim()) return
+                  saveMonthlyGoals([...monthlyGoals, { id: uid(), text: monthGoalInput.trim(), done: false }])
+                  setMonthGoalInput('')
+                }}
+                style={{ width: 36, height: 36, borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', color: 'var(--mauve)', fontSize: 20, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+              >
+                +
+              </button>
+            </div>
+            {doneGoals.length > 0 && (
+              <div style={{ marginTop: 10 }}>
+                <button onClick={() => setShowCompletedGoals(e => !e)} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontSize: 9, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', marginBottom: showCompletedGoals ? 8 : 0 }}>
+                  {showCompletedGoals ? 'hide completed' : `completed (${doneGoals.length})`}
+                </button>
+                {showCompletedGoals && doneGoals.map(goal => (
+                  <div key={goal.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 4px', opacity: 0.6 }}>
+                    <button
+                      onClick={() => saveMonthlyGoals(monthlyGoals.map(g => g.id === goal.id ? { ...g, done: false } : g))}
+                      style={{ width: 18, height: 18, borderRadius: 6, flexShrink: 0, border: 'none', background: 'rgba(var(--rc),0.75)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="var(--cream)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    </button>
+                    <span style={{ fontSize: 13, color: 'var(--soft)', flex: 1, textDecoration: 'line-through', textDecorationColor: 'var(--soft)', lineHeight: 1.4 }}>{goal.text}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CollapsibleSection>
+
 
           </>}
 
@@ -2085,44 +2182,49 @@ export default function GrowPage() {
       </div>
       <BottomNav />
 
-      {/* ── Learn / Intent modal ── */}
+      {/* ── Learn / Read / Intent modal ── */}
       {isGrowItemModal && (
         <BottomModal
-          title={modal!.type === 'add-learn' ? 'add to learning' : modal!.type === 'edit-learn' ? 'edit item' : modal!.type === 'add-intent' ? 'add intention' : 'edit intention'}
+          title={
+            modal!.type === 'add-learn'  ? 'add skill or project' :
+            modal!.type === 'edit-learn' ? 'edit item' :
+            modal!.type === 'add-read'   ? 'add to reading list' :
+            modal!.type === 'edit-read'  ? 'edit item' :
+            modal!.type === 'add-intent' ? 'add intention' : 'edit intention'
+          }
           onClose={() => setModal(null)}
           onSave={saveGrowItem}
           saveDisabled={!itemLabel.trim()}
         >
-          {isLearnModal && (
+          {/* Type selector — reading list only */}
+          {isReadModal && (
             <ModalField label="type">
               <PillSelect
-                options={['learn', ...CONTENT_TYPES] as ('learn' | ContentType)[]}
-                value={itemContentType}
-                onChange={v => { setItemContentType(v); if (v !== 'learn') setItemIcon(0) }}
-                getLabel={t => t === 'learn' ? 'skill' : t}
+                options={CONTENT_TYPES as unknown as ContentType[]}
+                value={itemContentType as ContentType}
+                onChange={v => setItemContentType(v)}
+                getLabel={t => t}
               />
             </ModalField>
           )}
-          {isLearnModal && itemContentType === 'learn' && (
+          {/* Icon — skills only */}
+          {isLearnModal && !isReadModal && (
             <ModalField label="icon"><IconPicker selected={itemIcon} onSelect={setItemIcon} /></ModalField>
           )}
-          <ModalField label={isLearnModal && isContentType(itemContentType) ? 'title' : 'label'}>
+          <ModalField label={isReadModal ? 'title' : 'label'}>
             <input
               style={fieldStyle}
               value={itemLabel}
               onChange={e => setItemLabel(e.target.value)}
-              placeholder={
-                isLearnModal && isContentType(itemContentType)
-                  ? 'e.g. Atomic Habits'
-                  : isLearnModal ? 'e.g. Next.js' : 'e.g. launch side project'
-              }
+              placeholder={isReadModal ? 'e.g. Atomic Habits' : isLearnModal ? 'e.g. Next.js' : 'e.g. launch side project'}
               autoFocus autoCapitalize="none" enterKeyHint="next"
             />
           </ModalField>
           <ModalField label="note">
             <textarea style={{ ...fieldStyle, resize: 'none' } as React.CSSProperties} value={itemNote} onChange={e => setItemNote(e.target.value)} placeholder="a little context..." autoCapitalize="none" enterKeyHint="done" rows={2} />
           </ModalField>
-          {isLearnModal && isContentType(itemContentType) && (
+          {/* Status — reading list only */}
+          {isReadModal && (
             <ModalField label="status">
               <PillSelect
                 options={['exploring', 'learning', 'done'] as ('exploring' | 'learning' | 'done')[]}
@@ -2132,11 +2234,13 @@ export default function GrowPage() {
               />
             </ModalField>
           )}
-          {isLearnModal && itemContentType === 'learn' && (
+          {/* Category — skills only */}
+          {isLearnModal && !isReadModal && (
             <ModalField label="category">
               <PillSelect options={['work', 'personal', 'health', 'creative', 'other'] as GrowCategory[]} value={itemCat} onChange={setItemCat} getLabel={c => CATEGORY_STYLE[c].label} />
             </ModalField>
           )}
+          {/* Target date — intentions only */}
           {!isLearnModal && (
             <ModalField label="target date (optional)">
               <input type="date" style={fieldStyle} value={itemDue} onChange={e => setItemDue(e.target.value)} min={localDateStr()} />

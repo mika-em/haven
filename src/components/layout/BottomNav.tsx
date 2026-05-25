@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Sun, Leaf, User } from 'lucide-react'
+import { Sun, Leaf, Moon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useDailyContext } from '@/lib/dailyContext'
 
 const TABS: { href: string; label: string; Icon: LucideIcon }[] = [
   { href: '/today',   label: 'today',   Icon: Sun  },
   { href: '/grow',    label: 'grow',    Icon: Leaf  },
-  { href: '/profile', label: 'me',      Icon: User },
+  { href: '/reflect', label: 'reflect', Icon: Moon },
 ]
 
 const FG_ON  = 'rgba(var(--mc),0.85)'
@@ -54,7 +54,7 @@ export default function BottomNav() {
 
   const tabs = TABS.map(tab => ({
     ...tab,
-    active: pathname === tab.href || (tab.href === '/profile' && pathname.startsWith('/profile')),
+    active: pathname === tab.href || (tab.href === '/reflect' && pathname.startsWith('/reflect')),
   }))
 
 

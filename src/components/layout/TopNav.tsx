@@ -172,6 +172,16 @@ export default function TopNav() {
               }}>
                 {authed ? (
                   <>
+                    <button onClick={() => { setMenuOpen(false); router.push('/profile') }} style={menuBtnStyle}>
+                      <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                        <circle cx="12" cy="7" r="4"/>
+                      </svg>
+                      profile & settings
+                    </button>
+
+                    {divider}
+
                     <button onClick={restartSetup} style={menuBtnStyle}>
                       <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
