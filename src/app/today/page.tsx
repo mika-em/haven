@@ -1096,9 +1096,10 @@ export default function TodayPage() {
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Habits
-  const [habits,      setHabits]      = useState<{ id: string; name: string; icon_idx: number; frequency: string; target: number; sort_order: number; days_of_week?: number[] | null }[]>([])
+  const [habits,      setHabits]      = useState<{ id: string; name: string; icon_idx: number; frequency: string; target: number; sort_order: number; days_of_week?: number[] | null; why?: string | null }[]>([])
   const [habitComps,  setHabitComps]  = useState<{ habit_id: string; date: string; count: number }[]>([])
   const [habitsOpen,  setHabitsOpen]  = useState(false)
+  const [whyOpenId,   setWhyOpenId]   = useState<string | null>(null)
 
   // Active Grow intentions — for priority suggestions
   const [intents, setIntents] = useState<{ id: string; label: string }[]>([])
@@ -2115,14 +2116,29 @@ export default function TodayPage() {
                     {habits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow)).slice(0, isHardDay ? 1 : undefined).map(h => {
                       const ic = ICONS[h.icon_idx] ?? ICONS[0]
                       const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
+                      const whyOpen = whyOpenId === h.id
                       return (
-                        <button key={h.id} onClick={() => toggleHabit(h)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 4px', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid rgba(var(--rc),0.06)', textAlign: 'left' }}>
-                          <div style={{ width: 32, height: 32, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, opacity: done ? 1 : 0.5, transition: 'opacity 0.25s' }}>
-                            <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                        <div key={h.id} style={{ borderBottom: '1px solid rgba(var(--rc),0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 4px' }}>
+                            <button onClick={() => toggleHabit(h)} style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left', minWidth: 0 }}>
+                              <div style={{ width: 32, height: 32, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, opacity: done ? 1 : 0.5, transition: 'opacity 0.25s' }}>
+                                <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                              </div>
+                              <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', opacity: done ? 0.5 : 1, transition: 'all 0.25s' }}>{h.name}</span>
+                            </button>
+                            {done && <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--sage)" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0 }}><polyline points="20 6 9 17 4 12"/></svg>}
+                            {h.why && (
+                              <button onClick={() => setWhyOpenId(p => p === h.id ? null : h.id)} style={{ width: 22, height: 22, borderRadius: 6, border: 'none', background: whyOpen ? 'rgba(var(--mc),0.15)' : 'rgba(var(--rc),0.07)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontStyle: 'italic', fontWeight: 700, fontFamily: 'serif', flexShrink: 0, transition: 'background 0.15s' }}>
+                                i
+                              </button>
+                            )}
                           </div>
-                          <span style={{ flex: 1, fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', opacity: done ? 0.5 : 1, transition: 'all 0.25s' }}>{h.name}</span>
-                          {done && <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--sage)" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>}
-                        </button>
+                          {whyOpen && h.why && (
+                            <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', lineHeight: 1.5, padding: '0 4px 10px 48px', opacity: 0.75 }}>
+                              you said this matters because: {h.why}
+                            </div>
+                          )}
+                        </div>
                       )
                     })}
                   </div>

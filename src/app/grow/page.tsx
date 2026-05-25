@@ -1435,6 +1435,7 @@ export default function GrowPage() {
   const [habits,        setHabits]        = useState<Habit[]>([])
   const [habitComps,    setHabitComps]    = useState<{ habit_id: string; date: string; count: number; status?: 'completed' | 'skipped' }[]>([])
   const [skipSheet,     setSkipSheet]     = useState<Habit | null>(null)
+  const [whyOpenId,     setWhyOpenId]     = useState<string | null>(null)
   const [habitModal,    setHabitModal]    = useState<HabitModalState | null>(null)
   const [sparkleHabitId, setSparkleHabitId] = useState<string | null>(null)
   const { sparkleKey, trigger: triggerSparkle } = useSparkle()
@@ -1873,6 +1874,12 @@ export default function GrowPage() {
                         <button onClick={() => setHabitModal({ type: 'edit', habit })} style={{ position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 6, border: 'none', background: 'rgba(var(--pc),0.22)', color: 'var(--mauve)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           <svg viewBox="0 0 24 24" width={9} height={9} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                         </button>
+                        {/* Why button */}
+                        {habit.why && (
+                          <button onClick={e => { e.stopPropagation(); setWhyOpenId(p => p === habit.id ? null : habit.id) }} style={{ position: 'absolute', top: 8, left: 8, width: 20, height: 20, borderRadius: 6, border: 'none', background: whyOpenId === habit.id ? 'rgba(var(--mc),0.18)' : 'rgba(var(--rc),0.07)', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontStyle: 'italic', fontWeight: 700, fontFamily: 'serif', transition: 'background 0.15s' }}>
+                            i
+                          </button>
+                        )}
                         <HabitRingIcon
                           habit={habit} done={done} skipped={skipped} streak={streak}
                           onToggle={() => handleHabitToggle(habit)}
@@ -1901,6 +1908,11 @@ export default function GrowPage() {
                         {showNeverMissTwice && (
                           <div style={{ fontSize: 9, color: 'rgba(200,168,112,0.85)', textAlign: 'center', fontStyle: 'italic', paddingTop: 2 }}>
                             don&apos;t miss twice
+                          </div>
+                        )}
+                        {whyOpenId === habit.id && habit.why && (
+                          <div style={{ fontSize: 10, color: 'var(--soft)', fontStyle: 'italic', lineHeight: 1.5, textAlign: 'center', padding: '6px 2px 0', borderTop: '1px solid rgba(var(--rc),0.07)', width: '100%', opacity: 0.75 }}>
+                            you said this matters because: {habit.why}
                           </div>
                         )}
                       </div>
@@ -2159,6 +2171,11 @@ export default function GrowPage() {
               style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom,0px) + 28px)`, width: '100%', maxWidth: 430 }}
             >
               <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>{skipSheet.name}</div>
+              {skipSheet.why && (
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--soft)', opacity: 0.75, margin: '0 0 14px', lineHeight: 1.55 }}>
+                  you said this matters because: {skipSheet.why}
+                </p>
+              )}
               {limitReached ? (
                 <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 20, lineHeight: 1.5 }}>
                   you&apos;ve used your skips for this week
