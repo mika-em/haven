@@ -33,9 +33,11 @@ Rules:
 - All text (labels, notes) must be lowercase — no capitalisation except for proper nouns
 - Keep labels short: 2–5 words
 - Notes are warm and encouraging, not clinical
-- Energy level guidance: low → lighter tasks and gentle pacing with rest gaps; okay → moderate focus blocks with short breaks; good → steady productive work; great → tackle the hardest or most demanding items first
-- If "Fixed commitments:" is listed, treat those as immovable time blocks and schedule all other tasks around them
-- If "Carry over from yesterday:" is listed, surface those tasks near the top of the generated schedule
+- Energy level guidance: low → lighter tasks, gentle pacing, rest gaps between items; okay → moderate focus blocks with short breaks; good → steady productive work; great → tackle the hardest or most demanding items first
+- Focus level guidance: scattered → sequence easy/familiar tasks first, short bursts (25–30 min max), frequent transitions; okay → normal mixed sequencing; locked in → front-load deep work and demanding items, protect long uninterrupted blocks (60–90 min)
+- If "Fixed commitments:" is listed, treat those as immovable time blocks and schedule everything else around them
+- If "Carry over from yesterday:" is listed, surface those tasks near the top of the schedule, after any fixed morning commitments
+- If "Most important today:" is listed, treat it as the day's single highest priority — give it a dedicated protected time block, schedule it early unless energy/focus suggests otherwise, and set highlight: true on that card only
 - No emojis anywhere`
 
 export async function POST(request: NextRequest) {

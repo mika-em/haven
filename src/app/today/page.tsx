@@ -1046,9 +1046,13 @@ export default function TodayPage() {
   const [editingId, setEditingId]     = useState<string | null>(null)
   const [modal, setModal]             = useState<ModalState>(null)
   const { toast, showToast }          = useToast()
-  const [brewEnergy, setBrewEnergy]   = useState<'low'|'okay'|'good'|'great'|null>(null)
-  const [brewCommitments, setBrewCommitments] = useState('')
-  const [brewCarryover,   setBrewCarryover]   = useState('')
+  const [brewEnergy,       setBrewEnergy]       = useState<'low'|'okay'|'good'|'great'|null>(null)
+  const [brewFocus,        setBrewFocus]        = useState<'scattered'|'okay'|'locked'|null>(null)
+  const [brewTasksText,    setBrewTasksText]    = useState('')
+  const [brewCommitments,  setBrewCommitments]  = useState('')
+  const [brewCarryover,    setBrewCarryover]    = useState('')
+  const [brewMainTask,     setBrewMainTask]     = useState('')
+  const [brewFormOpacity,  setBrewFormOpacity]  = useState(1)
   const [generating, setGenerating]   = useState(false)
   const [reviewing, setReviewing]     = useState(false)
   const [planReview, setPlanReview]   = useState<{ warning: string; canMoveToTomorrow: boolean } | null>(null)
@@ -1553,8 +1557,11 @@ export default function TodayPage() {
     setGenerating(true)
     const apiEnergy = brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium'
     const brewDesc  = [
+      brewTasksText.trim()   ? `Tasks to accomplish today:\n${brewTasksText.trim()}` : '',
+      brewFocus              ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
       brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
       brewCarryover.trim()   ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
+      brewMainTask.trim()    ? `Most important today: ${brewMainTask.trim()}` : '',
     ].filter(Boolean).join('\n')
     try {
       const res = await fetch('/api/generate-schedule', {
@@ -1563,7 +1570,6 @@ export default function TodayPage() {
       })
       const data = await res.json()
       if (data.error) throw new Error(data.error)
-      // Accept either { cards: [...] } or { sections: [...] } from the API
       const rawCards: (Card & { dur: string | number })[] = data.cards
         ?? (data.sections ?? []).flatMap((s: { cards: Card[] }) => s.cards)
       if (rawCards.length) {
@@ -1573,24 +1579,30 @@ export default function TodayPage() {
             id:    uid(),
             done:  false,
             dur:   parseDur(raw.dur),
-            // enforce lowercase
             label: (raw.label ?? '').toLowerCase(),
             note:  (raw.note  ?? '').toLowerCase(),
             tip:   (raw.tip   ?? '').toLowerCase(),
           }))
-          // enforce start-after-morning: drop any card whose time falls inside the morning window
           .filter(card => {
             const t = timeToMinutes(card.time)
             return t === null || t >= morningEndMins
           })
           .sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
 
-        // Only replace the main section — morning and evening routines are NEVER touched
         setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: mainCards } : s))
-        setBrewCommitments('')
-        setBrewCarryover('')
-        setQuickTasks([])
         showToast('schedule generated')
+        // Fade form out, reset all fields, fade back in
+        setBrewFormOpacity(0)
+        setTimeout(() => {
+          setBrewEnergy(null)
+          setBrewFocus(null)
+          setBrewTasksText('')
+          setBrewCommitments('')
+          setBrewCarryover('')
+          setBrewMainTask('')
+          setQuickTasks([])
+          setBrewFormOpacity(1)
+        }, 300)
       }
     } catch { showToast('could not generate — check your API key') }
     setGenerating(false)
@@ -1598,8 +1610,10 @@ export default function TodayPage() {
 
   async function movePlanToTomorrow() {
     const brewDesc = [
+      brewTasksText.trim()   ? `Tasks: ${brewTasksText.trim()}` : '',
       brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
       brewCarryover.trim()   ? `Carry over: ${brewCarryover.trim()}` : '',
+      brewMainTask.trim()    ? `Most important: ${brewMainTask.trim()}` : '',
     ].filter(Boolean).join('\n')
     if (sbRef.current && userIdRef.current && brewDesc.trim()) {
       const tomorrow = new Date()
@@ -1623,8 +1637,11 @@ export default function TodayPage() {
     if (generating || reviewing) return
     const undoneTasks = quickTasks.filter(t => !t.done).map(t => t.text)
     const brewDesc = [
+      brewTasksText.trim()   ? `Tasks to accomplish today:\n${brewTasksText.trim()}` : '',
+      brewFocus              ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
       brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
       brewCarryover.trim()   ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
+      brewMainTask.trim()    ? `Most important today: ${brewMainTask.trim()}` : '',
     ].filter(Boolean).join('\n')
     if (!undoneTasks.length && !brewDesc.trim()) { await doGenerate(); return }
     setReviewing(true)
@@ -2186,38 +2203,92 @@ export default function TodayPage() {
                 </div>
               ) : (
                 <>
-                  {/* Energy pills */}
-                  <div style={{ marginBottom: 14 }}>
-                    <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>how&apos;s your energy?</div>
-                    <div style={{ display: 'flex', gap: 7 }}>
-                      {(['low', 'okay', 'good', 'great'] as const).map(lvl => {
-                        const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
-                        const labels: Record<string, string> = { low: 'low', okay: 'okay', good: 'good', great: 'great' }
-                        const active = brewEnergy === lvl
-                        return (
-                          <button key={lvl} onClick={() => setBrewEnergy(lvl)}
-                            style={{ flex: 1, padding: '8px 4px', borderRadius: 12, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'transparent', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', opacity: active ? 1 : 0.65 }}>
-                            {labels[lvl]}
-                          </button>
-                        )
-                      })}
+                  <div style={{ opacity: brewFormOpacity, transition: 'opacity 0.3s ease', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {/* 1. Energy */}
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>energy today</div>
+                      <div style={{ display: 'flex', gap: 7 }}>
+                        {(['low', 'okay', 'good', 'great'] as const).map(lvl => {
+                          const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
+                          const active = brewEnergy === lvl
+                          return (
+                            <button key={lvl} onClick={() => setBrewEnergy(lvl)}
+                              style={{ flex: 1, padding: '8px 4px', borderRadius: 12, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'transparent', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', opacity: active ? 1 : 0.65 }}>
+                              {lvl}
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Optional fields */}
-                  <div style={{ marginBottom: 8 }}>
-                    <input
-                      value={brewCommitments} onChange={e => setBrewCommitments(e.target.value)}
-                      placeholder="any fixed commitments? (optional)"
-                      autoCapitalize="none"
-                      style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box', marginBottom: 8 }}
-                    />
-                    <input
-                      value={brewCarryover} onChange={e => setBrewCarryover(e.target.value)}
-                      placeholder="carrying over from yesterday? (optional)"
-                      autoCapitalize="none"
-                      style={{ width: '100%', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box' }}
-                    />
+                    {/* 2. Focus */}
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>how&apos;s your focus?</div>
+                      <div style={{ display: 'flex', gap: 7 }}>
+                        {(['scattered', 'okay', 'locked'] as const).map(lvl => {
+                          const colors: Record<string, string> = { scattered: '#9A7A68', okay: '#7A9F7E', locked: 'rgba(108,78,138,0.85)' }
+                          const labels: Record<string, string> = { scattered: 'scattered', okay: 'okay', locked: 'locked in' }
+                          const active = brewFocus === lvl
+                          return (
+                            <button key={lvl} onClick={() => setBrewFocus(prev => prev === lvl ? null : lvl)}
+                              style={{ flex: 1, padding: '8px 4px', borderRadius: 12, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'transparent', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', opacity: active ? 1 : 0.65 }}>
+                              {labels[lvl]}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* 3. Tasks */}
+                    <div>
+                      <textarea
+                        value={brewTasksText}
+                        onChange={e => {
+                          setBrewTasksText(e.target.value)
+                          const el = e.target
+                          el.style.height = 'auto'
+                          el.style.height = `${Math.min(el.scrollHeight, 240)}px`
+                        }}
+                        placeholder={`what's on your plate today?\ne.g. deep clean room, gym, work on Haven, call mum...`}
+                        autoCapitalize="sentences"
+                        style={{ width: '100%', minHeight: 120, maxHeight: 240, boxSizing: 'border-box', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '11px 14px', fontSize: 14, lineHeight: 1.6, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', overflow: 'auto' } as React.CSSProperties}
+                      />
+                    </div>
+
+                    {/* 4. Fixed commitments */}
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>anything locked in today?</div>
+                      <textarea
+                        value={brewCommitments} onChange={e => setBrewCommitments(e.target.value)}
+                        placeholder="e.g. 9am standup, dentist at 2pm, pick up Jessie at 5"
+                        autoCapitalize="sentences"
+                        rows={2}
+                        style={{ width: '100%', boxSizing: 'border-box', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '11px 14px', fontSize: 14, lineHeight: 1.6, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none' } as React.CSSProperties}
+                      />
+                    </div>
+
+                    {/* 5. Carryover */}
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>anything that didn&apos;t get done?</div>
+                      <textarea
+                        value={brewCarryover} onChange={e => setBrewCarryover(e.target.value)}
+                        placeholder="e.g. laundry, reply to Ahmed's email"
+                        autoCapitalize="sentences"
+                        rows={2}
+                        style={{ width: '100%', boxSizing: 'border-box', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '11px 14px', fontSize: 14, lineHeight: 1.6, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none' } as React.CSSProperties}
+                      />
+                    </div>
+
+                    {/* 6. One thing */}
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>if you only did one thing today</div>
+                      <input
+                        value={brewMainTask} onChange={e => setBrewMainTask(e.target.value)}
+                        placeholder="what would it be?"
+                        autoCapitalize="sentences"
+                        style={{ width: '100%', boxSizing: 'border-box', background: 'var(--glass)', backdropFilter: 'blur(12px)', border: '1px solid var(--line)', borderRadius: 14, padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' } as React.CSSProperties}
+                      />
+                    </div>
                   </div>
 
                   {planReview ? (
