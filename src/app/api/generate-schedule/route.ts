@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
   let priorities: string[] = []
   let tenure:     TenureTier
   let daysSinceJoined: number
+  let hardDay:    boolean
 
   try {
     const body  = await request.json()
@@ -62,6 +63,7 @@ export async function POST(request: NextRequest) {
     priorities     = Array.isArray(body.priorities) ? body.priorities : []
     tenure         = body.tenure          ?? 'established'
     daysSinceJoined = typeof body.daysSinceJoined === 'number' ? body.daysSinceJoined : 999
+    hardDay        = body.hard_day === true
     if (!description && !tasks.length && !priorities.length) throw new Error('missing context')
   } catch {
     return NextResponse.json({ error: 'invalid request body' }, { status: 400 })
@@ -78,10 +80,20 @@ export async function POST(request: NextRequest) {
       description       ? `\nAdditional context: ${description}` : '',
     ].filter(Boolean).join('\n')
 
+    const hardDaySuffix = hardDay ? `
+
+This is a hard day for the user. They are struggling and need gentleness.
+- Generate only 2–3 tasks maximum
+- Keep blocks short: 30–45 min work, 15–20 min recovery gaps between them
+- Choose the gentlest, most restorative version of each task
+- No back-to-back demands
+- highlight: true on one small but meaningful task only
+- Tone in notes: extra warm, no pressure language` : ''
+
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 1500,
-      system: SYSTEM + getTenureContext(tenure, daysSinceJoined),
+      system: SYSTEM + getTenureContext(tenure, daysSinceJoined) + hardDaySuffix,
       messages: [
         {
           role: 'user',

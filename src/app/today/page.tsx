@@ -1090,6 +1090,9 @@ export default function TodayPage() {
   const [celebrated,        setCelebrated]        = useState(false)
   const { sparkleKey: celebSparkleKey, trigger: celebTrigger } = useSparkle()
   const [nudge, setNudge] = useState<{ completedId: string; nextLabel: string } | null>(null)
+
+  const [isHardDay,        setIsHardDay]        = useState(false)
+  const [hardDayDismissed, setHardDayDismissed] = useState(false)
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Habits
@@ -1133,6 +1136,7 @@ export default function TodayPage() {
     quickTasksBooted.current = true
     setLoaded(true)
     if (localStorage.getItem(`haven-rescope-${TODAY}`)) setRescopeDismissed(true)
+    if (localStorage.getItem(`haven-hard-day-${TODAY}`)) { setIsHardDay(true); setHardDayDismissed(false) }
 
     // ── Async Supabase sync
     async function syncSupabase() {
@@ -1165,7 +1169,7 @@ export default function TodayPage() {
       }
 
       const thirtyAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
-      const [{ data }, { data: erYest }, { data: habitsData }, { data: compsData }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }] = await Promise.all([
+      const [{ data }, { data: erYest }, { data: habitsData }, { data: compsData }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }] = await Promise.all([
         sb.from('schedules').select('sections, energy, intention, tasks, priorities, wake_time, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
@@ -1173,7 +1177,15 @@ export default function TodayPage() {
         sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('grow_items').select('id, label, stage').eq('user_id', user.id).eq('type', 'intent'),
         sb.from('schedules').select('priorities').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
+        sb.from('schedules').select('date').eq('user_id', user.id).lt('date', TODAY).order('date', { ascending: false }).limit(1).maybeSingle(),
       ])
+      // Gap detection: haven't opened in 2+ days
+      if (!localStorage.getItem(`haven-hard-day-dismissed-${TODAY}`) && lastScheduleData?.date) {
+        const lastMs = new Date(lastScheduleData.date as string).getTime()
+        const dayGap = Math.floor((new Date(TODAY).getTime() - lastMs) / 86_400_000)
+        if (dayGap >= 2) { setIsHardDay(true); localStorage.setItem(`haven-hard-day-${TODAY}`, '1') }
+      }
+
       if (erYest?.intention_tomorrow) setYesterdayIntention(erYest.intention_tomorrow as string)
       if (habitsData) setHabits(habitsData as typeof habits)
       if (compsData)  setHabitComps(compsData as typeof habitComps)
@@ -1222,6 +1234,10 @@ export default function TodayPage() {
       if (Array.isArray(data.tasks))      setQuickTasks(data.tasks)
       if (Array.isArray(data.priorities)) setPriorities(data.priorities)
       if (data.affirmation) setAffirmation(data.affirmation)
+      if (data.energy === 'low' && !localStorage.getItem(`haven-hard-day-dismissed-${TODAY}`)) {
+        setIsHardDay(true)
+        localStorage.setItem(`haven-hard-day-${TODAY}`, '1')
+      }
 
       // Pre-populate carryover from yesterday's incomplete priorities
       if (yesterdaySchedule?.priorities) {
@@ -1277,10 +1293,23 @@ export default function TodayPage() {
 
 
 
+  function activateHardDay() {
+    setIsHardDay(true)
+    setHardDayDismissed(false)
+    localStorage.setItem(`haven-hard-day-${TODAY}`, '1')
+    localStorage.removeItem(`haven-hard-day-dismissed-${TODAY}`)
+  }
+
+  function dismissHardDay() {
+    setHardDayDismissed(true)
+    localStorage.setItem(`haven-hard-day-dismissed-${TODAY}`, '1')
+  }
+
   function handleMorningFlowDone(data: { wakeTime: string; intention: string; priorities: string[]; sleep: MorningSleep; affirmation: string }) {
     const time = fromPickerTime(data.wakeTime) || '7:30'
     setWakeTime(time)
     setShowMorningFlow(false)
+    if (data.sleep === 'poor' && !localStorage.getItem(`haven-hard-day-dismissed-${TODAY}`)) activateHardDay()
     if (data.intention.trim()) {
       const iv = data.intention.trim()
       setIntention(iv); setDraft(iv); setIntentionSet(true)
@@ -1566,7 +1595,7 @@ export default function TodayPage() {
     try {
       const res = await fetch('/api/generate-schedule', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: brewDesc, energy: apiEnergy, startAfter: minutesToTime(morningEndMins), tasks: undoneTasks, priorities: activePriorities, tenure, daysSinceJoined }),
+        body: JSON.stringify({ description: brewDesc, energy: apiEnergy, startAfter: minutesToTime(morningEndMins), tasks: undoneTasks, priorities: activePriorities, tenure, daysSinceJoined, hard_day: isHardDay }),
       })
       const data = await res.json()
       if (data.error) throw new Error(data.error)
@@ -1944,6 +1973,24 @@ export default function TodayPage() {
               </div>
             </div>
 
+            {/* ── Hard day banner ── */}
+            {isHardDay && !hardDayDismissed && (
+              <div style={{ background: 'rgba(154,122,104,0.1)', border: '1px solid rgba(154,122,104,0.25)', borderLeft: '3px solid rgba(154,122,104,0.5)', borderRadius: 16, padding: '13px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--plum)', lineHeight: 1.5, marginBottom: 2 }}>low energy day</div>
+                  <div style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.4 }}>small moves still move you. just one thing at a time.</div>
+                </div>
+                <button onClick={dismissHardDay} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--soft)', fontSize: 18, padding: '2px 4px', lineHeight: 1, flexShrink: 0, opacity: 0.5 }}>×</button>
+              </div>
+            )}
+            {!isHardDay && (
+              <div style={{ textAlign: 'center', marginBottom: 8 }}>
+                <button onClick={activateHardDay} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--soft)', opacity: 0.45, fontFamily: 'DM Sans, sans-serif', padding: '2px 0' }}>
+                  i&apos;m struggling today
+                </button>
+              </div>
+            )}
+
             {/* ── Intention — the why ── */}
             <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid var(--blush-mid)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -1962,11 +2009,11 @@ export default function TodayPage() {
 
             {/* ── Priorities + Tasks ── */}
             <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', border: 'none', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
-              {/* Top 3 */}
+              {/* Top 3 (or 1 in hard day mode) */}
               <div style={{ padding: '18px 20px 14px' }}>
-                <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>top 3</div>
-                {priorities.map((pr, idx) => (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: idx < 2 ? '1px solid rgba(var(--rc),0.07)' : 'none' }}>
+                <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>{isHardDay ? 'one thing' : 'top 3'}</div>
+                {priorities.slice(0, isHardDay ? 1 : 3).map((pr, idx) => (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: idx < (isHardDay ? 0 : 2) ? '1px solid rgba(var(--rc),0.07)' : 'none' }}>
                     <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 300, color: pr.text ? 'var(--rose)' : 'rgba(var(--rc),0.25)', flexShrink: 0, width: 16, textAlign: 'center', lineHeight: 1 }}>
                       {idx + 1}
                     </span>
@@ -2064,7 +2111,8 @@ export default function TodayPage() {
                 </button>
                 {habitsOpen && (
                   <div style={{ padding: '0 16px 14px' }}>
-                    {habits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow)).map(h => {
+                    {isHardDay && <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '4px 4px 8px', lineHeight: 1.4 }}>pick one that feels possible today</div>}
+                    {habits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow)).slice(0, isHardDay ? 1 : undefined).map(h => {
                       const ic = ICONS[h.icon_idx] ?? ICONS[0]
                       const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
                       return (
@@ -2186,10 +2234,54 @@ export default function TodayPage() {
               )
             })()}
 
+            {/* ── Small moves (hard day micro-actions) ── */}
+            {isHardDay && (() => {
+              const todayHabits = habits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow))
+              const undoneTodayHabits = todayHabits.filter(h => (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) < h.target)
+              const microFromHabits: { label: string; note: string; iconIdx: number }[] = undoneTodayHabits.slice(0, 2).map(h => ({
+                label: h.name, note: 'a small ritual to ground you', iconIdx: h.icon_idx ?? 3,
+              }))
+              const microFromIntents: { label: string; note: string; iconIdx: number }[] = intents.slice(0, 2).map(i => ({
+                label: i.label, note: 'one small step is enough', iconIdx: 10,
+              }))
+              const allMicro = [...microFromHabits, ...microFromIntents].slice(0, 3)
+              if (!allMicro.length) return null
+              return (
+                <div style={{ marginBottom: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 8px' }}>
+                    <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>small moves for today</span>
+                    <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+                  </div>
+                  <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    {allMicro.map((m, i) => {
+                      const ic = ICONS[m.iconIdx] ?? ICONS[3]
+                      return (
+                        <button key={i} onClick={() => {
+                          const t = minutesToTime(morningEndMins + 60 + i * 40)
+                          const newCard: Card = { id: uid(), time: t, dur: 30, label: m.label.toLowerCase(), note: m.note, tip: '', iconIdx: m.iconIdx, done: false, highlight: false }
+                          setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: insertCardSorted(s.cards, newCard) } : s))
+                          showToast('added to your day')
+                        }} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'none', border: 'none', cursor: 'pointer', padding: '8px 4px', borderBottom: i < allMicro.length - 1 ? '1px solid rgba(var(--rc),0.06)' : 'none', textAlign: 'left', width: '100%' }}>
+                          <div style={{ width: 28, height: 28, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 12, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</div>
+                            <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.65, lineHeight: 1.3 }}>30 min · tap to add</div>
+                          </div>
+                          <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.4, flexShrink: 0 }}>+</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })()}
+
             {/* Generate my day — only on today */}
             <div style={{ marginTop: 8, marginBottom: 22 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 10px' }}>
-                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>brew my day</span>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>{isHardDay ? 'gentle schedule' : 'brew my day'}</span>
                 <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
               </div>
 
@@ -2313,7 +2405,7 @@ export default function TodayPage() {
                   ) : (
                     <button onClick={generateSchedule} disabled={!brewEnergy || generating || reviewing}
                       style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: (!brewEnergy || generating || reviewing) ? 'not-allowed' : 'pointer', opacity: (!brewEnergy || generating || reviewing) ? 0.55 : 1, transition: 'opacity 0.2s', marginTop: 8 }}>
-                      brew my day
+                      {isHardDay ? 'build a gentle day' : 'brew my day'}
                     </button>
                   )}
                 </>
