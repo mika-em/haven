@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, Suspense } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import BottomNav from '@/components/layout/BottomNav'
 import TopNav from '@/components/layout/TopNav'
@@ -37,7 +37,8 @@ export default function ProfilePage() {
 
 function ProfilePageContent() {
   const searchParams = useSearchParams()
-  const backHref = searchParams.get('from') ?? '/today'
+  const router       = useRouter()
+  const backHref     = searchParams.get('from') ?? '/today'
 
   const [email,               setEmail]               = useState('')
   const [displayName,         setDisplayName]         = useState('')
@@ -52,6 +53,10 @@ function ProfilePageContent() {
   const [theme,               setThemeState]          = useState<Theme>('system')
   const [nightModeOff,        setNightModeOffState]   = useState(false)
   const [hardDayOn,           setHardDayOn]           = useState(false)
+  const [resetStep,           setResetStep]           = useState<0 | 1 | 2>(0)
+  const [deleteInput,         setDeleteInput]         = useState('')
+  const [deleting,            setDeleting]            = useState(false)
+  const [deleteError,         setDeleteError]         = useState('')
 
   const sbRef      = useRef<SupabaseClient | null>(null)
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -121,6 +126,40 @@ function ProfilePageContent() {
   function handleNightModeOff(off: boolean) {
     setNightModeOffState(off)
     setNightModeOff(off)
+  }
+
+  function closeReset() {
+    setResetStep(0)
+    setDeleteInput('')
+    setDeleteError('')
+  }
+
+  async function handleReset() {
+    const sb = sbRef.current
+    if (!sb || deleteInput !== 'DELETE') return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) throw new Error('no user')
+      const uid = user.id
+      const tables = [
+        'habit_completions', 'habits', 'schedules', 'grow_items',
+        'wins', 'evening_reflections', 'reflection_responses',
+        'journal_entries', 'wheel_entries', 'user_settings',
+      ]
+      for (const table of tables) {
+        const { error } = await sb.from(table).delete().eq('user_id', uid)
+        if (error) throw error
+      }
+      Object.keys(localStorage)
+        .filter(k => k.startsWith('haven-'))
+        .forEach(k => localStorage.removeItem(k))
+      router.push('/today')
+    } catch {
+      setDeleteError('something went wrong. please try again.')
+      setDeleting(false)
+    }
   }
 
   const segBtn = (active: boolean): React.CSSProperties => ({
@@ -240,9 +279,117 @@ function ProfilePageContent() {
             <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--soft)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.5, flexShrink: 0 }}><polyline points="9 18 15 12 9 6"/></svg>
           </Link>
 
+          {/* ── Danger zone ── */}
+          <div style={{ marginTop: 12, marginBottom: 8 }}>
+            <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.45, marginBottom: 12 }}>danger zone</div>
+            <button
+              onClick={() => setResetStep(1)}
+              style={{ width: '100%', padding: '11px 16px', background: 'none', border: '1px solid rgba(var(--rc),0.22)', borderRadius: 12, fontSize: 12, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'left', transition: 'border-color 0.15s' }}
+            >
+              reset all data
+            </button>
+          </div>
+
         </main>
       </div>
       <BottomNav />
+
+      {/* ── Reset confirmation sheet ── */}
+      {resetStep > 0 && (
+        <>
+          <style>{`@keyframes profileSheetUp { from { transform:translateY(100%) } to { transform:translateY(0) } }`}</style>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 200 }}>
+            <div
+              onClick={closeReset}
+              style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.38)', backdropFilter: 'blur(4px)' }}
+            />
+            <div style={{
+              position: 'absolute', bottom: 0, left: 0, right: 0,
+              background: 'var(--surface)',
+              borderRadius: '22px 22px 0 0',
+              padding: '28px 24px',
+              paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 28px)',
+              animation: 'profileSheetUp 0.28s cubic-bezier(0.32,0.72,0,1)',
+            }}>
+              {resetStep === 1 && (
+                <>
+                  <div style={{ fontSize: 20, fontWeight: 300, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', color: 'var(--plum)', marginBottom: 12 }}>start over?</div>
+                  <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.65, margin: '0 0 28px' }}>
+                    this will permanently delete all your data — habits, schedule history, reflections, journal entries, wins, and settings. your account stays active.
+                  </p>
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <button
+                      onClick={closeReset}
+                      style={{ flex: 1, padding: '12px 0', background: 'rgba(var(--rc),0.07)', border: 'none', borderRadius: 12, fontSize: 13, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 500 }}
+                    >
+                      cancel
+                    </button>
+                    <button
+                      onClick={() => setResetStep(2)}
+                      style={{ flex: 1, padding: '12px 0', background: 'rgba(var(--mc),0.12)', border: '1px solid rgba(var(--mc),0.2)', borderRadius: 12, fontSize: 13, color: 'var(--plum)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 600 }}
+                    >
+                      yes, continue →
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {resetStep === 2 && (
+                <>
+                  <div style={{ fontSize: 20, fontWeight: 300, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', color: 'var(--plum)', marginBottom: 12 }}>are you sure?</div>
+                  <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.65, margin: '0 0 18px' }}>
+                    type DELETE to confirm. this cannot be undone.
+                  </p>
+                  <input
+                    value={deleteInput}
+                    onChange={e => { setDeleteInput(e.target.value); setDeleteError('') }}
+                    placeholder="DELETE"
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    style={{
+                      width: '100%', boxSizing: 'border-box',
+                      padding: '11px 14px', marginBottom: deleteError ? 10 : 20,
+                      background: 'rgba(var(--rc),0.06)', border: '1px solid rgba(var(--rc),0.18)',
+                      borderRadius: 12, fontSize: 14, color: 'var(--plum)',
+                      fontFamily: 'DM Sans, sans-serif', outline: 'none',
+                      letterSpacing: '0.04em',
+                    }}
+                  />
+                  {deleteError && (
+                    <div style={{ fontSize: 12, color: '#b06070', marginBottom: 14, lineHeight: 1.4 }}>{deleteError}</div>
+                  )}
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <button
+                      onClick={closeReset}
+                      style={{ flex: 1, padding: '12px 0', background: 'rgba(var(--rc),0.07)', border: 'none', borderRadius: 12, fontSize: 13, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 500 }}
+                    >
+                      cancel
+                    </button>
+                    <button
+                      onClick={handleReset}
+                      disabled={deleteInput !== 'DELETE' || deleting}
+                      style={{
+                        flex: 1, padding: '12px 0',
+                        background: deleteInput === 'DELETE' ? 'rgba(var(--rc),0.13)' : 'rgba(var(--rc),0.05)',
+                        border: `1px solid ${deleteInput === 'DELETE' ? 'rgba(var(--rc),0.35)' : 'rgba(var(--rc),0.12)'}`,
+                        borderRadius: 12, fontSize: 13,
+                        color: deleteInput === 'DELETE' ? 'var(--mauve)' : 'var(--soft)',
+                        cursor: deleteInput === 'DELETE' && !deleting ? 'pointer' : 'not-allowed',
+                        fontFamily: 'DM Sans, sans-serif', fontWeight: 600,
+                        opacity: deleting ? 0.6 : 1,
+                        transition: 'all 0.15s',
+                      }}
+                    >
+                      {deleting ? 'deleting…' : 'delete everything'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       {showAvatarPicker && (
         <BottomModal title="your avatar" onClose={() => setShowAvatarPicker(false)} onSave={saveAvatar}>
