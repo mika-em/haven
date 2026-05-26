@@ -196,9 +196,17 @@ function MiddayCard({ intention, userId }: { intention: string; userId: string |
   )
 }
 
+const EVENING_QUESTIONS = [
+  { key: 'highlight',  question: 'what was the best part of today?',        placeholder: 'even something small…'            },
+  { key: 'release',   question: "what are you letting go of?",              placeholder: 'a worry, a mistake, unfinished…'  },
+  { key: 'tomorrow',  question: 'what do you want to carry into tomorrow?', placeholder: 'one intention…'                   },
+]
+
 function EveningCard({ userId }: { userId: string | null }) {
-  const router = useRouter()
   const [completedAt, setCompletedAt] = useState<string | null>(null)
+  const [flowing,     setFlowing]     = useState(false)
+  const [step,        setStep]        = useState(0)
+  const [answers,     setAnswers]     = useState<Record<string, string>>({ highlight: '', release: '', tomorrow: '' })
 
   useEffect(() => {
     if (!userId) return
@@ -214,6 +222,71 @@ function EveningCard({ userId }: { userId: string | null }) {
       })
   }, [userId])
 
+  async function saveReflection() {
+    const now = new Date().toISOString()
+    setCompletedAt(now)
+    setFlowing(false)
+    if (!userId) return
+    const sb = tryCreateClient()
+    if (!sb) return
+    await sb.from('evening_reflections').upsert(
+      { user_id: userId, date: TODAY, highlight: answers.highlight, release: answers.release, tomorrow: answers.tomorrow, created_at: now },
+      { onConflict: 'user_id,date' }
+    )
+  }
+
+  if (flowing) {
+    const q = EVENING_QUESTIONS[step]
+    const isLast = step === EVENING_QUESTIONS.length - 1
+
+    return (
+      <div style={{ ...cardStyle, padding: '20px 20px' }}>
+        <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginBottom: 22 }}>
+          {EVENING_QUESTIONS.map((_, i) => (
+            <div key={i} style={{
+              width: i === step ? 16 : 6, height: 6, borderRadius: 3,
+              background: i === step ? 'var(--rose)' : i < step ? 'rgba(var(--rc),0.45)' : 'rgba(var(--rc),0.15)',
+              transition: 'all 0.2s',
+            }} />
+          ))}
+        </div>
+
+        <p style={{ ...serifItalicStyle, fontSize: 18, marginBottom: 14 }}>{q.question}</p>
+        <textarea
+          autoFocus
+          value={answers[q.key] ?? ''}
+          onChange={e => setAnswers(a => ({ ...a, [q.key]: e.target.value }))}
+          placeholder={q.placeholder}
+          rows={4}
+          style={textareaStyle}
+        />
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          <button
+            onClick={() => step > 0 ? setStep(s => s - 1) : setFlowing(false)}
+            style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, cursor: 'pointer' }}
+          >
+            {step > 0 ? '← back' : 'cancel'}
+          </button>
+          {isLast ? (
+            <button
+              onClick={saveReflection}
+              style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+            >
+              close out the day ✓
+            </button>
+          ) : (
+            <button
+              onClick={() => setStep(s => s + 1)}
+              style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+            >
+              next →
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={cardStyle}>
       <div style={labelStyle}>evening reflection</div>
@@ -227,7 +300,7 @@ function EveningCard({ userId }: { userId: string | null }) {
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <p style={{ ...serifItalicStyle, fontSize: 15 }}>ready to close out the day?</p>
-          <button onClick={() => router.push('/today')} style={primaryBtnStyle}>begin →</button>
+          <button onClick={() => { setAnswers({ highlight: '', release: '', tomorrow: '' }); setStep(0); setFlowing(true) }} style={primaryBtnStyle}>begin →</button>
         </div>
       )}
     </div>
