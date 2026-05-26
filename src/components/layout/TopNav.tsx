@@ -75,8 +75,14 @@ export default function TopNav() {
     if (sb) {
       const { data: { user } } = await sb.auth.getUser()
       if (user) {
-        await sb.from('habit_completions').delete().eq('user_id', user.id)
-        await sb.from('habits').delete().eq('user_id', user.id)
+        await Promise.all([
+          sb.from('habit_completions').delete().eq('user_id', user.id),
+          sb.from('habits').delete().eq('user_id', user.id),
+          sb.from('user_settings').upsert(
+            { user_id: user.id, onboarded: false },
+            { onConflict: 'user_id' }
+          ),
+        ])
       }
     }
     router.push('/onboarding')

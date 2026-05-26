@@ -86,12 +86,22 @@ function CardEditorModal({ modal, onClose, onSave }: {
 
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time (optional)</div>
-        <input
-          type="time" value={time} onChange={e => setTime(e.target.value)}
-          autoCapitalize="none" enterKeyHint="next"
-          style={fieldStyle}
-          placeholder="leave blank for 'after previous'"
-        />
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input
+            type="time" value={time} onChange={e => setTime(e.target.value)}
+            autoCapitalize="none" enterKeyHint="next"
+            style={{ ...fieldStyle, flex: 1 }}
+            placeholder="leave blank for 'after previous'"
+          />
+          {time && (
+            <button
+              onClick={() => setTime('')}
+              style={{ flexShrink: 0, background: 'none', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 11, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', whiteSpace: 'nowrap' }}
+            >
+              clear
+            </button>
+          )}
+        </div>
         <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 4, opacity: 0.7 }}>
           leave blank to flow after the previous step
         </div>

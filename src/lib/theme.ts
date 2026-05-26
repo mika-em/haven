@@ -44,3 +44,16 @@ export function toggleTheme() {
   setTheme(next)
   return next
 }
+
+const NIGHT_OVERRIDE_KEY = 'haven_night_override'
+
+export function getNightModeOff(): boolean {
+  try { return localStorage.getItem(NIGHT_OVERRIDE_KEY) === 'off' } catch { return false }
+}
+
+export function setNightModeOff(off: boolean) {
+  try {
+    if (off) localStorage.setItem(NIGHT_OVERRIDE_KEY, 'off')
+    else localStorage.removeItem(NIGHT_OVERRIDE_KEY)
+  } catch {}
+}

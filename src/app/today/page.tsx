@@ -32,6 +32,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
 import { HAPTIC } from '@/lib/haptic'
 import { useDailyContext } from '@/lib/dailyContext'
+import { getNightModeOff } from '@/lib/theme'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -70,24 +71,33 @@ function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(3
 const TODAY = localDateStr()
 const YESTERDAY = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return localDateStr(d) })()
 
-const DAILY_TITLES = [
-  'a fresh start',
-  'today is yours',
-  'you\'ve got this',
-  'show up for yourself',
-  'this is your moment',
-  'rest and rise',
-  'let yourself bloom',
-  'you are becoming',
-  'be kind to yourself',
-  'step into your day',
-  'you deserve good things',
-  'you\'re doing beautifully',
-  'be here now',
-  'you are enough',
-  'make it count',
+const MORNING_PHRASES = [
+  'show up for yourself ✦',
+  'today is still unwritten ✦',
+  'one thing at a time ✦',
+  'you have what you need ✦',
+  'small moves, real progress ✦',
+  'this day is yours ✦',
 ]
-const DAILY_TITLE = DAILY_TITLES[Math.floor((Date.now() / 86400000)) % DAILY_TITLES.length]
+
+const AFTERNOON_PHRASES = [
+  'the day isn\'t over yet ✦',
+  'still time to make it count ✦',
+  'afternoon reset. you\'ve got this ✦',
+  'keep going, you\'re doing it ✦',
+]
+
+const EVENING_PHRASES = [
+  'you showed up today ✦',
+  'rest is part of the work ✦',
+  'tonight, let it be enough ✦',
+  'you made it through ✦',
+]
+
+const DAY_SEED = Math.floor(Date.now() / 86400000)
+const CURRENT_HOUR = new Date().getHours()
+const DAILY_PHRASES = CURRENT_HOUR < 12 ? MORNING_PHRASES : CURRENT_HOUR < 17 ? AFTERNOON_PHRASES : EVENING_PHRASES
+const DAILY_TITLE = DAILY_PHRASES[DAY_SEED % DAILY_PHRASES.length]
 
 const FIXED_SECTIONS: SectionId[] = ['morning', 'main', 'evening']
 
@@ -121,19 +131,10 @@ function mergeRoutines(stored: Section[], morning: Card[], evening: Card[]): Sec
     // Cards the user added today (not from any routine template)
     const extraCards = savedSection.cards.filter(c => !templateIds.has(c.id) && !c.routine)
 
-    // Template cards that exist in the saved section — preserve their done-state
-    const matchedCards = s.cards
-      .filter(c => !!savedById[c.id])
-      .map(c => ({ ...c, done: savedById[c.id].done ?? false }))
+    // All template cards, preserving done-state for any that exist in the stored schedule
+    const mergedCards = s.cards.map(c => ({ ...c, done: savedById[c.id]?.done ?? false }))
 
-    // If the saved section has routine cards but none match the current template,
-    // the routine was updated in settings — use the fresh template (all undone)
-    const savedRoutineCount = savedSection.cards.filter(c => c.routine).length
-    if (savedRoutineCount > 0 && matchedCards.length === 0 && s.cards.length > 0) {
-      return { ...s, cards: [...s.cards.map(c => ({ ...c, done: false })), ...extraCards] }
-    }
-
-    return { ...s, cards: [...matchedCards, ...extraCards] }
+    return { ...s, cards: [...mergedCards, ...extraCards] }
   })
 }
 
@@ -246,14 +247,25 @@ function CheckButton({ done, onToggle }: { done: boolean; onToggle: () => void }
 
 function PriorityCheckbox({ done, onToggle }: { done: boolean; onToggle: () => void }) {
   const { sparkleKey, trigger } = useSparkle()
+  const [filling, setFilling] = useState(false)
   function handleToggle() {
-    if (!done) trigger()
+    if (!done) {
+      trigger()
+      setFilling(true)
+      setTimeout(() => setFilling(false), 220)
+    }
     onToggle()
   }
   return (
     <div style={{ position: 'relative', flexShrink: 0 }}>
       <button onClick={handleToggle}
-        style={{ width: 18, height: 18, borderRadius: 5, border: done ? 'none' : '1.5px solid rgba(var(--rc),0.3)', background: done ? 'var(--sage-d)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}>
+        style={{
+          width: 18, height: 18, borderRadius: 5,
+          border: done ? 'none' : '1.5px solid rgba(var(--rc),0.3)',
+          background: done ? 'var(--sage-d)' : filling ? '#c9957a' : 'transparent',
+          cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          transition: 'background 0.2s, border-color 0.15s',
+        }}>
         {done && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
       </button>
       <SparkleParticles sparkleKey={sparkleKey} />
@@ -348,18 +360,30 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
   const { sparkleKey, trigger } = useSparkle()
   const prevDone = useRef(card.done)
   const [popping, setPopping] = useState(false)
+  const [justCompleted, setJustCompleted] = useState(false)
 
   useEffect(() => {
     if (!prevDone.current && card.done) {
       setPopping(true); trigger()
-      const t = setTimeout(() => setPopping(false), 400)
-      return () => clearTimeout(t)
+      const t1 = setTimeout(() => setPopping(false), 400)
+      setJustCompleted(true)
+      const t2 = setTimeout(() => setJustCompleted(false), 800)
+      return () => { clearTimeout(t1); clearTimeout(t2) }
     }
     prevDone.current = card.done
   }, [card.done]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div style={{ marginBottom: 6 }}>
+    <div style={{ marginBottom: 6, position: 'relative' }}>
+      {justCompleted && (
+        <span
+          className="task-check"
+          style={{
+            position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+            fontSize: 13, color: 'var(--sage-d)', pointerEvents: 'none', zIndex: 10,
+          }}
+        >✓</span>
+      )}
       <div
         className={popping ? 'check-pop' : ''}
         style={{
@@ -924,7 +948,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
             )}
             <textarea
               value={intent} onChange={e => setIntent(e.target.value)}
-              placeholder="Today I choose to be someone who..." rows={3} autoFocus
+              placeholder="today, I intend to..." rows={3} autoFocus
               autoCapitalize="none" enterKeyHint="next"
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setStep(3) } }}
               style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 }}
@@ -1032,7 +1056,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
                 setMfTasks(e.target.value)
                 const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px`
               }}
-              placeholder="e.g. deep clean room, gym, call mum..."
+              placeholder="e.g. work on Haven, go for a walk, call someone you love..."
               style={{ ...brewInputSt, minHeight: 100, maxHeight: 200, resize: 'none', overflow: 'auto', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
             />
             <button onClick={() => setStep(7)} style={primaryBtn}>
@@ -1073,7 +1097,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               value={mfMain} autoFocus autoCapitalize="sentences"
               onChange={e => setMfMain(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true }) }}
-              placeholder="what would it be?"
+              placeholder="the one thing that would make today feel worth it..."
               style={{ ...brewInputSt, marginBottom: 24 }}
             />
             <button onClick={() => finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true })} style={primaryBtn}>
@@ -1721,7 +1745,19 @@ export default function TodayPage() {
     }
 
     if (data.shouldGenerate) {
-      setTimeout(() => doGenerate(), 50)
+      const wakeMinutes = timeToMinutes(fromPickerTime(data.wakeTime) || '7:30') ?? (9 * 60)
+      const totalDur = morningRoutineRef.current.reduce((sum, c) => sum + (c.dur || 0), 0)
+      const flowStartAfter = minutesToTime(wakeMinutes + Math.max(totalDur, 60))
+      const flowDesc = [
+        data.brewTasks.trim()       ? `Tasks to accomplish today:\n${data.brewTasks.trim()}` : '',
+        data.brewFocus              ? `Focus level: ${data.brewFocus === 'locked' ? 'locked in' : data.brewFocus}` : '',
+        data.brewCommitments.trim() ? `Fixed commitments: ${data.brewCommitments.trim()}` : '',
+        brewCarryover.trim()        ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
+        data.brewMainTask.trim()    ? `Most important today: ${data.brewMainTask.trim()}` : '',
+      ].filter(Boolean).join('\n')
+      const flowEnergy: 'low' | 'medium' | 'high' = data.brewEnergy ? BREW_ENERGY_MAP[data.brewEnergy] : 'medium'
+      const flowPriorities = newPriorities ?? priorities
+      setTimeout(() => doGenerate({ description: flowDesc, energy: flowEnergy, startAfter: flowStartAfter, priorities: flowPriorities }), 50)
     }
   }
 
@@ -1744,7 +1780,7 @@ export default function TodayPage() {
   const morningEndStr  = formatTimeDisplay(minutesToTime(morningEndMins))
 
   // Night mode: before 6 am or at/after the user's evening cutoff (default 9pm)
-  const isNight   = currentMins < 6 * 60 || currentMins >= eveningCutoff
+  const isNight   = !getNightModeOff() && (currentMins < 6 * 60 || currentMins >= eveningCutoff)
   const todayDow  = new Date().getDay()  // 0=Sun…6=Sat
 
   // Next-up card: card currently in progress, else next upcoming, else most recent past
@@ -1980,23 +2016,30 @@ export default function TodayPage() {
     showToast(data.id ? 'task updated' : 'task added')
   }
 
-  async function doGenerate() {
+  async function doGenerate(opts?: {
+    description?: string
+    energy?: 'low' | 'medium' | 'high'
+    startAfter?: string
+    priorities?: { text: string; done: boolean }[]
+  }) {
     const undoneTasks      = quickTasks.filter(t => !t.done).map(t => t.text)
-    const activePriorities = priorities.filter(p => p.text.trim()).map(p => p.text)
+    const activePriorities = (opts?.priorities ?? priorities).filter(p => p.text.trim()).map(p => p.text)
     if (generating) return
     setGenerating(true)
-    const apiEnergy = brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium'
-    const brewDesc  = [
+    const apiEnergy = opts?.energy ?? (brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium')
+    const description = opts?.description ?? [
       brewTasksText.trim()   ? `Tasks to accomplish today:\n${brewTasksText.trim()}` : '',
       brewFocus              ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
       brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
       brewCarryover.trim()   ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
       brewMainTask.trim()    ? `Most important today: ${brewMainTask.trim()}` : '',
     ].filter(Boolean).join('\n')
+    const startAfterTime = opts?.startAfter ?? minutesToTime(morningEndMins)
+    const startAfterMins = timeToMinutes(startAfterTime) ?? morningEndMins
     try {
       const res = await fetch('/api/generate-schedule', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: brewDesc, energy: apiEnergy, startAfter: minutesToTime(morningEndMins), tasks: undoneTasks, priorities: activePriorities, tenure, daysSinceJoined, hard_day: isHardDay }),
+        body: JSON.stringify({ description, energy: apiEnergy, startAfter: startAfterTime, tasks: undoneTasks, priorities: activePriorities, tenure, daysSinceJoined, hard_day: isHardDay }),
       })
       const data = await res.json()
       if (data.error) throw new Error(data.error)
@@ -2015,11 +2058,19 @@ export default function TodayPage() {
           }))
           .filter(card => {
             const t = timeToMinutes(card.time)
-            return t === null || t >= morningEndMins
+            return t === null || t >= startAfterMins
           })
           .sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
 
-        setSections(prev => prev.map(s => s.id === 'main' ? { ...s, cards: mainCards } : s))
+        const newSections = sections.map(s => s.id === 'main' ? { ...s, cards: mainCards } : s)
+        setSections(newSections)
+        // Save immediately — debounced write cancels on unmount, so navigating away would lose it
+        if (sbRef.current && userIdRef.current) {
+          sbRef.current.from('schedules').upsert({
+            user_id: userIdRef.current, date: TODAY, sections: newSections,
+            energy, intention, tasks: quickTasks, priorities, affirmation,
+          }, { onConflict: 'user_id,date' })
+        }
         showToast('schedule generated')
         // Fade form out, reset all fields, fade back in
         setBrewFormOpacity(0)
@@ -2283,9 +2334,14 @@ export default function TodayPage() {
             </div>
 
             {/* ── Priorities ── */}
-            {priorities.some(p => p.text.trim()) && <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
               <div style={{ padding: '18px 20px 14px' }}>
                 <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>{isHardDay ? 'one thing' : 'top 3'}</div>
+                {!priorities.some(p => p.text.trim()) && (
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--soft)', opacity: 0.6, margin: '0 0 8px', lineHeight: 1.5 }}>
+                    what would make today feel like it counted?
+                  </p>
+                )}
                 {priorities.slice(0, isHardDay ? 1 : 3).map((pr, idx) => (
                   <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: idx < (isHardDay ? 0 : 2) ? '1px solid rgba(var(--rc),0.07)' : 'none' }}>
                     <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontWeight: 300, color: pr.text ? 'var(--rose)' : 'rgba(var(--rc),0.25)', flexShrink: 0, width: 16, textAlign: 'center', lineHeight: 1 }}>{idx + 1}</span>
@@ -2311,7 +2367,7 @@ export default function TodayPage() {
                   </div>
                 ))}
               </div>
-            </div>}
+            </div>
 
             {/* ── Schedule ── */}
             {!loaded && (
@@ -2388,7 +2444,7 @@ export default function TodayPage() {
                   {/* ── Morning routine ── */}
                   {(morningSection?.cards.length ?? 0) > 0 && (
                     <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '12px 18px 8px', marginBottom: 6 }}>
-                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 8 }}>morning routine</div>
+                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 8 }}>morning</div>
                       {renderCards(morningSection!.cards, 'morning')}
                     </div>
                   )}
@@ -2411,7 +2467,12 @@ export default function TodayPage() {
                     </div>
                     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                       <SortableContext items={mainCardIds} strategy={verticalListSortingStrategy}>
-                        {(mainSection?.cards.length ?? 0) === 0 && <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '4px 0 8px' }}>nothing planned yet</p>}
+                        {(mainSection?.cards.length ?? 0) === 0 && (
+                          <div style={{ padding: '4px 0 8px' }}>
+                            <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, margin: '0 0 6px' }}>nothing planned yet. want to build your day?</p>
+                            <button onClick={() => setPlanStep(1)} style={{ fontSize: 11, color: 'var(--mauve)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: 0.7 }}>plan my day →</button>
+                          </div>
+                        )}
                         {renderCards(mainSection?.cards ?? [], 'main')}
                         {!nowInserted && mainUndone.length > 0 && currentMins > (timeToMinutes(mainUndone[mainUndone.length - 1].time) ?? 0) && (
                           <NowLine currentMins={currentMins} />
@@ -2423,7 +2484,7 @@ export default function TodayPage() {
                   {/* ── Evening routine ── */}
                   {(eveningSection?.cards.length ?? 0) > 0 && (
                     <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '12px 18px 8px', marginBottom: 6 }}>
-                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 8 }}>evening routine</div>
+                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 8 }}>evening</div>
                       {renderCards(eveningSection!.cards, 'evening')}
                     </div>
                   )}
@@ -2507,7 +2568,7 @@ export default function TodayPage() {
                             setBrewTasksText(e.target.value)
                             const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px`
                           }}
-                          placeholder="e.g. deep clean room, gym, call mum..."
+                          placeholder="e.g. work on Haven, go for a walk, call someone you love..."
                           autoCapitalize="sentences" autoFocus
                           style={{ width: '100%', minHeight: 100, maxHeight: 200, boxSizing: 'border-box', background: 'rgba(var(--rc),0.04)', border: '1px solid rgba(var(--rc),0.1)', borderRadius: 12, padding: '11px 14px', fontSize: 14, lineHeight: 1.6, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', overflow: 'auto' } as React.CSSProperties}
                         />
@@ -2527,7 +2588,7 @@ export default function TodayPage() {
                       <div>
                         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>if you only did one thing today</div>
                         <input value={brewMainTask} onChange={e => setBrewMainTask(e.target.value)}
-                          placeholder="what would it be?" autoCapitalize="sentences" autoFocus
+                          placeholder="the one thing that would make today feel worth it..." autoCapitalize="sentences" autoFocus
                           style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(var(--rc),0.04)', border: '1px solid rgba(var(--rc),0.1)', borderRadius: 12, padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' } as React.CSSProperties} />
                       </div>
                     )}

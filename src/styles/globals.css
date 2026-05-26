@@ -393,6 +393,26 @@ button, a, [role="button"] {
 
 
 
+/* ── Micro-interaction animations ───────────────────────────────────── */
+@keyframes warmTint    { 0%{opacity:0} 40%{opacity:1} 100%{opacity:0} }
+@keyframes sectionGlow { 0%,100%{box-shadow:none} 40%{box-shadow:0 0 14px rgba(201,149,122,0.42)} }
+@keyframes allDoneMsg  { 0%{opacity:0} 8%{opacity:1} 75%{opacity:1} 100%{opacity:0} }
+@keyframes winStarFade { 0%{opacity:0} 20%{opacity:0.85} 80%{opacity:0.85} 100%{opacity:0} }
+@keyframes taskCheck   { 0%{opacity:0.8} 100%{opacity:0} }
+
+.habit-warm   { animation: warmTint    300ms ease          forwards; }
+.section-glow { animation: sectionGlow 600ms ease          forwards; }
+.all-done-msg { animation: allDoneMsg  3s    ease          forwards; }
+.win-star     { animation: winStarFade 1.2s  ease          forwards; }
+.task-check   { animation: taskCheck   800ms ease          forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .habit-warm, .section-glow, .all-done-msg, .win-star, .task-check {
+    animation: none !important;
+    opacity:   0    !important;
+  }
+}
+
 /* ── Desktop layout ──────────────────────────────────────────────────── */
 :root { --sidebar-w: 200px; }
 

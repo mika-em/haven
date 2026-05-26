@@ -14,7 +14,7 @@ import { getMondayOfWeek, localDateStr } from '@/lib/schedule'
 import { useDailyContext } from '@/lib/dailyContext'
 import { ICONS } from '@/lib/icons'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { useSparkle, SparkleParticles } from '@/components/ui/Sparkle'
+import { useSparkle, SparkleParticles, HABIT_BURST_COLORS } from '@/components/ui/Sparkle'
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
 
@@ -385,7 +385,7 @@ function HabitPlaceholderRing({ onAdd }: { onAdd: () => void }) {
         <span style={{ fontSize: 24, color: 'rgba(var(--rc),0.28)', lineHeight: 1, fontWeight: 300 }}>+</span>
       </button>
       <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--soft)', margin: '12px 0 0', opacity: 0.7, textAlign: 'center' }}>
-        something to steep on — add your first habit
+        rituals become anchors. add your first one ✦
       </p>
     </div>
   )
@@ -669,8 +669,8 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
 
 // ── Win timeline ──────────────────────────────────────────────────────────────
 
-function WinGroup({ wins, editing, onDelete }: {
-  wins: Win[]; editing: boolean; onDelete: (id: string) => void
+function WinGroup({ wins, editing, onDelete, newWinId }: {
+  wins: Win[]; editing: boolean; onDelete: (id: string) => void; newWinId?: string | null
 }) {
   return (
     <div style={{ position: 'relative' }}>
@@ -700,6 +700,9 @@ function WinGroup({ wins, editing, onDelete }: {
             display: 'flex', alignItems: 'flex-start', gap: 8,
           }}>
             <span style={{ fontSize: 13, color: 'var(--plum)', flex: 1, lineHeight: 1.4 }}>{win.text}</span>
+            {win.id === newWinId && (
+              <span className="win-star" style={{ fontSize: 11, color: '#c9957a', flexShrink: 0, lineHeight: 1.6 }}>✦</span>
+            )}
             {editing && (
               <button onClick={() => onDelete(win.id)} style={{
                 background: 'none', border: 'none', color: 'rgba(var(--rc),0.35)',
@@ -877,6 +880,275 @@ function GrowthSummaryCard({ habitsDone, habitsTotal, winsCount, intentsCount, o
   )
 }
 
+// ── Living Garden ────────────────────────────────────────────────────────────
+
+const GARDEN_W = 320
+const GARDEN_H = 140
+const GROUND_Y = 108
+const FLOWER_PALETTE = ['#c9957a', '#a888d0', '#8aaf8e', '#e8b070', '#8a5868', '#80b0d0']
+
+function getSafeFlowerColor(iconIdx: number): string {
+  return FLOWER_PALETTE[iconIdx % FLOWER_PALETTE.length]
+}
+
+type PlantState = 'bloom' | 'budding' | 'growing' | 'seedling' | 'wilted'
+
+function getPlantState(rate: number): PlantState {
+  if (rate >= 0.85) return 'bloom'
+  if (rate >= 0.60) return 'budding'
+  if (rate >= 0.40) return 'growing'
+  if (rate >= 0.20) return 'seedling'
+  return 'wilted'
+}
+
+function getPlantX(i: number, total: number): number {
+  if (total <= 1) return GARDEN_W / 2
+  const margin = 34
+  return margin + (i / (total - 1)) * (GARDEN_W - margin * 2)
+}
+
+function Plant({ cx, state, color, allBloom, delay }: {
+  cx: number; state: PlantState; color: string; allBloom: boolean; delay: number
+}) {
+  const stemH   = state === 'bloom' ? 44 : state === 'budding' ? 36 : state === 'growing' ? 28 : state === 'seedling' ? 18 : 16
+  const stemBot = GROUND_Y
+  const top     = stemBot - stemH
+  const shouldSway = state === 'bloom' || state === 'budding' || state === 'growing'
+
+  return (
+    <g
+      className={shouldSway ? 'garden-sway' : ''}
+      style={shouldSway ? {
+        transformBox: 'fill-box' as const,
+        transformOrigin: '50% 100%',
+        animation: `plantSway ${1.8 + delay * 0.35}s ease-in-out infinite`,
+        animationDelay: `${delay * 0.28}s`,
+      } : {}}
+    >
+      {state === 'wilted' ? (
+        <path d={`M${cx} ${stemBot} C${cx - 1} ${stemBot - 6} ${cx + 3} ${top + 6} ${cx + 2} ${top}`}
+          stroke={color} strokeWidth={1.2} strokeOpacity={0.45} fill="none" strokeLinecap="round" />
+      ) : (
+        <line x1={cx} y1={stemBot} x2={cx} y2={top + (state === 'bloom' ? 6 : 2)}
+          stroke={color} strokeWidth={1.6} strokeOpacity={0.65} strokeLinecap="round" />
+      )}
+
+      {state === 'wilted' && (
+        <ellipse cx={cx + 2} cy={top + 2} rx={3} ry={2} fill={color} fillOpacity={0.3} />
+      )}
+
+      {state === 'seedling' && (<>
+        <path d={`M${cx} ${top + 10} C${cx - 8} ${top + 6} ${cx - 7} ${top - 2} ${cx} ${top + 2} Z`} fill={color} fillOpacity={0.5} />
+        <path d={`M${cx} ${top + 10} C${cx + 8} ${top + 6} ${cx + 7} ${top - 2} ${cx} ${top + 2} Z`} fill={color} fillOpacity={0.5} />
+      </>)}
+
+      {state === 'growing' && (<>
+        <path d={`M${cx} ${stemBot - 14} C${cx - 10} ${stemBot - 18} ${cx - 10} ${stemBot - 26} ${cx} ${stemBot - 20} Z`} fill={color} fillOpacity={0.55} />
+        <path d={`M${cx} ${stemBot - 10} C${cx + 10} ${stemBot - 14} ${cx + 10} ${stemBot - 22} ${cx} ${stemBot - 18} Z`} fill={color} fillOpacity={0.55} />
+        <ellipse cx={cx} cy={top + 2} rx={4} ry={5} fill={color} fillOpacity={0.55} />
+      </>)}
+
+      {state === 'budding' && (<>
+        <path d={`M${cx} ${stemBot - 16} C${cx - 11} ${stemBot - 22} ${cx - 10} ${stemBot - 32} ${cx} ${stemBot - 26} Z`} fill={color} fillOpacity={0.6} />
+        <path d={`M${cx} ${stemBot - 12} C${cx + 11} ${stemBot - 18} ${cx + 10} ${stemBot - 28} ${cx} ${stemBot - 24} Z`} fill={color} fillOpacity={0.6} />
+        <ellipse cx={cx} cy={top + 2} rx={5.5} ry={7} fill={color} fillOpacity={0.55} />
+        <ellipse cx={cx} cy={top - 1} rx={3.5} ry={5} fill={color} fillOpacity={0.9} />
+      </>)}
+
+      {state === 'bloom' && (<>
+        <path d={`M${cx} ${stemBot - 22} C${cx - 12} ${stemBot - 28} ${cx - 12} ${stemBot - 42} ${cx} ${stemBot - 34} Z`} fill={color} fillOpacity={0.65} />
+        <path d={`M${cx} ${stemBot - 18} C${cx + 12} ${stemBot - 24} ${cx + 12} ${stemBot - 38} ${cx} ${stemBot - 32} Z`} fill={color} fillOpacity={0.65} />
+        {[0, 60, 120, 180, 240, 300].map((deg, pi) => {
+          const rad = (deg * Math.PI) / 180
+          const px  = cx + Math.cos(rad) * 9
+          const py  = (top - 2) + Math.sin(rad) * 8
+          return (
+            <ellipse
+              key={pi}
+              className={allBloom ? 'garden-bloom' : ''}
+              cx={px} cy={py} rx={4.5} ry={3}
+              fill={color} fillOpacity={0.75}
+              transform={`rotate(${deg}, ${px}, ${py})`}
+              style={allBloom ? {
+                animation: `bloomPulse ${1.3 + pi * 0.09}s ease-in-out infinite`,
+                animationDelay: `${delay * 0.15 + pi * 0.05}s`,
+              } : {}}
+            />
+          )
+        })}
+        <circle cx={cx} cy={top - 2} r={4.5} fill="#f8f0ec" />
+        <circle cx={cx} cy={top - 2} r={2.8} fill={color} fillOpacity={0.88} />
+      </>)}
+    </g>
+  )
+}
+
+function HabitGarden({ habits, habitComps }: {
+  habits: Habit[]
+  habitComps: HabitComp[]
+}) {
+  const [tooltip, setTooltip]       = useState<{ idx: number; x: number; y: number } | null>(null)
+  const tooltipTimer                 = useRef<ReturnType<typeof setTimeout>>()
+  const [bloomMoment, setBloomMoment] = useState(false)
+  const bloomChecked                  = useRef(false)
+  const [gardenMsg, setGardenMsg]    = useState(false)
+
+  const today = localDateStr()
+  const days: string[] = []
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today + 'T12:00:00')
+    d.setDate(d.getDate() - i)
+    days.push(d.toISOString().split('T')[0])
+  }
+
+  const habitStats = habits.map(h => {
+    const scheduled = days.filter(d => {
+      if (!h.days_of_week?.length) return true
+      const dow = (new Date(d + 'T12:00:00').getDay() + 6) % 7
+      return h.days_of_week.includes(dow)
+    })
+    const done = scheduled.filter(d =>
+      (habitComps.find(c => c.habit_id === h.id && c.date === d)?.count ?? 0) >= h.target
+    ).length
+    return { habit: h, rate: scheduled.length > 0 ? done / scheduled.length : 0, done7: done, total7: scheduled.length }
+  })
+
+  const sorted = [...habitStats].sort((a, b) => b.rate - a.rate).slice(0, 6)
+
+  useEffect(() => {
+    if (bloomChecked.current) return
+    bloomChecked.current = true
+    if (new Date().getDay() !== 0) return
+    const lsKey = `haven-garden-bloom-${today}`
+    if (localStorage.getItem(lsKey)) return
+    if (sorted.length === 0 || !sorted.every(s => s.rate >= 0.85)) return
+    localStorage.setItem(lsKey, '1')
+    setBloomMoment(true)
+    setGardenMsg(true)
+    setTimeout(() => setBloomMoment(false), 4000)
+    setTimeout(() => setGardenMsg(false), 4400)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function handleTap(e: React.MouseEvent<SVGSVGElement>) {
+    if (!sorted.length) return
+    const rect    = e.currentTarget.getBoundingClientRect()
+    const tapSVGX = ((e.clientX - rect.left) / rect.width) * GARDEN_W
+    const positions = sorted.map((_, i) => getPlantX(i, sorted.length))
+    const closest = positions.reduce((best, x, i) =>
+      Math.abs(x - tapSVGX) < Math.abs(positions[best] - tapSVGX) ? i : best, 0)
+    if (tooltipTimer.current) clearTimeout(tooltipTimer.current)
+    const ttX = (positions[closest] / GARDEN_W) * rect.width
+    const ttY = e.clientY - rect.top
+    setTooltip({ idx: closest, x: ttX, y: ttY })
+    tooltipTimer.current = setTimeout(() => setTooltip(null), 2000)
+  }
+
+  if (!habits.length) {
+    return (
+      <div style={{ margin: '0 0 18px', textAlign: 'center' }}>
+        <svg width="100%" viewBox={`0 0 ${GARDEN_W} ${GARDEN_H}`} style={{ maxWidth: GARDEN_W, display: 'block', margin: '0 auto' }}>
+          <path d={`M0 ${GROUND_Y + 8} Q${GARDEN_W / 2} ${GROUND_Y + 2} ${GARDEN_W} ${GROUND_Y + 8} L${GARDEN_W} ${GARDEN_H} L0 ${GARDEN_H} Z`} fill="rgba(138,175,142,0.07)" />
+          <line x1={GARDEN_W / 2} y1={GROUND_Y} x2={GARDEN_W / 2} y2={GROUND_Y - 18} stroke="rgba(138,175,142,0.45)" strokeWidth={1.5} strokeLinecap="round" />
+          <path d={`M${GARDEN_W / 2} ${GROUND_Y - 12} C${GARDEN_W / 2 - 8} ${GROUND_Y - 16} ${GARDEN_W / 2 - 7} ${GROUND_Y - 22} ${GARDEN_W / 2} ${GROUND_Y - 20} Z`} fill="rgba(138,175,142,0.38)" />
+          <path d={`M${GARDEN_W / 2} ${GROUND_Y - 12} C${GARDEN_W / 2 + 8} ${GROUND_Y - 16} ${GARDEN_W / 2 + 7} ${GROUND_Y - 22} ${GARDEN_W / 2} ${GROUND_Y - 20} Z`} fill="rgba(138,175,142,0.38)" />
+        </svg>
+        <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7, marginTop: 4 }}>
+          add a habit to start your garden
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ margin: '0 0 20px', position: 'relative' }}>
+      <svg
+        width="100%"
+        viewBox={`0 0 ${GARDEN_W} ${GARDEN_H}`}
+        style={{ maxWidth: GARDEN_W, display: 'block', cursor: 'pointer', overflow: 'visible' }}
+        onClick={handleTap}
+      >
+        <path
+          d={`M0 ${GROUND_Y + 8} Q${GARDEN_W / 2} ${GROUND_Y + 2} ${GARDEN_W} ${GROUND_Y + 8} L${GARDEN_W} ${GARDEN_H} L0 ${GARDEN_H} Z`}
+          fill="rgba(138,175,142,0.07)"
+        />
+        <path
+          d={`M0 ${GROUND_Y + 8} Q${GARDEN_W / 2} ${GROUND_Y + 2} ${GARDEN_W} ${GROUND_Y + 8}`}
+          fill="none" stroke="rgba(138,175,142,0.15)" strokeWidth={1}
+        />
+        {sorted.map((s, i) => (
+          <Plant
+            key={s.habit.id}
+            cx={getPlantX(i, sorted.length)}
+            state={getPlantState(s.rate)}
+            color={getSafeFlowerColor(s.habit.icon_idx)}
+            allBloom={bloomMoment}
+            delay={i}
+          />
+        ))}
+        {bloomMoment && sorted.map((s, i) => {
+          if (getPlantState(s.rate) !== 'bloom') return null
+          const cx = getPlantX(i, sorted.length)
+          return (
+            <ellipse
+              key={`drop-${i}`}
+              className="garden-drop"
+              cx={cx + 7} cy={GROUND_Y - 52 - (i % 2) * 10}
+              rx={2} ry={3}
+              fill={getSafeFlowerColor(s.habit.icon_idx)} fillOpacity={0.55}
+              style={{
+                animation: `dropletFloat ${1.1 + i * 0.18}s ease-in-out infinite`,
+                animationDelay: `${i * 0.22}s`,
+              }}
+            />
+          )
+        })}
+      </svg>
+
+      {tooltip !== null && (() => {
+        const s = sorted[tooltip.idx]
+        if (!s) return null
+        return (
+          <div style={{
+            position: 'absolute',
+            left: tooltip.x,
+            top: Math.max(4, tooltip.y - 52),
+            transform: 'translateX(-50%)',
+            background: 'rgba(48,30,62,0.88)',
+            backdropFilter: 'blur(8px)',
+            color: '#f5f0f8',
+            borderRadius: 10,
+            padding: '6px 12px',
+            fontSize: 11,
+            fontFamily: 'DM Sans, sans-serif',
+            pointerEvents: 'none',
+            whiteSpace: 'nowrap',
+            zIndex: 30,
+            animation: 'growFadeIn 0.18s ease',
+          }}>
+            <div style={{ fontWeight: 600 }}>{s.habit.name}</div>
+            <div style={{ opacity: 0.72, marginTop: 1 }}>{s.done7}/{s.total7} this week</div>
+          </div>
+        )
+      })()}
+
+      {gardenMsg && (
+        <div
+          className="garden-msg"
+          style={{
+            position: 'absolute', top: 6, left: 0, right: 0,
+            textAlign: 'center', fontSize: 11.5, color: 'var(--mauve)',
+            fontStyle: 'italic', fontFamily: 'DM Sans, sans-serif',
+            animation: 'gardenMsg 4.4s ease forwards',
+            pointerEvents: 'none',
+          }}
+        >
+          your garden is in full bloom ✦
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Habits today ring ─────────────────────────────────────────────────────────
 
 function HabitsTodayBar({ habits, habitComps }: {
@@ -945,6 +1217,17 @@ function HabitRingIcon({ habit, done, skipped, streak, onToggle, onLongPress, ha
   const didLongPress = useRef(false)
   const [pulsing, setPulsing] = useState(false)
 
+  const prevDoneRef = useRef(done)
+  const [warming, setWarming] = useState(false)
+  useEffect(() => {
+    if (!prevDoneRef.current && done) {
+      setWarming(true)
+      const t = setTimeout(() => setWarming(false), 320)
+      return () => clearTimeout(t)
+    }
+    prevDoneRef.current = done
+  }, [done])
+
   function startPress() {
     didLongPress.current = false
     pulseTimer.current = setTimeout(() => setPulsing(true), 300)
@@ -1011,8 +1294,18 @@ function HabitRingIcon({ habit, done, skipped, streak, onToggle, onLongPress, ha
             dangerouslySetInnerHTML={{ __html: ic.path }}
           />
         </div>
+        {warming && (
+          <div
+            className="habit-warm"
+            style={{
+              position: 'absolute', inset: 6, borderRadius: '50%',
+              background: 'rgba(201,149,122,0.45)',
+              pointerEvents: 'none',
+            }}
+          />
+        )}
       </button>
-      {hasSparkle && <SparkleParticles sparkleKey={sparkleKey} />}
+      {hasSparkle && <SparkleParticles sparkleKey={sparkleKey} palette={HABIT_BURST_COLORS} duration={400} />}
     </div>
   )
 }
@@ -1031,26 +1324,50 @@ interface Habit {
   mvp?: string | null
   days_of_week?: number[] | null
   time_of_day?: 'morning' | 'afternoon' | 'evening' | 'anytime' | null
+  grace_used_month?: string | null
 }
 
 type HabitModalState = { type: 'add' } | { type: 'edit'; habit: Habit }
 
-type HabitComp = { habit_id: string; date: string; count: number; status?: 'completed' | 'skipped' }
+type HabitComp = { habit_id: string; date: string; count: number; status?: 'completed' | 'skipped' | 'grace' }
 
 function calcStreak(habitId: string, target: number, comps: HabitComp[]): number {
   const doneSet = new Set(comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date))
-  const skipSet = new Set(comps.filter(c => c.habit_id === habitId && c.status === 'skipped').map(c => c.date))
+  const skipSet = new Set(comps.filter(c => c.habit_id === habitId && (c.status === 'skipped' || c.status === 'grace')).map(c => c.date))
   const today = localDateStr()
   let streak = 0
   const d = new Date(today + 'T12:00:00')
   for (let i = 0; i < 365; i++) {
     const ds = d.toISOString().split('T')[0]
-    if (skipSet.has(ds)) { d.setDate(d.getDate() - 1); continue }  // neutral
+    if (skipSet.has(ds)) { d.setDate(d.getDate() - 1); continue }
     if (!doneSet.has(ds)) break
     streak++
     d.setDate(d.getDate() - 1)
   }
   return streak
+}
+
+// Streak as of the day before `beforeDate` — used for grace-day eligibility check
+function calcStreakBeforeDate(habitId: string, target: number, comps: HabitComp[], beforeDate: string): number {
+  const doneSet = new Set(comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date))
+  const skipSet = new Set(comps.filter(c => c.habit_id === habitId && (c.status === 'skipped' || c.status === 'grace')).map(c => c.date))
+  const d = new Date(beforeDate + 'T12:00:00')
+  d.setDate(d.getDate() - 1)
+  let streak = 0
+  for (let i = 0; i < 365; i++) {
+    const ds = d.toISOString().split('T')[0]
+    if (skipSet.has(ds)) { d.setDate(d.getDate() - 1); continue }
+    if (!doneSet.has(ds)) break
+    streak++
+    d.setDate(d.getDate() - 1)
+  }
+  return streak
+}
+
+function getMilestoneBadge(streak: number): number | null {
+  let badge: number | null = null
+  for (const m of [3, 7, 14, 30, 60, 100]) { if (streak >= m) badge = m }
+  return badge
 }
 
 function getWeekSkipCount(habitId: string, comps: HabitComp[]): number {
@@ -1456,12 +1773,30 @@ export default function GrowPage() {
 
   // Habits
   const [habits,        setHabits]        = useState<Habit[]>([])
-  const [habitComps,    setHabitComps]    = useState<{ habit_id: string; date: string; count: number; status?: 'completed' | 'skipped' }[]>([])
+  const [habitComps,    setHabitComps]    = useState<HabitComp[]>([])
   const [skipSheet,     setSkipSheet]     = useState<Habit | null>(null)
   const [whyOpenId,     setWhyOpenId]     = useState<string | null>(null)
   const [habitModal,    setHabitModal]    = useState<HabitModalState | null>(null)
   const [sparkleHabitId, setSparkleHabitId] = useState<string | null>(null)
+  const [completionMsg, setCompletionMsg] = useState<{ habitId: string; msg: string } | null>(null)
   const { sparkleKey, trigger: triggerSparkle } = useSparkle()
+
+  const [habitsSectionGlow, setHabitsSectionGlow] = useState(false)
+  const [showAllDoneMsg,    setShowAllDoneMsg]    = useState(false)
+  const prevHabitsAllDone = useRef(false)
+  const [newWinId, setNewWinId] = useState<string | null>(null)
+
+  const graceCheckedRef    = useRef(false)
+  const [graceProtectedId, setGraceProtectedId] = useState<string | null>(null)
+
+  const HABIT_COMPLETION_MSGS = [
+    "that's the one ✦",
+    "brick by brick ✦",
+    "you showed up ✦",
+    "it counts ✦",
+    "that's growth ✦",
+    "keep going ✦",
+  ]
 
   const [currentMins] = useState(() => { const now = new Date(); return now.getHours() * 60 + now.getMinutes() })
   const [eveningCutoff, setEveningCutoff] = useState(1260)
@@ -1489,7 +1824,7 @@ export default function GrowPage() {
         sb.from('habit_completions').select('habit_id,date,count,status').eq('user_id', user.id).gte('date', heatmapStart),
       ])
       if (habitsData) setHabits(habitsData as Habit[])
-      if (compsData) setHabitComps(compsData as { habit_id: string; date: string; count: number; status?: 'completed' | 'skipped' }[])
+      if (compsData) setHabitComps(compsData as HabitComp[])
       const learnRows  = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'learn' || isContentType(r.type)).map(rowToItem)
       const intentRows = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'intent').map(rowToItem)
       if (learnRows.length === 0 && intentRows.length === 0) {
@@ -1587,6 +1922,58 @@ export default function GrowPage() {
     syncMilestones(intentId, ms => ms.filter(m => m.id !== mId))
   }
 
+  const _todayDow     = new Date().getDay()
+  const _visibleToday = habits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(_todayDow))
+  const habitsAllDone = _visibleToday.length > 0 && _visibleToday.every(h => (habitComps.find(c => c.habit_id === h.id && c.date === localDateStr())?.count ?? 0) >= h.target)
+
+  useEffect(() => {
+    if (!prevHabitsAllDone.current && habitsAllDone) {
+      setHabitsSectionGlow(true)
+      setShowAllDoneMsg(true)
+      const t1 = setTimeout(() => setHabitsSectionGlow(false), 600)
+      const t2 = setTimeout(() => setShowAllDoneMsg(false), 3200)
+      return () => { clearTimeout(t1); clearTimeout(t2) }
+    }
+    prevHabitsAllDone.current = habitsAllDone
+  }, [habitsAllDone])
+
+  // One-time grace-day check — runs once after initial load completes
+  useEffect(() => {
+    if (!loaded || graceCheckedRef.current) return
+    graceCheckedRef.current = true
+    const sb = sbRef.current; const uid = userIdRef.current
+    if (!sb || !uid) return
+
+    const today       = localDateStr()
+    const dy          = new Date(); dy.setDate(dy.getDate() - 1)
+    const yesterday   = dy.toISOString().split('T')[0]
+    const thisMonth   = today.slice(0, 7)
+    const yDow        = (new Date().getDay() + 6) % 7  // yesterday's day-of-week (0=Mon)
+
+    const toApply = habits.filter(h => {
+      if (h.grace_used_month === thisMonth) return false
+      if (habitComps.find(c => c.habit_id === h.id && c.date === yesterday)) return false
+      if (h.days_of_week?.length && !h.days_of_week.includes(yDow)) return false
+      return calcStreakBeforeDate(h.id, h.target, habitComps, yesterday) >= 7
+    })
+
+    if (!toApply.length) return
+
+    const graceComps: HabitComp[] = toApply.map(h => ({ habit_id: h.id, date: yesterday, count: 0, status: 'grace' }))
+    setHabitComps(prev => [...prev, ...graceComps])
+    setHabits(prev => prev.map(h => toApply.find(ta => ta.id === h.id) ? { ...h, grace_used_month: thisMonth } : h))
+    setGraceProtectedId(toApply[0].id)
+    setTimeout(() => setGraceProtectedId(null), 2600)
+
+    toApply.forEach(async h => {
+      await sb.from('habit_completions').upsert(
+        { habit_id: h.id, date: yesterday, count: 0, user_id: uid, status: 'grace' },
+        { onConflict: 'habit_id,date' }
+      )
+      await sb.from('habits').update({ grace_used_month: thisMonth }).eq('id', h.id)
+    })
+  }, [loaded]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── CRUD: grow items ──────────────────────────────────────────────────────
   async function saveGrowItem() {
     if (!itemLabel.trim() || !modal) return
@@ -1658,9 +2045,16 @@ export default function GrowPage() {
       if (sbRef.current && userIdRef.current) {
         const { data, error } = await sbRef.current.from('wins').insert({ user_id: userIdRef.current, text: winText.trim() }).select('id').single()
         if (error) throw error
-        if (data) setWins(p => [...p, { id: data.id, text: winText.trim(), date }])
+        if (data) {
+          setWins(p => [...p, { id: data.id, text: winText.trim(), date }])
+          setNewWinId(data.id)
+          setTimeout(() => setNewWinId(null), 1300)
+        }
       } else {
-        setWins(p => [...p, { id: uid(), text: winText.trim(), date }])
+        const id = uid()
+        setWins(p => [...p, { id, text: winText.trim(), date }])
+        setNewWinId(id)
+        setTimeout(() => setNewWinId(null), 1300)
       }
       setModal(null)
     } catch { showToast('couldn\'t save — try again') }
@@ -1707,10 +2101,28 @@ export default function GrowPage() {
       setSparkleHabitId(habit.id)
       triggerSparkle()
       setTimeout(() => setSparkleHabitId(null), 950)
+      const msg = HABIT_COMPLETION_MSGS[Math.floor(Math.random() * HABIT_COMPLETION_MSGS.length)]
+      setCompletionMsg({ habitId: habit.id, msg })
+      setTimeout(() => setCompletionMsg(null), 2000)
       const newStreak = calcStreak(habit.id, habit.target, newComps)
-      const milestone = [7, 14, 30, 60, 100].find(m => newStreak === m)
+      const milestone = [3, 7, 14, 30, 60, 100].find(m => newStreak === m)
       if (milestone) {
-        const milestoneLabels: Record<number, string> = { 7: '7 days in a row — your consistency is showing', 14: 'two weeks strong — it\'s becoming part of you', 30: '30 shots in — this one\'s yours to keep', 60: '60 shots. this isn\'t a habit anymore — it\'s who you are', 100: '100 shots. you brewed something real.' }
+        // Silent auto-win — once per milestone per habit
+        const lsKey = `haven-milestone-win-${habit.id}-${milestone}`
+        if (!localStorage.getItem(lsKey)) {
+          localStorage.setItem(lsKey, '1')
+          const winText = `${milestone} day streak on ${habit.name} ✦`
+          const date = localDateStr()
+          sb.from('wins').insert({ user_id: uid, text: winText }).select('id').single().then(({ data: wd }) => {
+            const winId = wd?.id ?? (Math.random().toString(36).slice(2))
+            setWins(prev => [...prev, { id: winId, text: winText, date }])
+          })
+        }
+        const milestoneLabels: Record<number, string> = {
+          3: 'three days in a row ✦', 7: '7 days in a row — your consistency is showing',
+          14: 'two weeks strong — it\'s becoming part of you', 30: '30 shots in — this one\'s yours to keep',
+          60: '60 shots. this isn\'t a habit anymore — it\'s who you are', 100: '100 shots. you brewed something real.',
+        }
         setTimeout(() => showToast(milestoneLabels[milestone]), 400)
       }
     }
@@ -1796,6 +2208,18 @@ export default function GrowPage() {
         @keyframes ringPulse { 0%,100% { transform:scale(1) } 50% { transform:scale(1.12) } }
         @keyframes fadeInScale { from { opacity:0; transform:scale(0.95) } to { opacity:1; transform:scale(1) } }
         @keyframes growFadeIn { from { opacity:0 } to { opacity:1 } }
+        @keyframes graceShieldFade { 0%{opacity:0} 15%{opacity:1} 75%{opacity:1} 100%{opacity:0} }
+        @media (prefers-reduced-motion: reduce) { [style*="graceShieldFade"] { animation:none!important;opacity:0!important } }
+        @keyframes plantSway { 0%,100%{transform:rotate(-2.5deg)} 50%{transform:rotate(2.5deg)} }
+        @keyframes bloomPulse { 0%,100%{opacity:0.7} 50%{opacity:1} }
+        @keyframes dropletFloat { 0%{opacity:0.55;transform:translateY(0)} 50%{opacity:0.8;transform:translateY(-8px)} 100%{opacity:0;transform:translateY(-16px)} }
+        @keyframes gardenMsg { 0%{opacity:0} 12%{opacity:1} 72%{opacity:1} 100%{opacity:0} }
+        @media (prefers-reduced-motion: reduce) {
+          .garden-sway { animation:none!important; }
+          .garden-bloom { animation:none!important; }
+          .garden-drop { animation:none!important; opacity:0!important; }
+          .garden-msg { animation:none!important; opacity:0!important; }
+        }
       `}</style>
 
       <div className="min-h-screen pb-28 page-enter">
@@ -1821,6 +2245,8 @@ export default function GrowPage() {
 
           {loaded && <>
 
+          <HabitGarden habits={habits} habitComps={habitComps} />
+
           {/* ── Evening reflection shortcut — night only ── */}
           {isNight && (
             <Link href="/reflect" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(135deg, rgba(var(--pc),0.07), rgba(var(--mc),0.05))', backdropFilter: 'blur(12px)', border: '1px solid rgba(var(--mc),0.1)', borderRadius: 20, padding: '14px 18px', marginBottom: 18, textDecoration: 'none' }}>
@@ -1843,12 +2269,21 @@ export default function GrowPage() {
           <SectionHeader
             title="habits"
             washi="var(--sage)"
+            glowing={habitsSectionGlow}
             action={
               <button onClick={() => setHabitModal({ type: 'add' })} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
                 + add
               </button>
             }
           />
+          {showAllDoneMsg && (
+            <div
+              className="all-done-msg"
+              style={{ fontSize: 11, color: '#c9957a', fontStyle: 'italic', textAlign: 'center', marginTop: -4, marginBottom: 8 }}
+            >
+              all done today ✦
+            </div>
+          )}
           {habits.length === 0 ? (
             <HabitPlaceholderRing onAdd={() => setHabitModal({ type: 'add' })} />
           ) : (() => {
@@ -1869,8 +2304,9 @@ export default function GrowPage() {
                     const isWeekly = habit.frequency === 'weekly' || (habit.days_of_week && habit.days_of_week.length > 0 && habit.days_of_week.length < 7)
                     const priorComps = habitComps.filter(c => c.habit_id === habit.id && c.count >= habit.target)
                     const yesterdayIsScheduled = !habit.days_of_week?.length || habit.days_of_week.includes((new Date().getDay() + 6) % 7)
-                    const missedYesterday = yesterdayIsScheduled && !habitComps.find(c => c.habit_id === habit.id && c.date === yesterday && (c.count >= habit.target || c.status === 'skipped'))
-                    const showNeverMissTwice = !done && !skipped && missedYesterday && priorComps.length > 0
+                    const missedYesterday = yesterdayIsScheduled && !habitComps.find(c => c.habit_id === habit.id && c.date === yesterday && (c.count >= habit.target || c.status === 'skipped' || c.status === 'grace'))
+                    const streakBroke = !done && !skipped && missedYesterday && priorComps.length > 0
+                    const milestoneBadge = getMilestoneBadge(streak)
                     return (
                       <div key={habit.id} style={{
                         background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 18,
@@ -1903,25 +2339,70 @@ export default function GrowPage() {
                             {habit.days_of_week.map(d => DAY_SHORT[d]).join(' · ')}
                           </div>
                         )}
-                        <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
-                          {streak > 0 && <span style={{ fontSize: 8, color: 'var(--soft)', opacity: 0.4 }}>✦ {streak}d</span>}
+                        {/* Streak + time-of-day row */}
+                        <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
+                          {streak > 0 && streak < 3 && (
+                            <span style={{ fontSize: 8, color: 'var(--soft)', opacity: 0.45 }}>✦ {streak}d</span>
+                          )}
+                          {streak >= 3 && (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                              <svg viewBox="0 0 24 24" width={9} height={9} fill="none"
+                                stroke={streak >= 7 ? '#c9957a' : 'rgba(138,175,142,0.65)'}
+                                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1 2-2.5 2-4 2z"/>
+                              </svg>
+                              <span style={{ fontSize: 8, fontWeight: 600, color: streak >= 7 ? '#c9957a' : 'var(--soft)', opacity: streak >= 7 ? 0.85 : 0.5 }}>{streak}</span>
+                            </span>
+                          )}
                           {habit.time_of_day && habit.time_of_day !== 'anytime' && (
                             <span style={{ fontSize: 8, fontWeight: 600, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.4 }}>{habit.time_of_day}</span>
                           )}
                         </div>
+                        {/* Milestone badge — stays until next milestone */}
+                        {milestoneBadge && (
+                          <div style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 3,
+                            padding: '2px 8px', borderRadius: 20,
+                            background: 'rgba(201,149,122,0.12)',
+                            border: '1px solid rgba(201,149,122,0.22)',
+                            fontSize: 9, fontWeight: 700, color: '#c9957a', letterSpacing: '0.3px',
+                          }}>
+                            ✦ {milestoneBadge} days
+                          </div>
+                        )}
                         {!done && habit.mvp && (
                           <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.55, textAlign: 'center', fontStyle: 'italic', lineHeight: 1.3, paddingTop: 4, borderTop: '1px solid rgba(var(--rc),0.06)', width: '100%' }}>
                             {habit.mvp}
                           </div>
                         )}
-                        {showNeverMissTwice && (
-                          <div style={{ fontSize: 9, color: 'rgba(200,168,112,0.85)', textAlign: 'center', fontStyle: 'italic', paddingTop: 2 }}>
-                            don&apos;t miss twice
+                        {/* Streak recovery — forgiving copy, shown only the day after a break */}
+                        {streakBroke && (
+                          <div style={{ fontSize: 9, color: 'var(--soft)', opacity: 0.6, textAlign: 'center', fontStyle: 'italic', lineHeight: 1.4 }}>
+                            streak resting. pick it back up today.
+                          </div>
+                        )}
+                        {/* Grace shield — fades in/out once on app load when streak was protected */}
+                        {graceProtectedId === habit.id && (
+                          <div style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+                            fontSize: 10, color: '#c9957a', fontStyle: 'italic',
+                            animation: 'graceShieldFade 2.6s ease forwards',
+                          }}>
+                            <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="#c9957a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M12 3a12 12 0 0 0 8.5 3A12 12 0 0 1 12 21A12 12 0 0 1 3.5 6A12 12 0 0 0 12 3"/>
+                            </svg>
+                            streak protected ✦
                           </div>
                         )}
                         {whyOpenId === habit.id && habit.why && (
                           <div style={{ fontSize: 10, color: 'var(--soft)', fontStyle: 'italic', lineHeight: 1.5, textAlign: 'center', padding: '6px 2px 0', borderTop: '1px solid rgba(var(--rc),0.07)', width: '100%', opacity: 0.75 }}>
                             you said this matters because: {habit.why}
+                          </div>
+                        )}
+                        {completionMsg?.habitId === habit.id && (
+                          <div style={{ fontSize: 11, color: 'var(--sage-d)', fontStyle: 'italic', textAlign: 'center', paddingTop: 4, animation: 'habitMsgFade 2s ease forwards' }}>
+                            <style>{`@keyframes habitMsgFade{0%{opacity:0}15%{opacity:1}75%{opacity:1}100%{opacity:0}}`}</style>
+                            {completionMsg.msg}
                           </div>
                         )}
                       </div>
@@ -2009,7 +2490,7 @@ export default function GrowPage() {
             {activeRead.length === 0 ? (
               readFilter === 'all' ? (
                 <EmptyState
-                  message="what are you reading or want to read?"
+                  message="what are you curious about? add it here."
                   action={<DashedAddBtn label="+ add" onClick={() => openModal({ type: 'add-read' })} />}
                 />
               ) : (
@@ -2068,9 +2549,9 @@ export default function GrowPage() {
                 ) : undefined}
               />
             ) : thisWeekWins.length === 0 ? (
-              <EmptyState message="no wins logged this week yet" sub="what went well today, even a little?" />
+              <EmptyState message="wins live here. you have more than you think." />
             ) : (
-              <WinGroup wins={[...thisWeekWins].reverse()} editing={winsEditing} onDelete={deleteWin} />
+              <WinGroup wins={[...thisWeekWins].reverse()} editing={winsEditing} onDelete={deleteWin} newWinId={newWinId} />
             )}
             {wins.length > 0 && <DashedAddBtn label="+ add a win" onClick={() => openModal({ type: 'add-win' })} />}
             {pastWins.length > 0 && (

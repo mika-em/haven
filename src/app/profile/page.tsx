@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import BottomNav from '@/components/layout/BottomNav'
 import TopNav from '@/components/layout/TopNav'
-import { setColorTheme, getTheme, setTheme, type Theme } from '@/lib/theme'
+import { setColorTheme, getTheme, setTheme, getNightModeOff, setNightModeOff, type Theme } from '@/lib/theme'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import { localDateStr } from '@/lib/schedule'
@@ -50,6 +50,7 @@ function ProfilePageContent() {
   const [avatarHovered,       setAvatarHovered]       = useState(false)
   const [saved,               setSaved]               = useState(false)
   const [theme,               setThemeState]          = useState<Theme>('system')
+  const [nightModeOff,        setNightModeOffState]   = useState(false)
   const [hardDayOn,           setHardDayOn]           = useState(false)
 
   const sbRef      = useRef<SupabaseClient | null>(null)
@@ -59,6 +60,7 @@ function ProfilePageContent() {
     boot()
     setThemeState(getTheme())
     setColorTheme('haven')
+    setNightModeOffState(getNightModeOff())
     setHardDayOn(!!localStorage.getItem(`haven-hard-day-${TODAY}`))
   }, [])
 
@@ -114,6 +116,11 @@ function ProfilePageContent() {
   function handleTheme(t: Theme) {
     setThemeState(t)
     setTheme(t)
+  }
+
+  function handleNightModeOff(off: boolean) {
+    setNightModeOffState(off)
+    setNightModeOff(off)
   }
 
   const segBtn = (active: boolean): React.CSSProperties => ({
@@ -185,12 +192,26 @@ function ProfilePageContent() {
           {/* ── Appearance ── */}
           <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 20 }}>
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 16 }}>appearance</div>
-            <div style={{ display: 'flex', gap: 4, background: 'rgba(var(--rc),0.07)', borderRadius: 12, padding: 4 }}>
+            <div style={{ display: 'flex', gap: 4, background: 'rgba(var(--rc),0.07)', borderRadius: 12, padding: 4, marginBottom: 16 }}>
               {(['system', 'light', 'dark'] as Theme[]).map(t => (
                 <button key={t} onClick={() => handleTheme(t)} style={segBtn(theme === t)}>
                   {t === 'system' ? 'auto' : t}
                 </button>
               ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--plum)' }}>night mode</div>
+                <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2 }}>
+                  {nightModeOff ? 'off — showing full day view' : 'on — switches to evening view after 9 pm'}
+                </div>
+              </div>
+              <button
+                onClick={() => handleNightModeOff(!nightModeOff)}
+                style={{ width: 42, height: 24, borderRadius: 12, border: 'none', cursor: 'pointer', flexShrink: 0, background: nightModeOff ? 'rgba(var(--rc),0.15)' : 'var(--plum)', position: 'relative', transition: 'background 0.2s' }}
+              >
+                <div style={{ position: 'absolute', top: 3, left: nightModeOff ? 3 : 21, width: 18, height: 18, borderRadius: '50%', background: 'white', boxShadow: '0 1px 3px rgba(0,0,0,0.18)', transition: 'left 0.2s' }} />
+              </button>
             </div>
           </div>
 

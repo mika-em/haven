@@ -798,7 +798,7 @@ function JournalSection({ userId }: { userId: string | null }) {
       {!loaded ? null : entries.length === 0 ? (
         <div style={{ ...cardStyle, padding: '32px 24px', textAlign: 'center' }}>
           <p style={{ ...serifItalicStyle, fontSize: 16, color: 'var(--soft)', marginBottom: 18, lineHeight: 1.6 }}>
-            this is your space. no rules, no structure. just you.
+            this is your space. no rules, no structure. just you ✦
           </p>
           <button onClick={() => setOpenEntry('new')} style={primaryBtnStyle}>
             + new entry
