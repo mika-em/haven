@@ -950,10 +950,10 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               value={intent} onChange={e => setIntent(e.target.value)}
               placeholder="today, I intend to..." rows={3} autoFocus
               autoCapitalize="none" enterKeyHint="next"
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setStep(3) } }}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); setStep(3) } }}
               style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 }}
             />
-            <button onClick={() => setStep(3)} style={primaryBtn}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(3) }} style={primaryBtn}>
               {intent.trim() ? 'set identity' : 'skip'}
             </button>
           </>
@@ -976,15 +976,15 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                 <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(var(--rc),0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
                 <input value={val} onChange={e => set(e.target.value)} placeholder={ph} autoFocus={i === 0}
-                  autoCapitalize="none"
+                  inputMode="text" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   enterKeyHint={i < 2 ? 'next' : 'done'}
-                  onKeyDown={e => { if (e.key === 'Enter') setStep(4) }}
+                  onKeyDown={e => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); setStep(4) } }}
                   style={{ ...inputSt, flex: 1 }} />
               </div>
             ))}
             <div style={{ marginTop: 12 }} />
-            <button onClick={() => setStep(4)} style={primaryBtn}>plan my day →</button>
-            <button onClick={() => finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: false })} style={skipBtn}>begin without planning</button>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(4) }} style={primaryBtn}>plan my day →</button>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: false }) }} style={skipBtn}>begin without planning</button>
           </>
         )}
 
@@ -1059,7 +1059,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               placeholder="e.g. work on Haven, go for a walk, call someone you love..."
               style={{ ...brewInputSt, minHeight: 100, maxHeight: 200, resize: 'none', overflow: 'auto', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
             />
-            <button onClick={() => setStep(7)} style={primaryBtn}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(7) }} style={primaryBtn}>
               {mfTasks.trim() ? 'next' : 'skip'}
             </button>
           </>
@@ -1079,7 +1079,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               placeholder="e.g. 2pm dentist, pick up Jessie at 5..."
               style={{ ...brewInputSt, resize: 'none', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
             />
-            <button onClick={() => setStep(8)} style={primaryBtn}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(8) }} style={primaryBtn}>
               {mfFixed.trim() ? 'next' : 'skip'}
             </button>
           </>
@@ -1095,16 +1095,18 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
             </p>
             <input
               value={mfMain} autoFocus autoCapitalize="sentences"
+              inputMode="text" autoComplete="off" autoCorrect="off" spellCheck={false}
+              enterKeyHint="done"
               onChange={e => setMfMain(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true }) }}
+              onKeyDown={e => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true }) } }}
               placeholder="the one thing that would make today feel worth it..."
               style={{ ...brewInputSt, marginBottom: 24 }}
             />
-            <button onClick={() => finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true })} style={primaryBtn}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true }) }} style={primaryBtn}>
               build my day →
             </button>
-            <button onClick={() => setStep(9)} style={skipBtn}>plan it myself</button>
-            <button onClick={() => finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: false })} style={{ ...skipBtn, marginTop: 6, opacity: 0.5, fontSize: 11 }}>skip for now</button>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(9) }} style={skipBtn}>plan it myself</button>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: false }) }} style={{ ...skipBtn, marginTop: 6, opacity: 0.5, fontSize: 11 }}>skip for now</button>
           </>
         )}
 

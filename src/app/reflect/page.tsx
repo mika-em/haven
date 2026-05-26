@@ -262,21 +262,21 @@ function EveningCard({ userId }: { userId: string | null }) {
         />
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <button
-            onClick={() => step > 0 ? setStep(s => s - 1) : setFlowing(false)}
+            onClick={() => { (document.activeElement as HTMLElement)?.blur(); step > 0 ? setStep(s => s - 1) : setFlowing(false) }}
             style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, cursor: 'pointer' }}
           >
             {step > 0 ? '← back' : 'cancel'}
           </button>
           {isLast ? (
             <button
-              onClick={saveReflection}
+              onClick={() => { (document.activeElement as HTMLElement)?.blur(); saveReflection() }}
               style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
             >
               close out the day ✓
             </button>
           ) : (
             <button
-              onClick={() => setStep(s => s + 1)}
+              onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(s => s + 1) }}
               style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
             >
               next →
@@ -399,14 +399,14 @@ function WeeklyCard({ userId }: { userId: string | null }) {
         />
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <button
-            onClick={() => step > 0 ? setStep(s => s - 1) : setFlowing(false)}
+            onClick={() => { (document.activeElement as HTMLElement)?.blur(); step > 0 ? setStep(s => s - 1) : setFlowing(false) }}
             style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, cursor: 'pointer' }}
           >
             {step > 0 ? '← back' : 'cancel'}
           </button>
           {isLast ? (
             <button
-              onClick={saveReview}
+              onClick={() => { (document.activeElement as HTMLElement)?.blur(); saveReview() }}
               disabled={!answers.forward.trim()}
               style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: answers.forward.trim() ? 'pointer' : 'not-allowed', opacity: answers.forward.trim() ? 1 : 0.45 }}
             >
@@ -414,7 +414,7 @@ function WeeklyCard({ userId }: { userId: string | null }) {
             </button>
           ) : (
             <button
-              onClick={() => setStep(s => s + 1)}
+              onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(s => s + 1) }}
               style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
             >
               next →
@@ -542,6 +542,8 @@ function MonthlyWordSection({ userId }: { userId: string | null }) {
                 onChange={e => setDraft(e.target.value.split(/\s+/)[0] ?? '')}
                 onKeyDown={e => { if (e.key === 'Enter') submitDraft() }}
                 placeholder="one word…"
+                inputMode="text" enterKeyHint="done"
+                autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 style={{
                   flex: 1, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.2)',
                   borderRadius: 12, padding: '10px 13px', fontSize: 16, color: 'var(--plum)',
@@ -603,6 +605,8 @@ function MonthlyWordSection({ userId }: { userId: string | null }) {
                     onChange={e => setBfWord(e.target.value.split(/\s+/)[0] ?? '')}
                     onKeyDown={e => { if (e.key === 'Enter') submitBackfill() }}
                     placeholder="word…"
+                    inputMode="text" enterKeyHint="done"
+                    autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                     style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 10, padding: '8px 10px', fontSize: 13, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
                   />
                 </div>
@@ -934,6 +938,8 @@ function WheelSection({ userId }: { userId: string | null }) {
           value={notes[area.id] ?? ''}
           onChange={e => setNotes(n => ({ ...n, [area.id]: e.target.value }))}
           placeholder="what's influencing this? (optional)"
+          inputMode="text" enterKeyHint="done"
+          autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
           style={{
             width: '100%', boxSizing: 'border-box',
             background: 'rgba(61,40,48,0.04)', border: '1px solid var(--line)',
@@ -944,17 +950,17 @@ function WheelSection({ userId }: { userId: string | null }) {
 
         <div style={{ display: 'flex', gap: 8 }}>
           <button
-            onClick={() => step > 0 ? setStep(s => s - 1) : setUpdating(false)}
+            onClick={() => { (document.activeElement as HTMLElement)?.blur(); step > 0 ? setStep(s => s - 1) : setUpdating(false) }}
             style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, cursor: 'pointer' }}
           >
             {step > 0 ? '← back' : 'cancel'}
           </button>
           {isLast ? (
-            <button onClick={saveEntry} style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); saveEntry() }} style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               save ✓
             </button>
           ) : (
-            <button onClick={() => setStep(s => s + 1)} style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(s => s + 1) }} style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               next →
             </button>
           )}

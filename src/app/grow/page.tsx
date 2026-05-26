@@ -648,7 +648,8 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
                 onChange={e => setNewLabel(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') submitMilestone(); if (e.key === 'Escape') { setAdding(false); setNewLabel('') } }}
                 placeholder="step..."
-                autoCapitalize="none" enterKeyHint="done"
+                inputMode="text" enterKeyHint="done"
+                autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 8, padding: '5px 10px', fontSize: 16, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
               />
               <button onClick={submitMilestone} style={{ padding: '5px 10px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, var(--blush), rgba(var(--rc),0.4))', color: 'var(--mauve)', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>add</button>
@@ -2627,7 +2628,8 @@ export default function GrowPage() {
                   }
                 }}
                 placeholder="add a goal..."
-                autoCapitalize="none" enterKeyHint="done"
+                inputMode="text" enterKeyHint="done"
+                autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 style={{ flex: 1, background: 'var(--field)', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 10, padding: '8px 12px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' }}
               />
               <button
@@ -2703,7 +2705,8 @@ export default function GrowPage() {
               value={itemLabel}
               onChange={e => setItemLabel(e.target.value)}
               placeholder={isReadModal ? 'e.g. Atomic Habits' : isLearnModal ? 'e.g. Next.js' : 'e.g. launch side project'}
-              autoFocus autoCapitalize="none" enterKeyHint="next"
+              autoFocus inputMode="text" enterKeyHint="next"
+              autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
             />
           </ModalField>
           <ModalField label="note">
