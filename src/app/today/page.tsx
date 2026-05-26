@@ -360,7 +360,6 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
   return (
     <div style={{ marginBottom: 6 }}>
       <div
-        onClick={!editing ? onToggle : undefined}
         className={popping ? 'check-pop' : ''}
         style={{
           display: 'flex', alignItems: 'center', gap: 10,
@@ -370,7 +369,6 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
           backdropFilter: 'blur(12px)',
           borderRadius: 14, padding: '12px 14px',
           opacity: card.done && !isNextUp ? 0.38 : 1, transition: 'opacity 0.3s',
-          cursor: !editing ? 'pointer' : 'default',
           position: 'relative',
         }}
       >
@@ -465,10 +463,22 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
               </>
             )
           )}
-          {/* Visual done indicator */}
-          <div style={{ width: 18, height: 18, borderRadius: '50%', border: `1.5px solid ${card.done ? 'var(--sage-d)' : 'rgba(var(--rc),0.2)'}`, background: card.done ? 'var(--sage)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', flexShrink: 0 }}>
-            {card.done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
-          </div>
+          {/* Check circle */}
+          {!editing && (
+            <button
+              onClick={e => { e.stopPropagation(); onToggle() }}
+              style={{ background: 'none', border: 'none', padding: 8, margin: -8, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: '50%' }}
+            >
+              <div style={{ width: 18, height: 18, borderRadius: '50%', border: `1.5px solid ${card.done ? 'var(--sage-d)' : 'rgba(var(--rc),0.2)'}`, background: card.done ? 'var(--sage)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
+                {card.done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
+              </div>
+            </button>
+          )}
+          {editing && (
+            <div style={{ width: 18, height: 18, borderRadius: '50%', border: `1.5px solid ${card.done ? 'var(--sage-d)' : 'rgba(var(--rc),0.2)'}`, background: card.done ? 'var(--sage)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', flexShrink: 0 }}>
+              {card.done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
+            </div>
+          )}
         </div>
       </div>
 
@@ -758,7 +768,7 @@ function Modal({ modal, onClose, onSaveCard }: {
   )
 }
 
-// ── Morning setup flow (5 steps: wake → sleep → intention → priorities → affirmation) ──
+// ── Morning setup flow (8 steps: wake/sleep → intention → priorities → energy → focus → tasks → commitments → main task) ──
 
 type MorningSleep = 'great' | 'good' | 'okay' | 'poor'
 const SLEEP_OPTS: { id: MorningSleep; label: string; dots: number }[] = [
@@ -771,9 +781,15 @@ const SLEEP_OPTS: { id: MorningSleep; label: string; dots: number }[] = [
 function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
   initialWake: string
   yesterdayIntention?: string | null
-  onDone: (data: { wakeTime: string; intention: string; priorities: string[]; sleep: MorningSleep; affirmation: string }) => void
+  onDone: (data: {
+    wakeTime: string; intention: string; priorities: string[]; sleep: MorningSleep; affirmation: string
+    brewEnergy: 'low'|'okay'|'good'|'great'|null
+    brewFocus: 'scattered'|'okay'|'locked'|null
+    brewTasks: string; brewCommitments: string; brewMainTask: string
+    shouldGenerate: boolean
+  }) => void
 }) {
-  const [step,        setStep]        = useState<1 | 2 | 3>(1)
+  const [step,        setStep]        = useState<number>(1)
   const [wake,        setWake]        = useState(initialWake)
   const [sleep,       setSleep]       = useState<MorningSleep>('good')
   const [intent,      setIntent]      = useState('')
@@ -782,6 +798,11 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
   const [p3, setP3] = useState('')
   const [affirmation, setAffirmation] = useState('')
   const [affirmIdx,   setAffirmIdx]   = useState(0)
+  const [mfEnergy,    setMfEnergy]    = useState<'low'|'okay'|'good'|'great'|null>(null)
+  const [mfFocus,     setMfFocus]     = useState<'scattered'|'okay'|'locked'|null>(null)
+  const [mfTasks,     setMfTasks]     = useState('')
+  const [mfFixed,     setMfFixed]     = useState('')
+  const [mfMain,      setMfMain]      = useState('')
 
   const { affirmations, today: todayAffirm } = useAffirmations()
 
@@ -792,9 +813,14 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
     }
   }, [affirmations.length, todayAffirm]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function finish(overrideAffirm?: string) {
-    const chosen = overrideAffirm ?? affirmation
-    onDone({ wakeTime: wake || '07:30', intention: intent, priorities: [p1, p2, p3], sleep, affirmation: chosen })
+  function finish(opts?: { overrideAffirm?: string; shouldGenerate?: boolean }) {
+    const chosen = opts?.overrideAffirm ?? affirmation
+    onDone({
+      wakeTime: wake || '07:30', intention: intent, priorities: [p1, p2, p3], sleep, affirmation: chosen,
+      brewEnergy: mfEnergy, brewFocus: mfFocus,
+      brewTasks: mfTasks, brewCommitments: mfFixed, brewMainTask: mfMain,
+      shouldGenerate: opts?.shouldGenerate ?? false,
+    })
   }
 
   const inputSt: React.CSSProperties = {
@@ -817,7 +843,14 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
     color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'center',
   }
 
-  const TOTAL_STEPS = 3
+  const brewInputSt: React.CSSProperties = {
+    width: '100%', boxSizing: 'border-box', background: 'rgba(var(--rc),0.04)',
+    border: '1px solid rgba(var(--rc),0.1)', borderRadius: 12,
+    padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif',
+  }
+
+  const TOTAL_STEPS = 8
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px', animation: 'fadeIn 0.45s ease both' }}>
@@ -862,7 +895,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               style={{ ...primaryBtn, background: wake ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(var(--rc),0.3)', cursor: wake ? 'pointer' : 'not-allowed' }}>
               next
             </button>
-            <button onClick={() => finish()} style={skipBtn}>skip morning check-in</button>
+            <button onClick={() => finish({ shouldGenerate: false })} style={skipBtn}>skip morning check-in</button>
           </>
         )}
 
@@ -912,13 +945,132 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
                 <input value={val} onChange={e => set(e.target.value)} placeholder={ph} autoFocus={i === 0}
                   autoCapitalize="none"
                   enterKeyHint={i < 2 ? 'next' : 'done'}
-                  onKeyDown={e => { if (e.key === 'Enter') finish(affirmations[affirmIdx]) }}
+                  onKeyDown={e => { if (e.key === 'Enter') setStep(4) }}
                   style={{ ...inputSt, flex: 1 }} />
               </div>
             ))}
             <div style={{ marginTop: 12 }} />
-            <button onClick={() => finish(affirmations.length > 0 ? affirmations[affirmIdx] : undefined)} style={primaryBtn}>begin my day</button>
-            <button onClick={() => finish()} style={skipBtn}>skip</button>
+            <button onClick={() => setStep(4)} style={primaryBtn}>plan my day →</button>
+            <button onClick={() => finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: false })} style={skipBtn}>begin without planning</button>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
+              how&apos;s your energy?
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
+              this helps shape your schedule
+            </p>
+            <div style={{ display: 'flex', gap: 7, marginBottom: 24 }}>
+              {(['low', 'okay', 'good', 'great'] as const).map(lvl => {
+                const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
+                const active = mfEnergy === lvl
+                return (
+                  <button key={lvl} onClick={() => setMfEnergy(lvl)}
+                    style={{ flex: 1, padding: '14px 4px', borderRadius: 14, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'var(--glass)', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', backdropFilter: 'blur(8px)' }}>
+                    {lvl}
+                  </button>
+                )
+              })}
+            </div>
+            <button onClick={() => setStep(5)} disabled={!mfEnergy}
+              style={{ ...primaryBtn, background: mfEnergy ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(var(--rc),0.3)', cursor: mfEnergy ? 'pointer' : 'not-allowed' }}>
+              next
+            </button>
+          </>
+        )}
+
+        {step === 5 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
+              how&apos;s your focus?
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
+              no right answer here
+            </p>
+            <div style={{ display: 'flex', gap: 7, marginBottom: 24 }}>
+              {(['scattered', 'okay', 'locked'] as const).map(lvl => {
+                const colors: Record<string, string> = { scattered: '#9A7A68', okay: '#7A9F7E', locked: 'rgba(108,78,138,0.85)' }
+                const labels: Record<string, string> = { scattered: 'scattered', okay: 'okay', locked: 'locked in' }
+                const active = mfFocus === lvl
+                return (
+                  <button key={lvl} onClick={() => setMfFocus(prev => prev === lvl ? null : lvl)}
+                    style={{ flex: 1, padding: '14px 4px', borderRadius: 14, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'var(--glass)', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', backdropFilter: 'blur(8px)' }}>
+                    {labels[lvl]}
+                  </button>
+                )
+              })}
+            </div>
+            <button onClick={() => setStep(6)} style={primaryBtn}>
+              {mfFocus ? 'next' : 'skip'}
+            </button>
+          </>
+        )}
+
+        {step === 6 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
+              what&apos;s on your plate?
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5, textAlign: 'center' }}>
+              tasks, errands, things to get done
+            </p>
+            <textarea
+              value={mfTasks} autoFocus autoCapitalize="sentences"
+              onChange={e => {
+                setMfTasks(e.target.value)
+                const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px`
+              }}
+              placeholder="e.g. deep clean room, gym, call mum..."
+              style={{ ...brewInputSt, minHeight: 100, maxHeight: 200, resize: 'none', overflow: 'auto', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={() => setStep(7)} style={primaryBtn}>
+              {mfTasks.trim() ? 'next' : 'skip'}
+            </button>
+          </>
+        )}
+
+        {step === 7 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
+              anything fixed in today?
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5, textAlign: 'center' }}>
+              appointments, pickups, calls &#8212; things locked in
+            </p>
+            <textarea
+              value={mfFixed} autoFocus autoCapitalize="sentences" rows={2}
+              onChange={e => setMfFixed(e.target.value)}
+              placeholder="e.g. 2pm dentist, pick up Jessie at 5..."
+              style={{ ...brewInputSt, resize: 'none', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
+            />
+            <button onClick={() => setStep(8)} style={primaryBtn}>
+              {mfFixed.trim() ? 'next' : 'skip'}
+            </button>
+          </>
+        )}
+
+        {step === 8 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
+              if you only did one thing today
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5, textAlign: 'center' }}>
+              what would make it a good day?
+            </p>
+            <input
+              value={mfMain} autoFocus autoCapitalize="sentences"
+              onChange={e => setMfMain(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true }) }}
+              placeholder="what would it be?"
+              style={{ ...brewInputSt, marginBottom: 24 }}
+            />
+            <button onClick={() => finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true })} style={primaryBtn}>
+              build my day →
+            </button>
+            <button onClick={() => finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: false })} style={skipBtn}>skip schedule for now</button>
           </>
         )}
 
@@ -1047,6 +1199,148 @@ function FocusTimer() {
             </svg>
           </button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Evening reflection flow ───────────────────────────────────────────────────
+
+type EveningEnergy = 'low' | 'okay' | 'good' | 'great'
+
+function EveningReflectionFlow({ initial, onDone, onCancel }: {
+  initial: { wentWell: string; gratitudes: string[]; intentionTomorrow: string; eveningEnergy: EveningEnergy | null }
+  onDone: (data: { wentWell: string; gratitudes: string[]; intentionTomorrow: string; eveningEnergy: EveningEnergy | null }) => void
+  onCancel: () => void
+}) {
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
+  const [energy, setEnergy] = useState<EveningEnergy | null>(initial.eveningEnergy)
+  const [wentWell, setWentWell] = useState(initial.wentWell)
+  const [gratitudes, setGratitudes] = useState<string[]>([...(initial.gratitudes ?? []), '', '', ''].slice(0, 3))
+  const [intention, setIntention] = useState(initial.intentionTomorrow)
+
+  const TOTAL_STEPS = 4
+
+  const inputSt: React.CSSProperties = {
+    width: '100%', background: 'var(--glass)', backdropFilter: 'blur(16px)',
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 14,
+    padding: '13px 16px', fontSize: 16, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+    WebkitAppearance: 'none', appearance: 'none',
+  }
+
+  const primaryBtn: React.CSSProperties = {
+    width: '100%', padding: '14px', borderRadius: 16, border: 'none',
+    background: 'linear-gradient(135deg, var(--mauve), rgba(var(--mc),0.7))',
+    color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 15,
+    fontWeight: 600, cursor: 'pointer', marginBottom: 12,
+  }
+
+  const backBtn: React.CSSProperties = {
+    width: '100%', background: 'none', border: 'none', fontSize: 12,
+    color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'center',
+  }
+
+  function finish() {
+    onDone({ wentWell, gratitudes, intentionTomorrow: intention, eveningEnergy: energy })
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px', animation: 'fadeIn 0.45s ease both' }}>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 56 }}>
+        {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+          <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i + 1 <= step ? 'var(--mauve)' : 'rgba(var(--rc),0.2)', transition: 'background 0.3s' }} />
+        ))}
+      </div>
+
+      <div style={{ width: '100%', maxWidth: 320 }}>
+
+        {step === 1 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 34, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
+              how did the day feel?
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
+              your energy overall
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 28 }}>
+              {(['low', 'okay', 'good', 'great'] as EveningEnergy[]).map(lvl => {
+                const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
+                const active = energy === lvl
+                return (
+                  <button key={lvl} onClick={() => setEnergy(lvl)}
+                    style={{ padding: '11px 16px', borderRadius: 14, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.15)'}`, background: active ? `${colors[lvl]}22` : 'var(--glass)', fontSize: 14, color: active ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', cursor: 'pointer', fontWeight: active ? 500 : 300, backdropFilter: 'blur(8px)', transition: 'all 0.28s' }}>
+                    {lvl}
+                  </button>
+                )
+              })}
+            </div>
+            <button onClick={() => setStep(2)} style={primaryBtn}>next</button>
+            <button onClick={onCancel} style={backBtn}>skip for now</button>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
+              what felt good
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5, textAlign: 'center' }}>
+              something you&apos;re proud of today
+            </p>
+            <textarea value={wentWell} onChange={e => setWentWell(e.target.value)}
+              placeholder="something you're proud of…" rows={4} autoFocus
+              autoCapitalize="sentences" enterKeyHint="next"
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setStep(3) } }}
+              style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 }} />
+            <button onClick={() => setStep(3)} style={primaryBtn}>{wentWell.trim() ? 'next' : 'skip'}</button>
+            <button onClick={() => setStep(1)} style={backBtn}>← back</button>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
+              grateful for
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 24, lineHeight: 1.5, textAlign: 'center' }}>
+              three things from today
+            </p>
+            {([0, 1, 2] as const).map(i => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, color: 'var(--gold)', flexShrink: 0 }}>✦</span>
+                <input value={gratitudes[i]}
+                  onChange={e => { const n = [...gratitudes]; n[i] = e.target.value; setGratitudes(n) }}
+                  placeholder={`grateful for ${i + 1}…`} autoFocus={i === 0}
+                  autoCapitalize="sentences" enterKeyHint={i < 2 ? 'next' : 'done'}
+                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (i === 2) setStep(4) } }}
+                  style={{ ...inputSt, flex: 1 }} />
+              </div>
+            ))}
+            <div style={{ marginTop: 16 }} />
+            <button onClick={() => setStep(4)} style={primaryBtn}>{gratitudes.some(g => g.trim()) ? 'next' : 'skip'}</button>
+            <button onClick={() => setStep(2)} style={backBtn}>← back</button>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
+              one thing for tomorrow
+            </h1>
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5, textAlign: 'center' }}>
+              a small intention to carry forward
+            </p>
+            <textarea value={intention} onChange={e => setIntention(e.target.value)}
+              placeholder="one small intention…" rows={3} autoFocus
+              autoCapitalize="sentences" enterKeyHint="done"
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish() } }}
+              style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 }} />
+            <button onClick={finish} style={primaryBtn}>save reflection</button>
+            <button onClick={() => setStep(3)} style={backBtn}>← back</button>
+          </>
+        )}
+
       </div>
     </div>
   )
@@ -1783,28 +2077,31 @@ export default function TodayPage() {
     setRenameDraft('')
   }
 
-  async function saveReflection() {
+  async function handleEveningFlowDone(data: { wentWell: string; gratitudes: string[]; intentionTomorrow: string; eveningEnergy: EveningEnergy | null }) {
     const isFirstSave = !reflReflected
+    setReflWentWell(data.wentWell)
+    setReflGratitudes([...(data.gratitudes ?? []), '', '', ''].slice(0, 3))
+    setReflIntentionTomorrow(data.intentionTomorrow)
+    setReflEveningEnergy(data.eveningEnergy)
     setReflReflecting(false)
     setReflReflected(true)
     if (sbRef.current && userIdRef.current) {
       await sbRef.current.from('evening_reflections').upsert({
         user_id: userIdRef.current, date: TODAY,
-        went_well: reflWentWell.trim(), improve: '',
-        gratitudes: reflGratitudes.map(g => g.trim()).filter(Boolean),
-        intention_tomorrow: reflIntentionTomorrow.trim(),
+        went_well: data.wentWell.trim(), improve: '',
+        gratitudes: data.gratitudes.map(g => g.trim()).filter(Boolean),
+        intention_tomorrow: data.intentionTomorrow.trim(),
       }, { onConflict: 'user_id,date' })
-      if (reflEveningEnergy) {
+      if (data.eveningEnergy) {
         await sbRef.current.from('schedules').upsert(
-          { user_id: userIdRef.current, date: TODAY, energy_evening: reflEveningEnergy },
+          { user_id: userIdRef.current, date: TODAY, energy_evening: data.eveningEnergy },
           { onConflict: 'user_id,date' }
         )
       }
-      // First save only — mirror "what went well" into the shared wins table
-      if (isFirstSave && reflWentWell.trim()) {
+      if (isFirstSave && data.wentWell.trim()) {
         await sbRef.current.from('wins').insert({
           user_id: userIdRef.current,
-          text: reflWentWell.trim(),
+          text: data.wentWell.trim(),
         })
       }
     }
@@ -1816,7 +2113,7 @@ export default function TodayPage() {
         @keyframes slideUp { from { transform:translateY(40px);opacity:0 } to { transform:translateY(0);opacity:1 } }
         @keyframes slideIn { from { opacity:0;transform:translateX(14px) } to { opacity:1;transform:translateX(0) } }
         @keyframes fadeIn  { from { opacity:0 } to { opacity:1 } }
-        .modal-field { width:100%; background:var(--field); border:1px solid rgba(var(--rc),0.15); border-radius:12px; padding:10px 13px; font-size:14px; color:var(--plum); outline:none; font-family:DM Sans,sans-serif; }
+        .modal-field { width:100%; background:var(--field); border:1px solid rgba(var(--rc),0.15); border-radius:12px; padding:10px 13px; font-size:16px; color:var(--plum); outline:none; font-family:DM Sans,sans-serif; }
         .modal-field:focus { border-color:rgba(var(--rc),0.4); }
         .modal-field::placeholder { color:rgba(var(--mc),0.32); }
       `}</style>
@@ -1865,44 +2162,7 @@ export default function TodayPage() {
 
                 {/* Evening reflection */}
                 <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 14 }}>
-                  {reflReflecting ? (
-                    <>
-                      <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, marginBottom: 10 }}>how did your energy feel today overall?</div>
-                      <div style={{ display: 'flex', gap: 7, marginBottom: 20 }}>
-                        {(['low', 'okay', 'good', 'great'] as const).map(lvl => {
-                          const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
-                          const active = reflEveningEnergy === lvl
-                          return (
-                            <button key={lvl} onClick={() => setReflEveningEnergy(prev => prev === lvl ? null : lvl)}
-                              style={{ flex: 1, padding: '8px 4px', borderRadius: 12, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'transparent', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s' }}>
-                              {lvl}
-                            </button>
-                          )
-                        })}
-                      </div>
-                      <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, marginBottom: 8 }}>what felt good</div>
-                      <textarea value={reflWentWell} onChange={e => setReflWentWell(e.target.value)} placeholder="something you're proud of…" rows={3} autoCapitalize="sentences"
-                        style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(var(--rc),0.1)', borderRadius: 0, padding: '6px 0 12px', fontSize: 16, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.7, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', boxSizing: 'border-box' } as React.CSSProperties} />
-                      <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, margin: '14px 0 8px' }}>grateful for</div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 14 }}>
-                        {[0, 1, 2].map(i => (
-                          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid rgba(var(--rc),0.07)' }}>
-                            <span style={{ color: 'var(--gold)', fontSize: 11, flexShrink: 0, opacity: 0.5 }}>✦</span>
-                            <input value={reflGratitudes[i]} onChange={e => { const n = [...reflGratitudes]; n[i] = e.target.value; setReflGratitudes(n) }}
-                              placeholder={`grateful for ${i + 1}…`} autoCapitalize="sentences"
-                              style={{ flex: 1, background: 'transparent', border: 'none', padding: '9px 0', fontSize: 15, color: 'var(--plum)', outline: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }} />
-                          </div>
-                        ))}
-                      </div>
-                      <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 14, color: 'var(--soft)', opacity: 0.8, marginBottom: 8 }}>one thing for tomorrow</div>
-                      <textarea value={reflIntentionTomorrow} onChange={e => setReflIntentionTomorrow(e.target.value)} placeholder="one small intention…" rows={2} autoCapitalize="sentences"
-                        style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(var(--rc),0.1)', borderRadius: 0, padding: '6px 0 12px', fontSize: 16, color: 'var(--plum)', outline: 'none', resize: 'none', lineHeight: 1.7, fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', boxSizing: 'border-box', marginBottom: 16 } as React.CSSProperties} />
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button onClick={saveReflection} style={{ flex: 1, padding: '13px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--mauve), rgba(var(--mc),0.7))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, cursor: 'pointer' }}>save reflection</button>
-                        <button onClick={() => setReflReflecting(false)} style={{ padding: '13px 16px', borderRadius: 14, border: '1px solid rgba(var(--rc),0.15)', background: 'transparent', color: 'var(--soft)', cursor: 'pointer', fontSize: 12, fontFamily: 'DM Sans, sans-serif' }}>cancel</button>
-                      </div>
-                    </>
-                  ) : reflReflected ? (
+                  {reflReflected ? (
                     <>
                       {reflWentWell && <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 20, color: 'var(--plum)', margin: '0 0 14px', lineHeight: 1.5 }}>{reflWentWell}</p>}
                       {reflGratitudes.filter(Boolean).length > 0 && (
@@ -1921,7 +2181,7 @@ export default function TodayPage() {
                           energy today: {reflEveningEnergy}
                         </p>
                       )}
-                      <button onClick={() => { setReflReflecting(true) }} style={{ marginTop: 14, fontSize: 10, color: 'var(--soft)', background: 'none', border: '1px solid rgba(var(--rc),0.18)', borderRadius: 8, padding: '5px 14px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>edit</button>
+                      <button onClick={() => setReflReflecting(true)} style={{ marginTop: 14, fontSize: 10, color: 'var(--soft)', background: 'none', border: '1px solid rgba(var(--rc),0.18)', borderRadius: 8, padding: '5px 14px', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>edit</button>
                     </>
                   ) : (
                     <>
@@ -1930,6 +2190,14 @@ export default function TodayPage() {
                     </>
                   )}
                 </div>
+
+                {reflReflecting && (
+                  <EveningReflectionFlow
+                    initial={{ wentWell: reflWentWell, gratitudes: reflGratitudes, intentionTomorrow: reflIntentionTomorrow, eveningEnergy: reflEveningEnergy }}
+                    onDone={handleEveningFlowDone}
+                    onCancel={() => setReflReflecting(false)}
+                  />
+                )}
               </>
             ) : (
               <>
@@ -1969,12 +2237,6 @@ export default function TodayPage() {
                   </span>
                 </button>
                 <button onClick={dismissRescope} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--soft)', fontSize: 18, padding: '2px 4px', lineHeight: 1, flexShrink: 0, opacity: 0.6 }}>×</button>
-              </div>
-            ) : !isHardDay ? (
-              <div style={{ textAlign: 'center', marginBottom: 8 }}>
-                <button onClick={activateHardDay} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--soft)', opacity: 0.45, fontFamily: 'DM Sans, sans-serif', padding: '2px 0' }}>
-                  i&apos;m struggling today
-                </button>
               </div>
             ) : null}
 
