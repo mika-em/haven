@@ -1645,7 +1645,7 @@ export default function TodayPage() {
 
       // Load user settings: routines + eveningCutoff + onboarding gate
       const { data: settings } = await sb.from('user_settings')
-        .select('morning_routine, evening_routine, evening_cutoff, onboarded, weekly_intentions, released_carryover')
+        .select('morning_routine, evening_routine, evening_cutoff, onboarded, weekly_intentions')
         .eq('user_id', user.id)
         .maybeSingle()
 
@@ -1682,8 +1682,10 @@ export default function TodayPage() {
 
       // ── Carryover: yesterday's undone tasks + unfulfilled priorities ──────
       {
+        const { data: coSettings } = await sb.from('user_settings')
+          .select('released_carryover').eq('user_id', user.id).maybeSingle()
         const released = new Set(
-          ((settings?.released_carryover as string[] | null) ?? []).map((s: string) => s.toLowerCase())
+          ((coSettings?.released_carryover as string[] | null) ?? []).map((s: string) => s.toLowerCase())
         )
         const yestSections = yesterdaySchedule?.sections as Section[] | undefined
         const yestMain = ((yestSections?.find(s => s.id === 'main')?.cards ?? []) as Card[]).filter(c => !c.done)
@@ -1702,7 +1704,7 @@ export default function TodayPage() {
         setCarryoverItems(allCandidates)
         setSelectedCarryoverIds(new Set(allCandidates.map(i => i.id)))
         setZeigarnikLabels(new Set(allCandidates.filter(i => twoDaysLabels.has(i.label.toLowerCase())).map(i => i.label.toLowerCase())))
-        setReleasedCarryover((settings?.released_carryover as string[] | null) ?? [])
+        setReleasedCarryover((coSettings?.released_carryover as string[] | null) ?? [])
         setCarryoverLoaded(true)
       }
 

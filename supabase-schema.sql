@@ -351,3 +351,6 @@ alter table habits add column if not exists target       integer not null defaul
 alter table habits add column if not exists icon_idx     integer not null default 0;
 -- habit_completions needs count column for multi-completion support
 alter table habit_completions add column if not exists count integer not null default 1;
+
+-- MIGRATIONS — carryover: labels permanently released from surfacing again
+alter table user_settings add column if not exists released_carryover jsonb default '[]';
