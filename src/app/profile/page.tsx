@@ -391,9 +391,8 @@ function ProfilePageContent() {
 
           {/* ── Low energy mode ── */}
           <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 28 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>low energy mode</div>
-              {/* Toggle switch */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>today is a low energy day</div>
               <button
                 onClick={() => toggleHardDay(!hardDayOn)}
                 style={{
@@ -410,17 +409,12 @@ function ProfilePageContent() {
                 }} />
               </button>
             </div>
-            <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.7, margin: 0 }}>
-              when on, haven simplifies your day — showing just <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>one priority</strong> and <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>one habit</strong>, and generating a <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>gentler schedule</strong> when you use plan my day.
+            <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.7, margin: '0 0 8px' }}>
+              when on, haven simplifies your day — just <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>one priority</strong>, <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>one habit</strong>, and a <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>gentler schedule</strong> from plan my day.
             </p>
-            <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.7, margin: '8px 0 0', opacity: 0.8 }}>
-              it turns on automatically when you log a rough night, record low energy, or haven&apos;t opened the app in a couple of days. use this toggle to turn it off if today has picked up, or to turn it on when you need a lighter load. resets each day.
+            <p style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.65, margin: 0, opacity: 0.75 }}>
+              haven turns this on automatically if you logged a rough night or low energy in your morning check-in, or if you haven&apos;t opened the app in a couple of days. turn it off here if today has picked up, or on when you need a lighter load. resets each day.
             </p>
-            {hardDayOn && (
-              <div style={{ marginTop: 12, fontSize: 11, fontStyle: 'italic', fontFamily: 'Cormorant Garamond, serif', color: 'var(--rose)', opacity: 0.85 }}>
-                low energy mode is on for today — be gentle with yourself.
-              </div>
-            )}
           </div>
 
           {/* ── Rituals ── */}
