@@ -58,8 +58,9 @@ function ProfilePageContent() {
   const [deleting,            setDeleting]            = useState(false)
   const [deleteError,         setDeleteError]         = useState('')
 
-  const sbRef      = useRef<SupabaseClient | null>(null)
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sbRef        = useRef<SupabaseClient | null>(null)
+  const userIdRef    = useRef<string | null>(null)
+  const savedTimer   = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     boot()
@@ -80,6 +81,12 @@ function ProfilePageContent() {
       localStorage.setItem(dismissedKey, '1')
     }
     setHardDayOn(next)
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('schedules').upsert(
+        { user_id: userIdRef.current, date: TODAY, hard_day: next },
+        { onConflict: 'user_id,date' }
+      ).then(() => {})
+    }
   }
 
   async function boot() {
@@ -88,12 +95,31 @@ function ProfilePageContent() {
     const { data: { user } } = await sb.auth.getUser()
     if (!user) return
     sbRef.current = sb
+    userIdRef.current = user.id
     setEmail(user.email ?? '')
     setDisplayName(user.user_metadata?.full_name ?? user.user_metadata?.name ?? '')
     const ai = user.user_metadata?.avatar_icon
     if (typeof ai === 'number') setAvatarIcon(ai)
     const ag = user.user_metadata?.avatar_gradient
     if (typeof ag === 'number') setAvatarGradient(ag)
+
+    // Sync theme + night mode from Supabase (cross-device persistence)
+    const [{ data: settings }, { data: todaySchedule }] = await Promise.all([
+      sb.from('user_settings').select('theme, night_mode_off').eq('user_id', user.id).maybeSingle(),
+      sb.from('schedules').select('hard_day').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+    ])
+    if (settings?.theme) {
+      setThemeState(settings.theme as import('@/lib/theme').Theme)
+      setTheme(settings.theme as import('@/lib/theme').Theme)
+    }
+    if (typeof settings?.night_mode_off === 'boolean') {
+      setNightModeOffState(settings.night_mode_off)
+      setNightModeOff(settings.night_mode_off)
+    }
+    if (todaySchedule?.hard_day && !localStorage.getItem(`haven-hard-day-${TODAY}`)) {
+      localStorage.setItem(`haven-hard-day-${TODAY}`, '1')
+      setHardDayOn(true)
+    }
   }
 
   function flashSaved() {
@@ -121,11 +147,23 @@ function ProfilePageContent() {
   function handleTheme(t: Theme) {
     setThemeState(t)
     setTheme(t)
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('user_settings').upsert(
+        { user_id: userIdRef.current, theme: t },
+        { onConflict: 'user_id' }
+      ).then(() => {})
+    }
   }
 
   function handleNightModeOff(off: boolean) {
     setNightModeOffState(off)
     setNightModeOff(off)
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('user_settings').upsert(
+        { user_id: userIdRef.current, night_mode_off: off },
+        { onConflict: 'user_id' }
+      ).then(() => {})
+    }
   }
 
   function closeReset() {

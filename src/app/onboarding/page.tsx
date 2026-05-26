@@ -540,6 +540,10 @@ export default function OnboardingPage() {
     const today     = localDateStr()
     const yearMonth = new Date().toISOString().slice(0, 7)
 
+    // Cache locally immediately so /today doesn't redirect if the Supabase
+    // write is slow or partially fails.
+    try { localStorage.setItem('haven-onboarded', '1') } catch {}
+
     const morningRoutine = DEFAULT_MORNING_ROUTINE.filter((_, i) => morningEnabled[i])
     const eveningRoutine = DEFAULT_EVENING_ROUTINE.filter((_, i) => eveningEnabled[i])
 
@@ -548,25 +552,32 @@ export default function OnboardingPage() {
       await sb.auth.updateUser({ data: { full_name: name.trim() } })
     }
 
-    // user_settings — routines, cutoff, monthly word/goals, onboarded flag
-    const settingsPatch: Record<string, unknown> = {
-      user_id: user.id,
+    // Core user_settings — always write these first so onboarded: true is
+    // committed even if the optional columns below don't exist yet.
+    await sb.from('user_settings').upsert({
+      user_id:         user.id,
       morning_routine: morningRoutine,
       evening_routine: eveningRoutine,
       evening_cutoff:  eveningCutoff,
       onboarded:       true,
       updated_at:      new Date().toISOString(),
-    }
+    }, { onConflict: 'user_id' })
+
+    // Optional data written in a separate call so a missing column (e.g.
+    // monthly_goals before the migration runs) can't block the core write.
+    const optionalPatch: Record<string, unknown> = { user_id: user.id }
     if (monthlyWord.trim()) {
-      settingsPatch.monthly_words = { [yearMonth]: monthlyWord.trim() }
+      optionalPatch.monthly_words = { [yearMonth]: monthlyWord.trim() }
     }
     const validGoals = monthlyGoals
       .filter(g => g.trim())
       .map(text => ({ id: uid(), text: text.trim(), done: false }))
     if (validGoals.length > 0) {
-      settingsPatch.monthly_goals = { [yearMonth]: validGoals }
+      optionalPatch.monthly_goals = { [yearMonth]: validGoals }
     }
-    await sb.from('user_settings').upsert(settingsPatch, { onConflict: 'user_id' })
+    if (Object.keys(optionalPatch).length > 1) {
+      sb.from('user_settings').upsert(optionalPatch, { onConflict: 'user_id' }).then(() => {})
+    }
 
     // Today's schedule — persist wake_time so morning flow is skipped
     await sb.from('schedules').upsert({
@@ -636,13 +647,14 @@ export default function OnboardingPage() {
     }
   }
 
-  function handleClose() {
-    // Minimal save on early exit so the user isn't trapped in a redirect loop
+  async function handleClose() {
+    // Set cache first so /today doesn't redirect while the write is in flight.
+    try { localStorage.setItem('haven-onboarded', '1') } catch {}
     const sb = tryCreateClient()
     if (sb) {
-      sb.auth.getUser().then(({ data: { user } }) => {
-        if (!user) return
-        sb.from('user_settings').upsert({
+      const { data: { user } } = await sb.auth.getUser()
+      if (user) {
+        await sb.from('user_settings').upsert({
           user_id:         user.id,
           morning_routine: DEFAULT_MORNING_ROUTINE,
           evening_routine: DEFAULT_EVENING_ROUTINE,
@@ -650,7 +662,7 @@ export default function OnboardingPage() {
           onboarded:       true,
           updated_at:      new Date().toISOString(),
         }, { onConflict: 'user_id' })
-      })
+      }
     }
     router.replace('/today')
   }

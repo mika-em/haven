@@ -118,31 +118,109 @@ function MorningCard({ intention, affirmation, moodMorning }: { intention: strin
   )
 }
 
+interface RescopeCard { time: string; label: string; dur: number; note: string; iconIdx: number }
+
 function RescopeModal({ intention, userId, onClose }: { intention: string; userId: string | null; onClose: () => void }) {
   const [input,    setInput]    = useState('')
   const [loading,  setLoading]  = useState(false)
-  const [response, setResponse] = useState('')
+  const [message,  setMessage]  = useState('')
+  const [cards,    setCards]    = useState<RescopeCard[]>([])
+  const [applying, setApplying] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => { textareaRef.current?.focus() }, [])
+
+  function nowTime() {
+    const n = new Date()
+    return `${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}`
+  }
 
   async function submit() {
     const text = input.trim()
     if (!text || loading) return
     setLoading(true)
     try {
-      const context = intention
-        ? `My intention today was: ${intention}. ${text}`
-        : text
+      // Fetch today's undone main-section tasks from Supabase
+      let undoneTasks: string[] = []
+      if (userId) {
+        const sb = tryCreateClient()
+        if (sb) {
+          const { data } = await sb.from('schedules')
+            .select('sections')
+            .eq('user_id', userId)
+            .eq('date', TODAY)
+            .maybeSingle()
+          if (data?.sections) {
+            const main = (data.sections as { id: string; cards: { label: string; done: boolean }[] }[])
+              .find(s => s.id === 'main')
+            undoneTasks = (main?.cards ?? []).filter(c => !c.done).map(c => c.label)
+          }
+        }
+      }
+
       const res = await fetch('/api/rescope', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: context }] }),
+        body: JSON.stringify({
+          context: text,
+          undoneTasks,
+          startAfter: nowTime(),
+          intention,
+        }),
       })
       const data = await res.json()
-      setResponse(data.message ?? '')
+      setMessage(data.message ?? '')
+      setCards(data.cards ?? [])
     } catch {}
     setLoading(false)
+  }
+
+  async function applySchedule() {
+    if (!userId || !cards.length) return
+    setApplying(true)
+    try {
+      const sb = tryCreateClient()
+      if (!sb) return
+      const { data } = await sb.from('schedules')
+        .select('sections')
+        .eq('user_id', userId)
+        .eq('date', TODAY)
+        .maybeSingle()
+
+      const existing: { id: string; title: string; cards: { done?: boolean; routine?: boolean; [k: string]: unknown }[] }[] = data?.sections ?? []
+      const mainSection = existing.find(s => s.id === 'main')
+      const doneTasks = (mainSection?.cards ?? []).filter(c => c.done)
+
+      const uid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
+      const newMain = [...doneTasks, ...cards.map(c => ({
+        id: uid(), time: c.time, label: c.label, dur: c.dur,
+        note: c.note ?? '', tip: '', iconIdx: c.iconIdx ?? 9,
+        done: false, highlight: false,
+      }))].sort((a, b) => {
+        const toMins = (t: string) => { const m = t.match(/^(\d{1,2}):(\d{2})$/); return m ? parseInt(m[1]) * 60 + parseInt(m[2]) : 0 }
+        return toMins(String(a.time)) - toMins(String(b.time))
+      })
+
+      const newSections = existing.length
+        ? existing.map(s => s.id === 'main' ? { ...s, cards: newMain } : s)
+        : [{ id: 'morning', title: 'morning routine', cards: [] }, { id: 'main', title: '', cards: newMain }, { id: 'evening', title: 'evening routine', cards: [] }]
+
+      await sb.from('schedules').upsert(
+        { user_id: userId, date: TODAY, sections: newSections },
+        { onConflict: 'user_id,date' }
+      )
+      window.dispatchEvent(new CustomEvent('haven-schedule-rebuilt'))
+    } catch {}
+    setApplying(false)
+    onClose()
+  }
+
+  const inputSt: React.CSSProperties = {
+    width: '100%', boxSizing: 'border-box',
+    background: 'rgba(61,40,48,0.04)', border: '1px solid var(--line)',
+    borderRadius: 14, padding: '12px 14px',
+    fontFamily: 'DM Sans, sans-serif', fontSize: 14,
+    color: 'var(--mauve)', lineHeight: 1.6, resize: 'none', outline: 'none',
   }
 
   return (
@@ -155,49 +233,31 @@ function RescopeModal({ intention, userId, onClose }: { intention: string; userI
     }}>
       <style>{`@keyframes fsf-fade { from{opacity:0} to{opacity:1} }`}</style>
 
-      {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px 0' }}>
-        <button
-          onClick={onClose}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '8px', color: 'var(--soft)', fontSize: 20, opacity: 0.5, lineHeight: 1 }}
-        >✕</button>
-        {response && (
-          <button
-            onClick={onClose}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--soft)', fontWeight: 600, padding: '8px' }}
-          >done</button>
-        )}
+        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '8px', color: 'var(--soft)', fontSize: 20, opacity: 0.5, lineHeight: 1 }}>✕</button>
+        {message && <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--soft)', fontWeight: 600, padding: '8px' }}>cancel</button>}
       </div>
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '24px 28px', overflowY: 'auto', maxWidth: 430, width: '100%', margin: '0 auto' }}>
-        {/* Today's intention */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px 24px', overflowY: 'auto', maxWidth: 430, width: '100%', margin: '0 auto' }}>
         {intention && (
-          <div style={{ marginBottom: 28 }}>
-            <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>today&apos;s intention</div>
-            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: 'var(--mauve)', margin: 0, lineHeight: 1.5 }}>{intention}</p>
+          <div style={{ marginBottom: 22 }}>
+            <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>today&apos;s intention</div>
+            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: 0, lineHeight: 1.5 }}>{intention}</p>
           </div>
         )}
 
-        <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', marginBottom: 16, lineHeight: 1.55 }}>
-          what&apos;s pulling at you? let&apos;s find a path forward.
-        </p>
-
-        {!response ? (
+        {!message ? (
           <>
+            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', marginBottom: 16, lineHeight: 1.55 }}>
+              what shifted? let&apos;s rebuild the rest of your day.
+            </p>
             <textarea
               ref={textareaRef}
               value={input}
               onChange={e => setInput(e.target.value)}
-              placeholder="what shifted, what feels hard, what you still want to do today..."
+              placeholder="what happened, what you still want to get done, how you're feeling..."
               rows={5}
-              style={{
-                width: '100%', boxSizing: 'border-box',
-                background: 'rgba(61,40,48,0.04)', border: '1px solid var(--line)',
-                borderRadius: 14, padding: '12px 14px',
-                fontFamily: 'DM Sans, sans-serif', fontSize: 14,
-                color: 'var(--mauve)', lineHeight: 1.6, resize: 'none', outline: 'none',
-                marginBottom: 16,
-              }}
+              style={{ ...inputSt, marginBottom: 16 }}
             />
             <button
               onClick={submit}
@@ -209,26 +269,38 @@ function RescopeModal({ intention, userId, onClose }: { intention: string; userI
                 fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600,
                 cursor: input.trim() && !loading ? 'pointer' : 'not-allowed',
               }}
-            >{loading ? 'thinking…' : 'get perspective →'}</button>
+            >{loading ? 'rebuilding…' : 'rescope my day →'}</button>
           </>
         ) : (
           <>
-            <div style={{
-              background: 'var(--glass)', backdropFilter: 'blur(12px)',
-              borderRadius: 16, padding: '18px 20px', marginBottom: 20,
-            }}>
-              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: 0, lineHeight: 1.7 }}>
-                {response}
-              </p>
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '16px 18px', marginBottom: 20 }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: 0, lineHeight: 1.7 }}>{message}</p>
             </div>
-            <button
-              onClick={onClose}
-              style={{
-                alignSelf: 'center', padding: '12px 28px', borderRadius: 16, border: 'none',
-                background: 'linear-gradient(135deg, var(--rose), var(--mauve))',
-                color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-              }}
-            >done</button>
+
+            {cards.length > 0 && (
+              <>
+                <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>new plan</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 22 }}>
+                  {cards.map((c, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 12, background: 'rgba(var(--rc),0.05)' }}>
+                      <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--soft)', minWidth: 36 }}>{c.time}</span>
+                      <span style={{ fontSize: 14, color: 'var(--plum)', flex: 1 }}>{c.label}</span>
+                      {c.dur > 0 && <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.6 }}>{c.dur}m</span>}
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={applySchedule}
+                  disabled={applying}
+                  style={{
+                    width: '100%', padding: '13px', borderRadius: 16, border: 'none',
+                    background: applying ? 'rgba(var(--rc),0.2)' : 'linear-gradient(135deg, var(--rose), var(--mauve))',
+                    color: applying ? 'var(--soft)' : 'white',
+                    fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: applying ? 'not-allowed' : 'pointer',
+                  }}
+                >{applying ? 'applying…' : 'apply to my schedule ✓'}</button>
+              </>
+            )}
           </>
         )}
       </div>

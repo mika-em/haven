@@ -445,20 +445,10 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
 
         {/* Label area */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          {editing && !card.routine && isRenamingLabel ? (
-            <input
-              autoFocus value={renameDraft}
-              onChange={e => onRenameDraftChange(e.target.value)}
-              onBlur={onSaveRename}
-              onKeyDown={e => { if (e.key === 'Enter') onSaveRename(); if (e.key === 'Escape') onSaveRename() }}
-              autoCapitalize="none"
-              onClick={e => e.stopPropagation()}
-              style={{ width: '100%', background: 'rgba(var(--rc),0.06)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 8, padding: '3px 8px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
-            />
-          ) : editing && !card.routine ? (
+          {editing && !card.routine ? (
             <button
-              onClick={e => { e.stopPropagation(); onRenameDraftChange(card.label) }}
-              style={{ display: 'block', width: '100%', background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'text' }}
+              onClick={e => { e.stopPropagation(); onEdit() }}
+              style={{ display: 'block', width: '100%', background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' }}
             >
               <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.label}</div>
             </button>
@@ -497,18 +487,6 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
                 </button>
               </>
             )
-          )}
-          {/* Focus + menu buttons — non-editing, non-done only */}
-          {!editing && !card.done && onFocus && (
-            <button
-              onClick={e => { e.stopPropagation(); onFocus() }}
-              title="focus session"
-              style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.09)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-            >
-              <svg viewBox="0 0 24 24" width={10} height={10} fill="currentColor" stroke="none">
-                <polygon points="5 3 19 12 5 21 5 3"/>
-              </svg>
-            </button>
           )}
           {!editing && onMenu && (
             <button
@@ -1549,7 +1527,10 @@ export default function TodayPage() {
   const { toast, showToast }          = useToast()
   const [brewEnergy,       setBrewEnergy]       = useState<'low'|'okay'|'good'|'great'|null>(null)
   const [brewFocus,        setBrewFocus]        = useState<'scattered'|'okay'|'locked'|null>(null)
-  const [brewTasksText,    setBrewTasksText]    = useState('')
+  const [brewTasks,        setBrewTasks]        = useState<string[]>([''])
+  const [brewReview,       setBrewReview]       = useState('')
+  const [brewReviewLoading,setBrewReviewLoading]= useState(false)
+  const [brewAdjust,       setBrewAdjust]       = useState('')
   const [brewCommitments,  setBrewCommitments]  = useState('')
   const [brewCarryover,    setBrewCarryover]    = useState('')
   const [brewMainTask,     setBrewMainTask]     = useState('')
@@ -1650,9 +1631,16 @@ export default function TodayPage() {
         .eq('user_id', user.id)
         .maybeSingle()
 
-      if (!settings?.onboarded) {
+      // localStorage is set immediately on completion/exit so the redirect
+      // doesn't fire while the Supabase write is still in flight.
+      const localOnboarded = (() => { try { return !!localStorage.getItem('haven-onboarded') } catch { return false } })()
+      if (!localOnboarded && !settings?.onboarded) {
         router.replace('/onboarding')
         return
+      }
+      // Keep localStorage in sync when Supabase confirms the flag.
+      if (settings?.onboarded) {
+        try { localStorage.setItem('haven-onboarded', '1') } catch {}
       }
 
       if (settings) {
@@ -1666,7 +1654,7 @@ export default function TodayPage() {
 
       const thirtyAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
       const [{ data }, { data: erYest }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }, { data: twoDaysAgoSchedule }] = await Promise.all([
-        sb.from('schedules').select('sections, energy, energy_evening, intention, tasks, priorities, wake_time, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('schedules').select('sections, energy, energy_evening, intention, tasks, priorities, wake_time, affirmation, hard_day').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('grow_items').select('id, label, stage').eq('user_id', user.id).eq('type', 'intent'),
@@ -1763,6 +1751,10 @@ export default function TodayPage() {
       if (Array.isArray(data.priorities)) setPriorities(data.priorities)
       if (data.affirmation) setAffirmation(data.affirmation)
       if (data.energy_evening) setReflEveningEnergy(data.energy_evening as 'low'|'okay'|'good'|'great')
+      if (data.hard_day && !localStorage.getItem(`haven-hard-day-${TODAY}`)) {
+        setIsHardDay(true)
+        localStorage.setItem(`haven-hard-day-${TODAY}`, '1')
+      }
       if (data.energy === 'low' &&
           !localStorage.getItem(`haven-hard-day-${TODAY}`) &&
           !localStorage.getItem(`haven-hard-day-offered-${TODAY}`)) {
@@ -1796,14 +1788,14 @@ export default function TodayPage() {
     const timer = setTimeout(() => {
       sb.from('schedules').upsert({
         user_id: uid, date: TODAY, sections, energy, intention,
-        tasks: quickTasks, priorities, affirmation,
+        tasks: quickTasks, priorities, affirmation, hard_day: isHardDay,
         ...(wakeTime ? { wake_time: wakeTime } : {}),
       }, { onConflict: 'user_id,date' }).then(() => {
         window.dispatchEvent(new CustomEvent('haven-ctx-refresh'))
       })
     }, 1000)
     return () => clearTimeout(timer)
-  }, [sections, energy, intention, quickTasks, priorities, affirmation, wakeTime, loaded])
+  }, [sections, energy, intention, quickTasks, priorities, affirmation, wakeTime, isHardDay, loaded])
 
   function savePriority(idx: number) {
     const text = priorityDraft.trim().toLowerCase()
@@ -1830,6 +1822,12 @@ export default function TodayPage() {
     setHardDayDismissed(false)
     localStorage.setItem(`haven-hard-day-${TODAY}`, '1')
     localStorage.removeItem(`haven-hard-day-dismissed-${TODAY}`)
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('schedules').upsert(
+        { user_id: userIdRef.current, date: TODAY, hard_day: true },
+        { onConflict: 'user_id,date' }
+      ).then(() => {})
+    }
   }
 
   function dismissHardDay() {
@@ -1837,6 +1835,12 @@ export default function TodayPage() {
     setHardDayDismissed(true)
     localStorage.removeItem(`haven-hard-day-${TODAY}`)
     localStorage.setItem(`haven-hard-day-dismissed-${TODAY}`, '1')
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('schedules').upsert(
+        { user_id: userIdRef.current, date: TODAY, hard_day: false },
+        { onConflict: 'user_id,date' }
+      ).then(() => {})
+    }
   }
 
   function handleMorningFlowDone(data: {
@@ -1870,7 +1874,7 @@ export default function TodayPage() {
 
     if (data.brewEnergy) setBrewEnergy(data.brewEnergy)
     if (data.brewFocus)  setBrewFocus(data.brewFocus)
-    if (data.brewTasks.trim())       setBrewTasksText(data.brewTasks.trim())
+    if (data.brewTasks.trim())       setBrewTasks(data.brewTasks.trim().split('\n').filter(t => t.trim()).map(t => t.trim()))
     if (data.brewCommitments.trim()) setBrewCommitments(data.brewCommitments.trim())
     if (data.brewMainTask.trim())    setBrewMainTask(data.brewMainTask.trim())
 
@@ -1988,7 +1992,48 @@ export default function TodayPage() {
     return () => window.removeEventListener('scroll', dismiss)
   }, [nudge])
 
-  function handlePlanStepChange(_s: number) {}
+  async function fetchBrewReview() {
+    setBrewReviewLoading(true)
+    setBrewReview('')
+    try {
+      const taskList = brewTasks.filter(t => t.trim())
+      const genDesc = [
+        taskList.length        ? `Tasks:\n${taskList.join('\n')}` : '',
+        brewCommitments.trim() ? `Fixed: ${brewCommitments.trim()}` : '',
+        brewMainTask.trim()    ? `Main task: ${brewMainTask.trim()}` : '',
+      ].filter(Boolean).join('\n')
+      const res = await fetch('/api/review-plan', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tasks: taskList, energy: brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : 'medium', genDesc, currentHour: new Date().getHours(), tenure, daysSinceJoined }),
+      })
+      const d = await res.json()
+      setBrewReview(d.warning ?? 'this looks like a solid plan ✦')
+    } catch { setBrewReview('') }
+    setBrewReviewLoading(false)
+  }
+
+  function handlePlanStepChange(s: number) {
+    const reviewIdx = 5 + (carryoverLoaded && carryoverItems.length > 0 ? 1 : 0)
+    if (s === reviewIdx) fetchBrewReview()
+  }
+
+  // Re-fetch schedule when rescope is applied from reflect page
+  useEffect(() => {
+    function onRebuild() {
+      if (!sbRef.current || !userIdRef.current) return
+      sbRef.current.from('schedules').select('sections').eq('user_id', userIdRef.current).eq('date', TODAY).single()
+        .then(({ data }) => {
+          if (data?.sections) {
+            const { morning, evening } = readRoutines()
+            const secs = ensureSections(data.sections as Section[])
+            setSections(mergeRoutines(secs, morning, evening))
+            showToast('schedule updated')
+          }
+        })
+    }
+    window.addEventListener('haven-schedule-rebuilt', onRebuild)
+    return () => window.removeEventListener('haven-schedule-rebuilt', onRebuild)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Apply ambient day/night background tone
   useEffect(() => {
@@ -2177,13 +2222,15 @@ export default function TodayPage() {
     setGenerating(true)
     const apiEnergy = opts?.energy ?? (brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium')
     const carryoverLabels = opts?.prependCards?.map(c => c.label) ?? []
+    const taskList = brewTasks.filter(t => t.trim())
     const description = opts?.description ?? [
-      brewTasksText.trim()      ? `Tasks to accomplish today:\n${brewTasksText.trim()}` : '',
+      taskList.length            ? `Tasks to accomplish today:\n${taskList.join('\n')}` : '',
       brewFocus                 ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
       brewCommitments.trim()    ? `Fixed commitments: ${brewCommitments.trim()}` : '',
       brewCarryover.trim()      ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
       carryoverLabels.length    ? `Picking up from yesterday: ${carryoverLabels.join(', ')}` : '',
       brewMainTask.trim()       ? `Most important today: ${brewMainTask.trim()}` : '',
+      brewAdjust.trim()         ? `Additional notes: ${brewAdjust.trim()}` : '',
     ].filter(Boolean).join('\n')
     const startAfterTime = opts?.startAfter ?? minutesToTime(morningEndMins)
     const startAfterMins = timeToMinutes(startAfterTime) ?? morningEndMins
@@ -2231,7 +2278,9 @@ export default function TodayPage() {
         showToast('schedule generated')
         setBrewEnergy(null)
         setBrewFocus(null)
-        setBrewTasksText('')
+        setBrewTasks([''])
+        setBrewAdjust('')
+        setBrewReview('')
         setBrewCommitments('')
         setBrewCarryover('')
         setBrewMainTask('')
@@ -2826,13 +2875,37 @@ export default function TodayPage() {
             content: (
               <>
                 <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>what&apos;s on your plate?</h2>
-                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>tasks, errands, things to get done</p>
-                <textarea
-                  autoFocus value={brewTasksText} autoCapitalize="sentences"
-                  onChange={e => { setBrewTasksText(e.target.value); const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px` }}
-                  placeholder="e.g. work on Haven, go for a walk, call someone you love..."
-                  style={{ ...brewInputSt, minHeight: 100, maxHeight: 200, resize: 'none', overflow: 'auto', lineHeight: 1.6 } as React.CSSProperties}
-                />
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 16, lineHeight: 1.5 }}>one task per line — hit return to add more</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {brewTasks.map((task, i) => (
+                    <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <input
+                        autoFocus={i === 0}
+                        value={task}
+                        autoCapitalize="sentences"
+                        onChange={e => setBrewTasks(prev => prev.map((t, j) => j === i ? e.target.value : t))}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            if (brewTasks.length < 8) setBrewTasks(prev => [...prev.slice(0, i + 1), '', ...prev.slice(i + 1)])
+                          }
+                          if (e.key === 'Backspace' && task === '' && brewTasks.length > 1) {
+                            e.preventDefault()
+                            setBrewTasks(prev => prev.filter((_, j) => j !== i))
+                          }
+                        }}
+                        placeholder={i === 0 ? 'e.g. work on Haven, go for a walk...' : 'another task...'}
+                        style={{ ...brewInputSt, flex: 1 }}
+                      />
+                      {brewTasks.length > 1 && (
+                        <button onClick={() => setBrewTasks(prev => prev.filter((_, j) => j !== i))} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>✕</button>
+                      )}
+                    </div>
+                  ))}
+                  {brewTasks.length < 8 && (
+                    <button onClick={() => setBrewTasks(prev => [...prev, ''])} style={{ padding: '9px 14px', borderRadius: 12, border: '1px dashed rgba(var(--rc),0.2)', background: 'none', color: 'var(--soft)', fontSize: 12, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}>+ add task</button>
+                  )}
+                </div>
               </>
             ),
             skippable: true,

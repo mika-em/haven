@@ -1820,7 +1820,9 @@ export default function GrowPage() {
       const [{ data: items }, { data: winsData }, { data: settingsData }, { data: habitsData }, { data: compsData }] = await Promise.all([
         sb.from('grow_items').select('id, type, icon_idx, label, note, stage, category, due_date, milestones').eq('user_id', user.id).order('created_at'),
         sb.from('wins').select('id, text, created_at').eq('user_id', user.id).order('created_at'),
-        sb.from('user_settings').select('weekly_intentions, evening_cutoff, monthly_goals').eq('user_id', user.id).maybeSingle(),
+        // Fetch base settings separately from monthly_goals so a missing column
+        // doesn't prevent evening_cutoff / weekly_intentions from loading.
+        sb.from('user_settings').select('weekly_intentions, evening_cutoff').eq('user_id', user.id).maybeSingle(),
         sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
         sb.from('habit_completions').select('habit_id,date,count,status').eq('user_id', user.id).gte('date', heatmapStart),
       ])
@@ -1850,9 +1852,13 @@ export default function GrowPage() {
         weeklyIntentionsRef.current = map
         setWeeklyIntention(map[getMondayOfWeek()] ?? '')
       }
+      // monthly_goals lives in its own query so a missing column doesn't break
+      // the settings load above. Once the SQL migration is run this always works.
+      const { data: goalsSettings } = await sb.from('user_settings')
+        .select('monthly_goals').eq('user_id', user.id).maybeSingle()
       const yearMonth = new Date().toISOString().slice(0, 7)
-      if (settingsData?.monthly_goals) {
-        const allGoals = settingsData.monthly_goals as Record<string, MonthlyGoal[]>
+      if (goalsSettings?.monthly_goals) {
+        const allGoals = goalsSettings.monthly_goals as Record<string, MonthlyGoal[]>
         monthlyGoalsAllRef.current = allGoals
         const currentGoals = allGoals[yearMonth] ?? []
         setMonthlyGoals(currentGoals)
@@ -2081,10 +2087,11 @@ export default function GrowPage() {
     const yearMonth = new Date().toISOString().slice(0, 7)
     monthlyGoalsAllRef.current[yearMonth] = goals
     if (!sbRef.current || !userIdRef.current) return
-    await sbRef.current.from('user_settings').upsert(
+    const { error } = await sbRef.current.from('user_settings').upsert(
       { user_id: userIdRef.current, monthly_goals: monthlyGoalsAllRef.current },
       { onConflict: 'user_id' }
     )
+    if (error) showToast("couldn’t save goals — tap to retry")
   }
 
   // ── Habit handlers ────────────────────────────────────────────────────────
