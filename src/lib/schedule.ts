@@ -12,6 +12,7 @@ export interface Card {
   highlight: boolean
   routine?: boolean     // true = part of standing routine template
   affirmation?: string  // optional personal mantra shown on the routine card
+  carryover?: boolean   // true = carried over from yesterday
 }
 
 export function formatDur(min: number): string {

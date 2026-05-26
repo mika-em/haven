@@ -356,7 +356,13 @@ function WheelInsights({ entries }: { entries: WheelEntry[] }) {
 
 // ── Energy data types ─────────────────────────────────────────────────────────
 
-type EnergyRow = { date: string; energy?: string | null; energy_evening?: string | null }
+type EnergyRow = { date: string; energy?: string | null; energy_evening?: string | null; mood_morning?: string[] | null }
+
+const WARM_MOODS = new Set(['calm', 'hopeful', 'motivated', 'grateful', 'content'])
+function moodDotColor(moods: string[]): string {
+  const hasCool = moods.some(m => !WARM_MOODS.has(m))
+  return hasCool ? 'rgba(110,130,180,0.75)' : 'rgba(200,104,120,0.8)'
+}
 
 const ENERGY_NUM: Record<string, number> = { low: 1, okay: 2, medium: 2, good: 3, high: 3, great: 4 }
 const ENERGY_COLOR: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: '#C86878' }
@@ -370,7 +376,7 @@ function EnergyChart({ rows }: { rows: EnergyRow[] }) {
   // Only rows with a morning energy reading
   const points = rows
     .filter(r => r.energy && ENERGY_NUM[r.energy] !== undefined)
-    .map(r => ({ date: r.date, val: ENERGY_NUM[r.energy!] }))
+    .map(r => ({ date: r.date, val: ENERGY_NUM[r.energy!], moods: r.mood_morning ?? [] }))
 
   if (points.length === 0) {
     return (
@@ -431,6 +437,11 @@ function EnergyChart({ rows }: { rows: EnergyRow[] }) {
             fill={ENERGY_COLOR[ENERGY_LABEL[p.val]] ?? 'var(--soft)'}
             opacity="0.85" />
         ))}
+        {/* Mood dots (bottom strip) */}
+        {points.filter(p => p.moods.length > 0).map((p, i) => (
+          <circle key={`m${i}`} cx={xOf(p.date)} cy={VH - 3} r="2.5"
+            fill={moodDotColor(p.moods)} />
+        ))}
         {/* Latest value label */}
         <text x={xOf(lastPt.date) + 6} y={yOf(lastPt.val) + 4}
           fontSize="9" fill="var(--soft)" fontFamily="DM Sans,sans-serif" opacity="0.6">
@@ -458,6 +469,14 @@ function EnergyChart({ rows }: { rows: EnergyRow[] }) {
             <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>{lvl}</span>
           </div>
         ))}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 4 }}>
+          <div style={{ width: 5, height: 5, borderRadius: '50%', background: 'rgba(200,104,120,0.8)' }} />
+          <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>warm mood</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <div style={{ width: 5, height: 5, borderRadius: '50%', background: 'rgba(110,130,180,0.75)' }} />
+          <span style={{ fontSize: 10, color: 'var(--soft)', fontWeight: 500 }}>cool mood</span>
+        </div>
       </div>
     </div>
   )
@@ -624,7 +643,7 @@ export default function TrendsPage() {
           .order('date', { ascending: false })
           .limit(120),
         sb.from('schedules')
-          .select('date, energy, energy_evening')
+          .select('date, energy, energy_evening, mood_morning')
           .eq('user_id', user.id)
           .gte('date', eightWeeksAgo)
           .order('date', { ascending: true }),
@@ -654,6 +673,7 @@ export default function TrendsPage() {
           date:          r.date as string,
           energy:        (r.energy as string) ?? null,
           energy_evening:(r.energy_evening as string) ?? null,
+          mood_morning:  (r.mood_morning as string[]) ?? null,
         })))
       }
     }

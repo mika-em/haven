@@ -1,12 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
 import CollapsibleSection from '@/components/ui/CollapsibleSection'
 import WheelChart from '@/components/ui/WheelChart'
+import { FullScreenFlow, type FlowStep } from '@/components/ui/FullScreenFlow'
 import { tryCreateClient } from '@/lib/supabase'
 import { localDateStr, getMondayOfWeek } from '@/lib/schedule'
 import { useDailyContext } from '@/lib/dailyContext'
@@ -91,16 +91,21 @@ const textareaStyle: React.CSSProperties = {
 
 // ── Section 1: Daily ─────────────────────────────────────────────────────────
 
-function MorningCard({ intention, affirmation }: { intention: string; affirmation: string }) {
+function MorningCard({ intention, affirmation, moodMorning }: { intention: string; affirmation: string; moodMorning: string[] }) {
   return (
     <div style={cardStyle}>
       <div style={labelStyle}>morning intention</div>
       {intention ? (
         <>
-          <p style={{ ...serifItalicStyle, fontSize: 18, marginBottom: affirmation ? 8 : 0 }}>{intention}</p>
+          <p style={{ ...serifItalicStyle, fontSize: 18, marginBottom: affirmation || moodMorning.length ? 8 : 0 }}>{intention}</p>
           {affirmation && (
-            <p style={{ ...serifItalicStyle, fontSize: 13, color: 'var(--soft)', opacity: 0.8 }}>
+            <p style={{ ...serifItalicStyle, fontSize: 13, color: 'var(--soft)', opacity: 0.8, marginBottom: moodMorning.length ? 6 : 0 }}>
               &ldquo;{affirmation}&rdquo;
+            </p>
+          )}
+          {moodMorning.length > 0 && (
+            <p style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 12, color: 'var(--soft)', opacity: 0.6, margin: 0 }}>
+              feeling {moodMorning.join(', ')} this morning
             </p>
           )}
         </>
@@ -113,10 +118,128 @@ function MorningCard({ intention, affirmation }: { intention: string; affirmatio
   )
 }
 
+function RescopeModal({ intention, userId, onClose }: { intention: string; userId: string | null; onClose: () => void }) {
+  const [input,    setInput]    = useState('')
+  const [loading,  setLoading]  = useState(false)
+  const [response, setResponse] = useState('')
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => { textareaRef.current?.focus() }, [])
+
+  async function submit() {
+    const text = input.trim()
+    if (!text || loading) return
+    setLoading(true)
+    try {
+      const context = intention
+        ? `My intention today was: ${intention}. ${text}`
+        : text
+      const res = await fetch('/api/rescope', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: context }] }),
+      })
+      const data = await res.json()
+      setResponse(data.message ?? '')
+    } catch {}
+    setLoading(false)
+  }
+
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 300,
+      background: 'var(--cream)',
+      display: 'flex', flexDirection: 'column',
+      paddingTop: 'env(safe-area-inset-top, 20px)',
+      animation: 'fsf-fade 0.3s ease both',
+    }}>
+      <style>{`@keyframes fsf-fade { from{opacity:0} to{opacity:1} }`}</style>
+
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px 0' }}>
+        <button
+          onClick={onClose}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '8px', color: 'var(--soft)', fontSize: 20, opacity: 0.5, lineHeight: 1 }}
+        >✕</button>
+        {response && (
+          <button
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--soft)', fontWeight: 600, padding: '8px' }}
+          >done</button>
+        )}
+      </div>
+
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '24px 28px', overflowY: 'auto', maxWidth: 430, width: '100%', margin: '0 auto' }}>
+        {/* Today's intention */}
+        {intention && (
+          <div style={{ marginBottom: 28 }}>
+            <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>today&apos;s intention</div>
+            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, color: 'var(--mauve)', margin: 0, lineHeight: 1.5 }}>{intention}</p>
+          </div>
+        )}
+
+        <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', marginBottom: 16, lineHeight: 1.55 }}>
+          what&apos;s pulling at you? let&apos;s find a path forward.
+        </p>
+
+        {!response ? (
+          <>
+            <textarea
+              ref={textareaRef}
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              placeholder="what shifted, what feels hard, what you still want to do today..."
+              rows={5}
+              style={{
+                width: '100%', boxSizing: 'border-box',
+                background: 'rgba(61,40,48,0.04)', border: '1px solid var(--line)',
+                borderRadius: 14, padding: '12px 14px',
+                fontFamily: 'DM Sans, sans-serif', fontSize: 14,
+                color: 'var(--mauve)', lineHeight: 1.6, resize: 'none', outline: 'none',
+                marginBottom: 16,
+              }}
+            />
+            <button
+              onClick={submit}
+              disabled={!input.trim() || loading}
+              style={{
+                alignSelf: 'flex-end', padding: '11px 22px', borderRadius: 16, border: 'none',
+                background: input.trim() && !loading ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(var(--rc),0.2)',
+                color: input.trim() && !loading ? 'white' : 'var(--soft)',
+                fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600,
+                cursor: input.trim() && !loading ? 'pointer' : 'not-allowed',
+              }}
+            >{loading ? 'thinking…' : 'get perspective →'}</button>
+          </>
+        ) : (
+          <>
+            <div style={{
+              background: 'var(--glass)', backdropFilter: 'blur(12px)',
+              borderRadius: 16, padding: '18px 20px', marginBottom: 20,
+            }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: 0, lineHeight: 1.7 }}>
+                {response}
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              style={{
+                alignSelf: 'center', padding: '12px 28px', borderRadius: 16, border: 'none',
+                background: 'linear-gradient(135deg, var(--rose), var(--mauve))',
+                color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer',
+              }}
+            >done</button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function MiddayCard({ intention, userId }: { intention: string; userId: string | null }) {
-  const router = useRouter()
-  const [status, setStatus] = useState<string | null>(null)
-  const [editing, setEditing] = useState(false)
+  const [status,       setStatus]       = useState<string | null>(null)
+  const [editing,      setEditing]      = useState(false)
+  const [rescopeOpen,  setRescopeOpen]  = useState(false)
 
   useEffect(() => {
     if (!userId) return
@@ -151,62 +274,57 @@ function MiddayCard({ intention, userId }: { intention: string; userId: string |
 
   const chips = ['on track', 'drifted a bit', 'need to rescope →'] as const
 
-  if (status && !editing) {
-    return (
-      <div style={cardStyle}>
-        <div style={labelStyle}>midday check-in</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ ...serifItalicStyle, fontSize: 15, color: 'var(--soft)' }}>{status}</span>
-          <button
-            onClick={() => setEditing(true)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 10, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', opacity: 0.7, padding: 0 }}
-          >
-            edit
-          </button>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div style={cardStyle}>
-      <div style={labelStyle}>midday check-in</div>
-      <p style={{ ...serifItalicStyle, fontSize: 15, marginBottom: 14 }}>{prompt}</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {chips.map(chip => (
-          <button
-            key={chip}
-            onClick={() => {
-              if (chip === 'need to rescope →') router.push('/today')
-              else saveStatus(chip)
-            }}
-            style={{
-              padding: '8px 14px', borderRadius: 20,
-              border: '1.5px solid rgba(var(--rc),0.25)',
-              background: 'transparent', cursor: 'pointer',
-              fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 500,
-              color: 'var(--mauve)', transition: 'all 0.15s',
-            }}
-          >
-            {chip}
-          </button>
-        ))}
-      </div>
-    </div>
+    <>
+      {rescopeOpen && (
+        <RescopeModal intention={intention} userId={userId} onClose={() => setRescopeOpen(false)} />
+      )}
+      {status && !editing ? (
+        <div style={cardStyle}>
+          <div style={labelStyle}>midday check-in</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ ...serifItalicStyle, fontSize: 15, color: 'var(--soft)' }}>{status}</span>
+            <button
+              onClick={() => setEditing(true)}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 10, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', opacity: 0.7, padding: 0 }}
+            >edit</button>
+          </div>
+        </div>
+      ) : (
+        <div style={cardStyle}>
+          <div style={labelStyle}>midday check-in</div>
+          <p style={{ ...serifItalicStyle, fontSize: 15, marginBottom: 14 }}>{prompt}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {chips.map(chip => (
+              <button
+                key={chip}
+                onClick={() => {
+                  if (chip === 'need to rescope →') setRescopeOpen(true)
+                  else saveStatus(chip)
+                }}
+                style={{
+                  padding: '8px 14px', borderRadius: 20,
+                  border: '1.5px solid rgba(var(--rc),0.25)',
+                  background: 'transparent', cursor: 'pointer',
+                  fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 500,
+                  color: 'var(--mauve)', transition: 'all 0.15s',
+                }}
+              >{chip}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 
-const EVENING_QUESTIONS = [
-  { key: 'highlight',  question: 'what was the best part of today?',        placeholder: 'even something small…'            },
-  { key: 'release',   question: "what are you letting go of?",              placeholder: 'a worry, a mistake, unfinished…'  },
-  { key: 'tomorrow',  question: 'what do you want to carry into tomorrow?', placeholder: 'one intention…'                   },
-]
-
 function EveningCard({ userId }: { userId: string | null }) {
-  const [completedAt, setCompletedAt] = useState<string | null>(null)
-  const [flowing,     setFlowing]     = useState(false)
-  const [step,        setStep]        = useState(0)
-  const [answers,     setAnswers]     = useState<Record<string, string>>({ highlight: '', release: '', tomorrow: '' })
+  const [completedAt,  setCompletedAt]  = useState<string | null>(null)
+  const [flowing,      setFlowing]      = useState(false)
+  const [highlight,    setHighlight]    = useState('')
+  const [release,      setRelease]      = useState('')
+  const [gratitudes,   setGratitudes]   = useState(['', '', ''])
+  const [tomorrow,     setTomorrow]     = useState('')
 
   useEffect(() => {
     if (!userId) return
@@ -217,93 +335,150 @@ function EveningCard({ userId }: { userId: string | null }) {
       .eq('user_id', userId)
       .eq('date', TODAY)
       .maybeSingle()
-      .then(({ data }) => {
-        if (data?.created_at) setCompletedAt(data.created_at as string)
-      })
+      .then(({ data }) => { if (data?.created_at) setCompletedAt(data.created_at as string) })
   }, [userId])
 
   async function saveReflection() {
     const now = new Date().toISOString()
     setCompletedAt(now)
-    setFlowing(false)
     if (!userId) return
     const sb = tryCreateClient()
     if (!sb) return
-    await sb.from('evening_reflections').upsert(
-      { user_id: userId, date: TODAY, highlight: answers.highlight, release: answers.release, tomorrow: answers.tomorrow, created_at: now },
-      { onConflict: 'user_id,date' }
-    )
+    const gratitudesText = gratitudes.filter(g => g.trim()).join('\n')
+    try {
+      await sb.from('evening_reflections').upsert(
+        { user_id: userId, date: TODAY, highlight, release, tomorrow, gratitudes: gratitudesText, created_at: now },
+        { onConflict: 'user_id,date' }
+      )
+    } catch {
+      await sb.from('evening_reflections').upsert(
+        { user_id: userId, date: TODAY, highlight, release, tomorrow, created_at: now },
+        { onConflict: 'user_id,date' }
+      )
+    }
   }
 
-  if (flowing) {
-    const q = EVENING_QUESTIONS[step]
-    const isLast = step === EVENING_QUESTIONS.length - 1
-
-    return (
-      <div style={{ ...cardStyle, padding: '20px 20px' }}>
-        <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginBottom: 22 }}>
-          {EVENING_QUESTIONS.map((_, i) => (
-            <div key={i} style={{
-              width: i === step ? 16 : 6, height: 6, borderRadius: 3,
-              background: i === step ? 'var(--rose)' : i < step ? 'rgba(var(--rc),0.45)' : 'rgba(var(--rc),0.15)',
-              transition: 'all 0.2s',
-            }} />
-          ))}
-        </div>
-
-        <p style={{ ...serifItalicStyle, fontSize: 18, marginBottom: 14 }}>{q.question}</p>
-        <textarea
-          autoFocus
-          value={answers[q.key] ?? ''}
-          onChange={e => setAnswers(a => ({ ...a, [q.key]: e.target.value }))}
-          placeholder={q.placeholder}
-          rows={4}
-          style={textareaStyle}
-        />
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <button
-            onClick={() => { (document.activeElement as HTMLElement)?.blur(); step > 0 ? setStep(s => s - 1) : setFlowing(false) }}
-            style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, cursor: 'pointer' }}
-          >
-            {step > 0 ? '← back' : 'cancel'}
-          </button>
-          {isLast ? (
-            <button
-              onClick={() => { (document.activeElement as HTMLElement)?.blur(); saveReflection() }}
-              style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
-            >
-              close out the day ✓
-            </button>
-          ) : (
-            <button
-              onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(s => s + 1) }}
-              style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
-            >
-              next →
-            </button>
-          )}
-        </div>
-      </div>
-    )
+  function beginFlow() {
+    setHighlight(''); setRelease(''); setGratitudes(['', '', '']); setTomorrow('')
+    setFlowing(true)
   }
+
+  const hasData = !!(highlight || release || gratitudes.some(g => g) || tomorrow)
+
+  const steps: FlowStep[] = [
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>
+            what went well today?
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>even something small counts</p>
+          <textarea
+            autoFocus value={highlight}
+            onChange={e => setHighlight(e.target.value)}
+            placeholder="a moment, a win, a feeling…"
+            rows={4} style={textareaStyle}
+          />
+        </>
+      ),
+      skippable: true,
+    },
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>
+            what are you letting go of?
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>a worry, a mistake, something unfinished</p>
+          <textarea
+            autoFocus value={release}
+            onChange={e => setRelease(e.target.value)}
+            placeholder="no judgment here…"
+            rows={4} style={textareaStyle}
+          />
+        </>
+      ),
+      skippable: true,
+    },
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>
+            three things you&apos;re grateful for
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>no matter how small</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {gratitudes.map((g, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'rgba(var(--rc),0.4)', width: 16, flexShrink: 0, textAlign: 'center' }}>{i + 1}</span>
+                <input
+                  autoFocus={i === 0}
+                  value={g}
+                  onChange={e => setGratitudes(gs => gs.map((v, j) => j === i ? e.target.value : v))}
+                  placeholder={['something that made you smile…', 'someone who showed up for you…', 'a moment of ease…'][i]}
+                  inputMode="text" enterKeyHint={i < 2 ? 'next' : 'done'}
+                  autoComplete="off" autoCorrect="off" spellCheck={false}
+                  style={{
+                    flex: 1, background: 'rgba(61,40,48,0.04)', border: '1px solid var(--line)',
+                    borderRadius: 12, padding: '10px 13px', fontSize: 14,
+                    color: 'var(--mauve)', outline: 'none', fontFamily: 'DM Sans, sans-serif',
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+      skippable: true,
+    },
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>
+            what do you want to carry into tomorrow?
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>one intention to hold</p>
+          <textarea
+            autoFocus value={tomorrow}
+            onChange={e => setTomorrow(e.target.value)}
+            placeholder="one intention…"
+            rows={4} style={textareaStyle}
+          />
+        </>
+      ),
+      skippable: true,
+      nextLabel: 'close out the day',
+    },
+  ]
 
   return (
-    <div style={cardStyle}>
-      <div style={labelStyle}>evening reflection</div>
-      {completedAt ? (
-        <div>
-          <span style={{ ...serifItalicStyle, fontSize: 15 }}>reflected ✓</span>
-          <div style={{ fontSize: 11, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', marginTop: 4 }}>
-            {new Date(completedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <p style={{ ...serifItalicStyle, fontSize: 15 }}>ready to close out the day?</p>
-          <button onClick={() => { setAnswers({ highlight: '', release: '', tomorrow: '' }); setStep(0); setFlowing(true) }} style={primaryBtnStyle}>begin →</button>
-        </div>
+    <>
+      {flowing && (
+        <FullScreenFlow
+          steps={steps}
+          onClose={() => setFlowing(false)}
+          onComplete={saveReflection}
+          completionLine="evening reflected ✦"
+          hasPartialData={hasData}
+        />
       )}
-    </div>
+      <div style={cardStyle}>
+        <div style={labelStyle}>evening reflection</div>
+        {completedAt ? (
+          <div>
+            <span style={{ ...serifItalicStyle, fontSize: 15 }}>reflected ✓</span>
+            <div style={{ fontSize: 11, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', marginTop: 4 }}>
+              {new Date(completedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <p style={{ ...serifItalicStyle, fontSize: 15 }}>ready to close out the day?</p>
+            <button onClick={beginFlow} style={primaryBtnStyle}>begin →</button>
+          </div>
+        )}
+      </div>
+    </>
   )
 }
 
@@ -317,20 +492,22 @@ interface WeeklyReview {
   completed_at: string
 }
 
-const REVIEW_QUESTIONS = [
-  { key: 'went_well', question: 'what went well this week?', placeholder: 'even small things count…' },
-  { key: 'tough',     question: 'what was challenging?',      placeholder: 'no judgment here…'        },
-  { key: 'forward',   question: "what's your intention for next week?", placeholder: 'one clear thing to carry forward…' },
-]
+interface HabitStat { name: string; rate: number; done: number; total: number }
 
 function WeeklyCard({ userId }: { userId: string | null }) {
+  const { tenure, daysSinceJoined } = useDailyContext()
   const weekStart = getMondayOfWeek()
   const isSunday  = new Date().getDay() === 0
 
-  const [review,   setReview]   = useState<WeeklyReview | null>(null)
-  const [flowing,  setFlowing]  = useState(false)
-  const [step,     setStep]     = useState(0)
-  const [answers,  setAnswers]  = useState<Record<string, string>>({ went_well: '', tough: '', forward: '' })
+  const [review,       setReview]       = useState<WeeklyReview | null>(null)
+  const [flowing,      setFlowing]      = useState(false)
+  const [wentWell,     setWentWell]     = useState('')
+  const [tough,        setTough]        = useState('')
+  const [forward,      setForward]      = useState('')
+  const [habitStats,   setHabitStats]   = useState<HabitStat[]>([])
+  const [aiReflection, setAiReflection] = useState('')
+  const [aiLoading,    setAiLoading]    = useState(false)
+  const aiFetchedRef = useRef(false)
 
   useEffect(() => {
     if (!userId) return
@@ -344,110 +521,198 @@ function WeeklyCard({ userId }: { userId: string | null }) {
       .then(({ data }) => { if (data) setReview(data as WeeklyReview) })
   }, [userId, weekStart])
 
-  async function saveReview() {
-    const r: WeeklyReview = {
-      week_start: weekStart,
-      went_well: answers.went_well,
-      tough: answers.tough,
-      forward_intention: answers.forward,
-      completed_at: new Date().toISOString(),
-    }
-    setReview(r)
-    setFlowing(false)
-    setStep(0)
+  useEffect(() => {
     if (!userId) return
     const sb = tryCreateClient()
     if (!sb) return
-    await sb.from('weekly_reviews').upsert(
-      { user_id: userId, ...r },
-      { onConflict: 'user_id,week_start' }
-    )
+    const weekEnd = (() => {
+      const d = new Date(weekStart + 'T00:00:00')
+      d.setDate(d.getDate() + 6)
+      return d.toISOString().split('T')[0]
+    })()
+    Promise.all([
+      sb.from('habits').select('id, name, target, days_of_week').eq('user_id', userId),
+      sb.from('habit_completions').select('habit_id, date, count').eq('user_id', userId).gte('date', weekStart).lte('date', weekEnd),
+    ]).then(([{ data: habits }, { data: comps }]) => {
+      if (!habits || !comps) return
+      const stats: HabitStat[] = habits.map((h: { id: string; name: string; target: number; days_of_week?: number[] | null }) => {
+        const done = comps.filter((c: { habit_id: string; count: number }) => c.habit_id === h.id && c.count >= h.target).length
+        const total = 7
+        return { name: h.name, rate: total > 0 ? done / total : 0, done, total }
+      })
+      setHabitStats(stats.sort((a, b) => b.rate - a.rate).slice(0, 6))
+    })
+  }, [userId, weekStart])
+
+  async function fetchAIReflection() {
+    if (aiFetchedRef.current || aiLoading) return
+    aiFetchedRef.current = true
+    setAiLoading(true)
+    try {
+      const res = await fetch('/api/weekly-reflection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ went_well: wentWell, tough, habits: habitStats, tenure, daysSinceJoined }),
+      })
+      const data = await res.json()
+      setAiReflection(data.reflection ?? '')
+    } catch {}
+    setAiLoading(false)
+  }
+
+  async function saveReview() {
+    const r: WeeklyReview = {
+      week_start: weekStart, went_well: wentWell, tough,
+      forward_intention: forward, completed_at: new Date().toISOString(),
+    }
+    setReview(r)
+    if (!userId) return
+    const sb = tryCreateClient()
+    if (!sb) return
+    await sb.from('weekly_reviews').upsert({ user_id: userId, ...r }, { onConflict: 'user_id,week_start' })
   }
 
   function beginFlow() {
-    setAnswers({ went_well: '', tough: '', forward: '' })
-    setStep(0)
+    setWentWell(''); setTough(''); setForward('')
+    setAiReflection(''); setAiLoading(false); aiFetchedRef.current = false
     setFlowing(true)
   }
 
-  if (flowing) {
-    const q = REVIEW_QUESTIONS[step]
-    const isLast = step === REVIEW_QUESTIONS.length - 1
-    const canAdvance = answers[q.key]?.trim().length > 0 || !isLast
+  const hasData = !!(wentWell || tough || forward)
 
-    return (
-      <div style={{ ...cardStyle, padding: '20px 20px' }}>
-        {/* Step dots */}
-        <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginBottom: 22 }}>
-          {REVIEW_QUESTIONS.map((_, i) => (
-            <div key={i} style={{
-              width: i === step ? 16 : 6, height: 6, borderRadius: 3,
-              background: i === step ? 'var(--rose)' : i < step ? 'rgba(var(--rc),0.45)' : 'rgba(var(--rc),0.15)',
-              transition: 'all 0.2s',
-            }} />
-          ))}
-        </div>
-
-        <p style={{ ...serifItalicStyle, fontSize: 18, marginBottom: 14 }}>{q.question}</p>
-        <textarea
-          autoFocus
-          value={answers[q.key] ?? ''}
-          onChange={e => setAnswers(a => ({ ...a, [q.key]: e.target.value }))}
-          placeholder={q.placeholder}
-          rows={4}
-          style={textareaStyle}
-        />
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <button
-            onClick={() => { (document.activeElement as HTMLElement)?.blur(); step > 0 ? setStep(s => s - 1) : setFlowing(false) }}
-            style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, cursor: 'pointer' }}
-          >
-            {step > 0 ? '← back' : 'cancel'}
-          </button>
-          {isLast ? (
-            <button
-              onClick={() => { (document.activeElement as HTMLElement)?.blur(); saveReview() }}
-              disabled={!answers.forward.trim()}
-              style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: answers.forward.trim() ? 'pointer' : 'not-allowed', opacity: answers.forward.trim() ? 1 : 0.45 }}
-            >
-              save review ✓
-            </button>
+  const steps: FlowStep[] = [
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>
+            what went well this week?
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>even small things count</p>
+          <textarea autoFocus value={wentWell} onChange={e => setWentWell(e.target.value)} placeholder="wins, progress, moments of connection…" rows={4} style={textareaStyle} />
+        </>
+      ),
+      skippable: true,
+    },
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>
+            what was challenging?
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>no judgment here</p>
+          <textarea autoFocus value={tough} onChange={e => setTough(e.target.value)} placeholder="what felt hard or didn't go as planned…" rows={4} style={textareaStyle} />
+        </>
+      ),
+      skippable: true,
+    },
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 20 }}>
+            your habits this week
+          </h2>
+          {habitStats.length === 0 ? (
+            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', textAlign: 'center', lineHeight: 1.6 }}>
+              no habits tracked yet — add some in Grow to see your patterns here
+            </p>
           ) : (
-            <button
-              onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(s => s + 1) }}
-              style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
-            >
-              next →
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+              {habitStats.map((h, i) => (
+                <div key={h.name} style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '11px 0',
+                  borderBottom: i < habitStats.length - 1 ? '1px solid var(--line)' : 'none',
+                }}>
+                  <span style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 14, color: 'var(--mauve)' }}>{h.name}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ width: 60, height: 4, borderRadius: 2, background: 'rgba(var(--rc),0.12)', overflow: 'hidden' }}>
+                      <div style={{ width: `${Math.round(h.rate * 100)}%`, height: '100%', borderRadius: 2, background: h.rate >= 0.8 ? '#7A9F7E' : h.rate >= 0.5 ? '#C4943C' : 'rgba(var(--rc),0.55)' }} />
+                    </div>
+                    <span style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 12, color: 'var(--soft)', minWidth: 30, textAlign: 'right' }}>{Math.round(h.rate * 100)}%</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
-        </div>
-      </div>
-    )
-  }
+        </>
+      ),
+      skippable: false,
+    },
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 20 }}>
+            a reflection for you
+          </h2>
+          {aiLoading ? (
+            <div style={{ textAlign: 'center', padding: '24px 0' }}>
+              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', animation: 'fsf-fade 1s ease infinite alternate' }}>
+                reflecting on your week…
+              </div>
+            </div>
+          ) : aiReflection ? (
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '18px 20px' }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: 0, lineHeight: 1.75 }}>
+                {aiReflection}
+              </p>
+            </div>
+          ) : (
+            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', textAlign: 'center', lineHeight: 1.6 }}>
+              unable to load reflection — continue to set your intention
+            </p>
+          )}
+        </>
+      ),
+      skippable: false,
+    },
+    {
+      content: (
+        <>
+          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 26, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>
+            what&apos;s your intention for next week?
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>one clear thing to carry forward</p>
+          <textarea autoFocus value={forward} onChange={e => setForward(e.target.value)} placeholder="one clear intention…" rows={4} style={textareaStyle} />
+        </>
+      ),
+      canAdvance: forward.trim().length > 0,
+      nextLabel: 'carry this forward →',
+    },
+  ]
 
   return (
-    <div style={cardStyle}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: review?.forward_intention ? 10 : 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={labelStyle}>weekly review</div>
-          {isSunday && !review && (
-            <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.5px', background: 'rgba(var(--rc),0.15)', color: 'var(--rose)', padding: '2px 7px', borderRadius: 6, fontFamily: 'DM Sans, sans-serif' }}>
-              this week · ready
-            </span>
+    <>
+      {flowing && (
+        <FullScreenFlow
+          steps={steps}
+          onClose={() => setFlowing(false)}
+          onComplete={saveReview}
+          completionLine="week reviewed ✦"
+          hasPartialData={hasData}
+          onStepChange={s => { if (s === 3) fetchAIReflection() }}
+        />
+      )}
+      <div style={cardStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: review?.forward_intention ? 10 : 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={labelStyle}>weekly review</div>
+            {isSunday && !review && (
+              <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.5px', background: 'rgba(var(--rc),0.15)', color: 'var(--rose)', padding: '2px 7px', borderRadius: 6, fontFamily: 'DM Sans, sans-serif' }}>
+                this week · ready
+              </span>
+            )}
+          </div>
+          {review ? (
+            <span style={{ ...serifItalicStyle, fontSize: 14, color: 'rgba(var(--rc),0.9)' }}>reviewed ✓</span>
+          ) : (
+            <button onClick={beginFlow} style={primaryBtnStyle}>begin →</button>
           )}
         </div>
-        {review ? (
-          <span style={{ ...serifItalicStyle, fontSize: 14, color: 'rgba(var(--rc),0.9)' }}>reviewed ✓</span>
-        ) : (
-          <button onClick={beginFlow} style={primaryBtnStyle}>begin →</button>
+        {review?.forward_intention && (
+          <p style={{ ...serifItalicStyle, fontSize: 14, color: 'var(--soft)' }}>{review.forward_intention}</p>
         )}
       </div>
-      {review?.forward_intention && (
-        <p style={{ ...serifItalicStyle, fontSize: 14, color: 'var(--soft)' }}>
-          {review.forward_intention}
-        </p>
-      )}
-    </div>
+    </>
   )
 }
 
@@ -841,13 +1106,29 @@ function JournalSection({ userId }: { userId: string | null }) {
 
 // ── Section 5: Wheel of Life ──────────────────────────────────────────────────
 
+const WHEEL_DESCRIPTORS: Record<WheelArea, string> = {
+  physical_health: 'how you\'re feeling in your body',
+  mental_health:   'the clarity and calm in your mind',
+  friends_family:  'the people closest to you',
+  romance:         'your closest intimate connection',
+  career:          'your work and direction',
+  finances:        'your sense of stability with money',
+  personal_growth: 'how you\'re learning and stretching',
+  purpose:         'what gives your life meaning',
+}
+
+function wheelScoreColor(score: number): string {
+  if (score <= 4) return 'rgba(var(--rc),0.65)'
+  if (score <= 7) return '#C4943C'
+  return '#7A9F7E'
+}
+
 function WheelSection({ userId }: { userId: string | null }) {
-  const [entries,   setEntries]   = useState<WheelEntry[]>([])
-  const [updating,  setUpdating]  = useState(false)
-  const [step,      setStep]      = useState(0)
-  const [scores,    setScores]    = useState<Record<WheelArea, number>>({ ...DEFAULT_WHEEL_SCORES })
-  const [notes,     setNotes]     = useState<Partial<Record<WheelArea, string>>>({})
-  const [histOpen,  setHistOpen]  = useState(false)
+  const [entries,  setEntries]  = useState<WheelEntry[]>([])
+  const [updating, setUpdating] = useState(false)
+  const [scores,   setScores]   = useState<Record<WheelArea, number>>({ ...DEFAULT_WHEEL_SCORES })
+  const [notes,    setNotes]    = useState<Partial<Record<WheelArea, string>>>({})
+  const [histOpen, setHistOpen] = useState(false)
 
   useEffect(() => {
     if (!userId) return
@@ -858,124 +1139,95 @@ function WheelSection({ userId }: { userId: string | null }) {
       .eq('user_id', userId)
       .order('date', { ascending: false })
       .limit(8)
-      .then(({ data }) => {
-        if (data) setEntries(data as unknown as WheelEntry[])
-      })
+      .then(({ data }) => { if (data) setEntries(data as unknown as WheelEntry[]) })
   }, [userId])
 
   const latest        = entries[0]
-  const displayScores = latest?.scores ?? DEFAULT_WHEEL_SCORES
+  const displayScores = updating ? scores : (latest?.scores ?? DEFAULT_WHEEL_SCORES)
   const last4         = entries.slice(0, 4)
 
   function startUpdate() {
     setScores(latest?.scores ? { ...latest.scores } : { ...DEFAULT_WHEEL_SCORES })
     setNotes(latest?.notes ?? {})
-    setStep(0)
     setUpdating(true)
   }
 
   async function saveEntry() {
     const entry = { date: TODAY, scores, notes: notes as Record<WheelArea, string> }
-    setUpdating(false)
-    setStep(0)
-
-    const sb = tryCreateClient()
-    if (!sb || !userId) {
+    if (!userId) {
       setEntries(prev => [{ id: uid(), ...entry }, ...prev.filter(e => e.date !== TODAY)])
       return
     }
+    const sb = tryCreateClient()
+    if (!sb) return
     const { data } = await sb.from('wheel_entries')
       .upsert({ user_id: userId, ...entry }, { onConflict: 'user_id,date' })
-      .select()
-      .single()
-
+      .select().single()
     const saved: WheelEntry = { id: data?.id ?? uid(), ...entry }
     setEntries(prev => [saved, ...prev.filter(e => e.date !== TODAY)])
   }
 
-  if (updating) {
-    const area = WHEEL_AREAS[step]
-    const isLast = step === WHEEL_AREAS.length - 1
-
-    return (
-      <div style={{ ...cardStyle, padding: '20px 20px' }}>
-        {/* Step dots */}
-        <div style={{ display: 'flex', gap: 4, justifyContent: 'center', marginBottom: 24 }}>
-          {WHEEL_AREAS.map((_, i) => (
-            <div key={i} style={{
-              width: i === step ? 14 : 5, height: 5, borderRadius: 2.5,
-              background: i === step ? 'var(--rose)' : i < step ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.15)',
-              transition: 'all 0.2s',
-            }} />
-          ))}
-        </div>
-
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 26, fontWeight: 300, color: 'var(--mauve)', marginBottom: 6 }}>
+  const wheelSteps: FlowStep[] = WHEEL_AREAS.map((area, i) => ({
+    content: (
+      <>
+        <div style={{ textAlign: 'center', marginBottom: 18 }}>
+          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 30, fontWeight: 300, color: 'var(--mauve)', marginBottom: 6 }}>
             {area.label}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', lineHeight: 1.5 }}>
-            {WHEEL_PROMPTS[area.id]}
+          <div style={{ fontSize: 13, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', lineHeight: 1.5, fontStyle: 'italic' }}>
+            {WHEEL_DESCRIPTORS[area.id]}
           </div>
         </div>
 
-        <div style={{ textAlign: 'center', marginBottom: 6 }}>
-          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 42, fontWeight: 300, color: 'var(--mauve)' }}>
+        <div style={{ textAlign: 'center', marginBottom: 4 }}>
+          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 52, fontWeight: 300, color: wheelScoreColor(scores[area.id]), transition: 'color 0.2s' }}>
             {scores[area.id]}
           </span>
-          <span style={{ fontSize: 14, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif' }}>/10</span>
+          <span style={{ fontSize: 16, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif' }}>/10</span>
         </div>
 
         <input
-          type="range"
-          min="1" max="10" step="1"
+          type="range" min="1" max="10" step="1"
           value={scores[area.id]}
           onChange={e => setScores(s => ({ ...s, [area.id]: Number(e.target.value) }))}
-          style={{ width: '100%', marginBottom: 14, accentColor: 'var(--rose)' }}
+          style={{ width: '100%', marginBottom: 18, accentColor: area.color }}
         />
 
         <input
           value={notes[area.id] ?? ''}
           onChange={e => setNotes(n => ({ ...n, [area.id]: e.target.value }))}
-          placeholder="what's influencing this? (optional)"
+          placeholder="what's influencing this?"
           inputMode="text" enterKeyHint="done"
           autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
           style={{
             width: '100%', boxSizing: 'border-box',
             background: 'rgba(61,40,48,0.04)', border: '1px solid var(--line)',
-            borderRadius: 10, padding: '9px 12px',
-            fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--plum)', outline: 'none', marginBottom: 14,
+            borderRadius: 12, padding: '10px 13px',
+            fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--mauve)', outline: 'none',
           }}
         />
-
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            onClick={() => { (document.activeElement as HTMLElement)?.blur(); step > 0 ? setStep(s => s - 1) : setUpdating(false) }}
-            style={{ flex: 1, padding: 12, borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, cursor: 'pointer' }}
-          >
-            {step > 0 ? '← back' : 'cancel'}
-          </button>
-          {isLast ? (
-            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); saveEntry() }} style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-              save ✓
-            </button>
-          ) : (
-            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(s => s + 1) }} style={{ flex: 2, padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-              next →
-            </button>
-          )}
-        </div>
-      </div>
-    )
-  }
+      </>
+    ),
+    skippable: i < WHEEL_AREAS.length - 1,
+    nextLabel: i === WHEEL_AREAS.length - 1 ? 'update my wheel →' : undefined,
+  }))
 
   return (
     <div>
+      {updating && (
+        <FullScreenFlow
+          steps={wheelSteps}
+          onClose={() => setUpdating(false)}
+          onComplete={saveEntry}
+          completionLine="wheel updated ✦"
+          hasPartialData={false}
+        />
+      )}
+
       <div style={{ ...cardStyle, padding: '20px 20px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <WheelChart scores={displayScores} size={240} />
         </div>
-
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
           <span style={{ fontSize: 11, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif' }}>
             {latest?.date
@@ -1018,12 +1270,24 @@ function WheelSection({ userId }: { userId: string | null }) {
 
 export default function ReflectPage() {
   const { intention, affirmation } = useDailyContext()
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId,      setUserId]      = useState<string | null>(null)
+  const [moodMorning, setMoodMorning] = useState<string[]>([])
 
   useEffect(() => {
     const sb = tryCreateClient()
     if (!sb) return
-    sb.auth.getUser().then(({ data }) => { if (data.user) setUserId(data.user.id) })
+    sb.auth.getUser().then(({ data }) => {
+      if (!data.user) return
+      setUserId(data.user.id)
+      sb.from('schedules')
+        .select('mood_morning')
+        .eq('user_id', data.user.id)
+        .eq('date', TODAY)
+        .single()
+        .then(({ data: row }) => {
+          if (row?.mood_morning) setMoodMorning(row.mood_morning as string[])
+        })
+    })
   }, [])
 
   const currentHour = new Date().getHours()
@@ -1048,7 +1312,7 @@ export default function ReflectPage() {
         </h1>
 
         <SectionHeader title="daily" washi="var(--blush-mid)" />
-        <MorningCard intention={intention} affirmation={affirmation} />
+        <MorningCard intention={intention} affirmation={affirmation} moodMorning={moodMorning} />
         {showMidday && <MiddayCard intention={intention} userId={userId} />}
         <EveningCard userId={userId} />
 

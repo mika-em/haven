@@ -33,6 +33,7 @@ import { Toast, useToast } from '@/components/ui/Toast'
 import { HAPTIC } from '@/lib/haptic'
 import { useDailyContext } from '@/lib/dailyContext'
 import { getNightModeOff } from '@/lib/theme'
+import { FullScreenFlow, type FlowStep } from '@/components/ui/FullScreenFlow'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -59,6 +60,8 @@ function getTargetSection(time: string, morningEndMins: number, eveningCutoffMin
 
 interface Section { id: string; title: string; cards: Card[] }
 
+interface CarryoverItem { id: string; label: string; time: string; dur: number; iconIdx: number; isFromCard: boolean }
+
 interface QuickTask { id: string; text: string; done: boolean }
 
 type ModalState =
@@ -70,6 +73,7 @@ function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(3
 
 const TODAY = localDateStr()
 const YESTERDAY = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return localDateStr(d) })()
+const DAY_BEFORE_YESTERDAY = (() => { const d = new Date(); d.setDate(d.getDate() - 2); return localDateStr(d) })()
 
 const MORNING_PHRASES = [
   'show up for yourself ✦',
@@ -336,7 +340,7 @@ function TimelineBar({ cards, startMins, endMins, nextUpId, currentMins }: {
 
 // ── ScheduleCard ──────────────────────────────────────────────────────────────
 
-function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, dragHandleProps }: {
+function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, onFocus, onMenu, dragHandleProps }: {
   card: Card; sectionId?: string; editing: boolean
   onToggle: () => void; onEdit: () => void; onDelete: () => void
   onDuplicate?: () => void
@@ -351,6 +355,8 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
   renameDraft?: string
   onRenameDraftChange?: (v: string) => void
   onSaveRename?: () => void
+  onFocus?: () => void
+  onMenu?: () => void
   dragHandleProps?: Record<string, unknown>
 }) {
   const DUR_PRESETS = [
@@ -459,6 +465,7 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
           ) : (
             <div>
               <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3, textDecoration: card.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {card.carryover && <span style={{ fontSize: 10, opacity: 0.45, marginRight: 5, fontFamily: 'DM Sans, sans-serif' }}>↩</span>}
                 {card.label}
               </div>
               {card.routine && card.affirmation && (
@@ -490,6 +497,31 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
                 </button>
               </>
             )
+          )}
+          {/* Focus + menu buttons — non-editing, non-done only */}
+          {!editing && !card.done && onFocus && (
+            <button
+              onClick={e => { e.stopPropagation(); onFocus() }}
+              title="focus session"
+              style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(var(--rc),0.09)', color: 'var(--rose)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+            >
+              <svg viewBox="0 0 24 24" width={10} height={10} fill="currentColor" stroke="none">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+            </button>
+          )}
+          {!editing && onMenu && (
+            <button
+              onClick={e => { e.stopPropagation(); onMenu() }}
+              title="more options"
+              style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: 'transparent', color: 'rgba(var(--mc),0.35)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: 0 }}
+            >
+              <svg viewBox="0 0 20 4" width={14} height={4} fill="currentColor">
+                <circle cx="2" cy="2" r="1.6"/>
+                <circle cx="10" cy="2" r="1.6"/>
+                <circle cx="18" cy="2" r="1.6"/>
+              </svg>
+            </button>
           )}
           {/* Check circle */}
           {!editing && (
@@ -796,7 +828,19 @@ function Modal({ modal, onClose, onSaveCard }: {
   )
 }
 
-// ── Morning setup flow (8 steps: wake/sleep → intention → priorities → energy → focus → tasks → commitments → main task) ──
+// ── Morning setup flow (9 steps: wake/sleep → mood → intention → priorities → energy → focus → tasks → commitments → main task) ──
+
+const MOOD_OPTS = ['calm', 'heavy', 'hopeful', 'anxious', 'motivated', 'scattered', 'grateful', 'overwhelmed', 'content', 'restless', 'tender', 'numb']
+const COOL_MOODS = new Set(['heavy', 'anxious', 'scattered', 'overwhelmed', 'restless', 'numb', 'tender'])
+const MOOD_RESPONSES: Record<string, string> = {
+  heavy:      "it's okay to feel heavy today. you don't have to carry it perfectly.",
+  anxious:    "anxiety often means you care. let's hold that gently.",
+  scattered:  "scattered is just focused energy looking for a home.",
+  overwhelmed:"when everything feels like too much, we start with one small thing.",
+  restless:   "restlessness can be energy in disguise — let's give it direction.",
+  numb:       "numb is a valid place to start. being here is enough.",
+  tender:     "tender days call for a tender pace. be easy on yourself.",
+}
 
 type MorningSleep = 'great' | 'good' | 'okay' | 'poor'
 const SLEEP_OPTS: { id: MorningSleep; label: string; dots: number }[] = [
@@ -808,9 +852,10 @@ const SLEEP_OPTS: { id: MorningSleep; label: string; dots: number }[] = [
 
 interface ManualCard { time: string; label: string }
 
-function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
+function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
   initialWake: string
   yesterdayIntention?: string | null
+  isHardDay?: boolean
   onDone: (data: {
     wakeTime: string; intention: string; priorities: string[]; sleep: MorningSleep; affirmation: string
     brewEnergy: 'low'|'okay'|'good'|'great'|null
@@ -818,9 +863,11 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
     brewTasks: string; brewCommitments: string; brewMainTask: string
     shouldGenerate: boolean
     manualCards?: ManualCard[]
+    moodMorning: string[]
   }) => void
 }) {
   const [step,        setStep]        = useState<number>(1)
+  const [mood,        setMood]        = useState<string[]>(isHardDay ? ['heavy'] : [])
   const [wake,        setWake]        = useState(initialWake)
   const [sleep,       setSleep]       = useState<MorningSleep>('good')
   const [intent,      setIntent]      = useState('')
@@ -853,6 +900,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
       brewTasks: mfTasks, brewCommitments: mfFixed, brewMainTask: mfMain,
       shouldGenerate: opts?.shouldGenerate ?? false,
       manualCards: opts?.manualCards,
+      moodMorning: mood,
     })
   }
 
@@ -883,7 +931,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
     fontFamily: 'DM Sans, sans-serif',
   }
 
-  const TOTAL_STEPS = 8
+  const TOTAL_STEPS = 9
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px', animation: 'fadeIn 0.45s ease both' }}>
@@ -932,7 +980,57 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
           </>
         )}
 
-        {step === 2 && (
+        {step === 2 && (() => {
+          const coolSelected = mood.find(m => COOL_MOODS.has(m))
+          const moodResponse = mood.length === 2 && coolSelected ? MOOD_RESPONSES[coolSelected] : null
+          return (
+            <>
+              <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
+                how are you feeling this morning?
+              </h1>
+              <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5, textAlign: 'center' }}>
+                feelings are layered — choose up to two
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 20 }}>
+                {MOOD_OPTS.map(word => {
+                  const selected = mood.includes(word)
+                  return (
+                    <button key={word} onClick={() => setMood(prev => {
+                      if (prev.includes(word)) return prev.filter(m => m !== word)
+                      if (prev.length >= 2) return prev
+                      return [...prev, word]
+                    })}
+                    style={{
+                      padding: '12px 8px', borderRadius: 14,
+                      border: `1.5px solid ${selected ? 'rgba(var(--rc),0.6)' : 'rgba(var(--rc),0.15)'}`,
+                      background: selected ? 'rgba(var(--bc),0.3)' : 'var(--glass)',
+                      fontSize: 14, color: selected ? 'var(--plum)' : 'var(--soft)',
+                      fontFamily: 'DM Sans, sans-serif', cursor: 'pointer',
+                      fontWeight: selected ? 500 : 300, textAlign: 'center',
+                      backdropFilter: 'blur(8px)', transition: 'all 0.2s',
+                    }}>
+                      {word}
+                    </button>
+                  )
+                })}
+              </div>
+              {moodResponse && (
+                <p style={{
+                  fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic',
+                  fontSize: 15, color: 'var(--mauve)', textAlign: 'center',
+                  lineHeight: 1.6, marginBottom: 16, animation: 'fadeIn 0.6s ease both',
+                }}>
+                  {moodResponse}
+                </p>
+              )}
+              <button onClick={() => setStep(3)} style={primaryBtn}>
+                {mood.length > 0 ? 'next' : 'skip'}
+              </button>
+            </>
+          )
+        })()}
+
+        {step === 3 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
               who do you want to be today?
@@ -950,16 +1048,16 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               value={intent} onChange={e => setIntent(e.target.value)}
               placeholder="today, I intend to..." rows={3} autoFocus
               autoCapitalize="none" enterKeyHint="next"
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); setStep(3) } }}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); setStep(4) } }}
               style={{ ...inputSt, resize: 'none', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, marginBottom: 20 }}
             />
-            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(3) }} style={primaryBtn}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(4) }} style={primaryBtn}>
               {intent.trim() ? 'set identity' : 'skip'}
             </button>
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <>
             {affirmations.length > 0 && (
               <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', opacity: 0.55, textAlign: 'center', marginBottom: 28, lineHeight: 1.65, fontWeight: 300 }}>
@@ -978,17 +1076,17 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
                 <input value={val} onChange={e => set(e.target.value)} placeholder={ph} autoFocus={i === 0}
                   inputMode="text" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   enterKeyHint={i < 2 ? 'next' : 'done'}
-                  onKeyDown={e => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); setStep(4) } }}
+                  onKeyDown={e => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); setStep(5) } }}
                   style={{ ...inputSt, flex: 1 }} />
               </div>
             ))}
             <div style={{ marginTop: 12 }} />
-            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(4) }} style={primaryBtn}>plan my day →</button>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(5) }} style={primaryBtn}>plan my day →</button>
             <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: false }) }} style={skipBtn}>begin without planning</button>
           </>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
               how&apos;s your energy?
@@ -1008,14 +1106,14 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
                 )
               })}
             </div>
-            <button onClick={() => setStep(5)} disabled={!mfEnergy}
+            <button onClick={() => setStep(6)} disabled={!mfEnergy}
               style={{ ...primaryBtn, background: mfEnergy ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(var(--rc),0.3)', cursor: mfEnergy ? 'pointer' : 'not-allowed' }}>
               next
             </button>
           </>
         )}
 
-        {step === 5 && (
+        {step === 6 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
               how&apos;s your focus?
@@ -1036,13 +1134,13 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
                 )
               })}
             </div>
-            <button onClick={() => setStep(6)} style={primaryBtn}>
+            <button onClick={() => setStep(7)} style={primaryBtn}>
               {mfFocus ? 'next' : 'skip'}
             </button>
           </>
         )}
 
-        {step === 6 && (
+        {step === 7 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
               what&apos;s on your plate?
@@ -1059,13 +1157,13 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               placeholder="e.g. work on Haven, go for a walk, call someone you love..."
               style={{ ...brewInputSt, minHeight: 100, maxHeight: 200, resize: 'none', overflow: 'auto', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
             />
-            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(7) }} style={primaryBtn}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(8) }} style={primaryBtn}>
               {mfTasks.trim() ? 'next' : 'skip'}
             </button>
           </>
         )}
 
-        {step === 7 && (
+        {step === 8 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
               anything fixed in today?
@@ -1079,13 +1177,13 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               placeholder="e.g. 2pm dentist, pick up Jessie at 5..."
               style={{ ...brewInputSt, resize: 'none', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
             />
-            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(8) }} style={primaryBtn}>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(9) }} style={primaryBtn}>
               {mfFixed.trim() ? 'next' : 'skip'}
             </button>
           </>
         )}
 
-        {step === 8 && (
+        {step === 9 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
               if you only did one thing today
@@ -1105,12 +1203,12 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
             <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: true }) }} style={primaryBtn}>
               build my day →
             </button>
-            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(9) }} style={skipBtn}>plan it myself</button>
+            <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(10) }} style={skipBtn}>plan it myself</button>
             <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); finish({ overrideAffirm: affirmations[affirmIdx], shouldGenerate: false }) }} style={{ ...skipBtn, marginTop: 6, opacity: 0.5, fontSize: 11 }}>skip for now</button>
           </>
         )}
 
-        {step === 9 && (
+        {step === 10 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 6, textAlign: 'center' }}>
               your day
@@ -1152,7 +1250,7 @@ function MorningFlow({ initialWake, yesterdayIntention, onDone }: {
               style={primaryBtn}>
               start my day →
             </button>
-            <button onClick={() => setStep(8)} style={skipBtn}>← back</button>
+            <button onClick={() => setStep(9)} style={skipBtn}>← back</button>
           </>
         )}
 
@@ -1455,7 +1553,12 @@ export default function TodayPage() {
   const [brewCommitments,  setBrewCommitments]  = useState('')
   const [brewCarryover,    setBrewCarryover]    = useState('')
   const [brewMainTask,     setBrewMainTask]     = useState('')
-  const [brewFormOpacity,  setBrewFormOpacity]  = useState(1)
+  const [carryoverItems,      setCarryoverItems]      = useState<CarryoverItem[]>([])
+  const [selectedCarryoverIds,setSelectedCarryoverIds]= useState<Set<string>>(new Set())
+  const [carryoverLoaded,     setCarryoverLoaded]     = useState(false)
+  const [zeigarnikLabels,     setZeigarnikLabels]     = useState<Set<string>>(new Set())
+  const [releasedCarryover,   setReleasedCarryover]   = useState<string[]>([])
+  const [planMyDayOpen,    setPlanMyDayOpen]    = useState(false)
   const [generating, setGenerating]   = useState(false)
   const [loaded, setLoaded]           = useState(false)
   const [affirmation, setAffirmation] = useState('')
@@ -1473,7 +1576,7 @@ export default function TodayPage() {
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
   const [rescheduleDraft, setRescheduleDraft] = useState('')
 
-
+  const [menuCard, setMenuCard] = useState<{ card: Card; sectionId: string } | null>(null)
 
   // UX enhancements
   const [currentMins,       setCurrentMins]       = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() })
@@ -1488,10 +1591,8 @@ export default function TodayPage() {
   const [hardDayDismissed, setHardDayDismissed] = useState(false)
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Schedule card note expansion + Plan My Day step flow
-  const [planStep,         setPlanStep]         = useState(1)
-
   // Habits
+
   const [whyOpenId,   setWhyOpenId]   = useState<string | null>(null)
 
   // Active Grow intentions — for priority suggestions
@@ -1544,7 +1645,7 @@ export default function TodayPage() {
 
       // Load user settings: routines + eveningCutoff + onboarding gate
       const { data: settings } = await sb.from('user_settings')
-        .select('morning_routine, evening_routine, evening_cutoff, onboarded, weekly_intentions')
+        .select('morning_routine, evening_routine, evening_cutoff, onboarded, weekly_intentions, released_carryover')
         .eq('user_id', user.id)
         .maybeSingle()
 
@@ -1563,19 +1664,46 @@ export default function TodayPage() {
       }
 
       const thirtyAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
-      const [{ data }, { data: erYest }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }] = await Promise.all([
+      const [{ data }, { data: erYest }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }, { data: twoDaysAgoSchedule }] = await Promise.all([
         sb.from('schedules').select('sections, energy, energy_evening, intention, tasks, priorities, wake_time, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('grow_items').select('id, label, stage').eq('user_id', user.id).eq('type', 'intent'),
-        sb.from('schedules').select('priorities').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
+        sb.from('schedules').select('sections, priorities').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('schedules').select('date').eq('user_id', user.id).lt('date', TODAY).order('date', { ascending: false }).limit(1).maybeSingle(),
+        sb.from('schedules').select('sections').eq('user_id', user.id).eq('date', DAY_BEFORE_YESTERDAY).maybeSingle(),
       ])
       // Gap detection: haven't opened in 2+ days
       if (!localStorage.getItem(`haven-hard-day-dismissed-${TODAY}`) && lastScheduleData?.date) {
         const lastMs = new Date(lastScheduleData.date as string).getTime()
         const dayGap = Math.floor((new Date(TODAY).getTime() - lastMs) / 86_400_000)
         if (dayGap >= 2) { setIsHardDay(true); localStorage.setItem(`haven-hard-day-${TODAY}`, '1') }
+      }
+
+      // ── Carryover: yesterday's undone tasks + unfulfilled priorities ──────
+      {
+        const released = new Set(
+          ((settings?.released_carryover as string[] | null) ?? []).map((s: string) => s.toLowerCase())
+        )
+        const yestSections = yesterdaySchedule?.sections as Section[] | undefined
+        const yestMain = ((yestSections?.find(s => s.id === 'main')?.cards ?? []) as Card[]).filter(c => !c.done)
+        const yestPriLabels = ((yesterdaySchedule?.priorities as { text: string; done: boolean }[] | null) ?? [])
+          .filter(p => !p.done && p.text.trim()).map(p => p.text.trim())
+        const cardLabels = new Set(yestMain.map(c => c.label.toLowerCase()))
+        const priCandidates = yestPriLabels.filter(l => !cardLabels.has(l.toLowerCase()))
+        const allCandidates: CarryoverItem[] = [
+          ...yestMain.map(c => ({ id: 'co-' + c.id, label: c.label, time: c.time, dur: c.dur, iconIdx: c.iconIdx ?? 0, isFromCard: true })),
+          ...priCandidates.map(l => ({ id: 'cop-' + l.replace(/\W+/g, '-'), label: l, time: '', dur: 0, iconIdx: 0, isFromCard: false })),
+        ].filter(i => !released.has(i.label.toLowerCase())).slice(0, 3)
+        const twoDaysLabels = new Set(
+          ((twoDaysAgoSchedule?.sections as Section[] | undefined)?.find(s => s.id === 'main')?.cards as Card[] ?? [])
+            .filter(c => c.carryover && !c.done).map(c => c.label.toLowerCase())
+        )
+        setCarryoverItems(allCandidates)
+        setSelectedCarryoverIds(new Set(allCandidates.map(i => i.id)))
+        setZeigarnikLabels(new Set(allCandidates.filter(i => twoDaysLabels.has(i.label.toLowerCase())).map(i => i.label.toLowerCase())))
+        setReleasedCarryover((settings?.released_carryover as string[] | null) ?? [])
+        setCarryoverLoaded(true)
       }
 
       if (erYest?.intention_tomorrow) setYesterdayIntention(erYest.intention_tomorrow as string)
@@ -1703,6 +1831,7 @@ export default function TodayPage() {
     brewTasks: string; brewCommitments: string; brewMainTask: string
     shouldGenerate: boolean
     manualCards?: ManualCard[]
+    moodMorning: string[]
   }) {
     const time = fromPickerTime(data.wakeTime) || '7:30'
     setWakeTime(time)
@@ -1743,6 +1872,7 @@ export default function TodayPage() {
         ...(data.intention.trim() ? { intention: data.intention.trim() } : {}),
         ...(newPriorities ? { priorities: newPriorities } : {}),
         ...(data.affirmation.trim() ? { affirmation: data.affirmation.trim() } : {}),
+        ...(data.moodMorning.length ? { mood_morning: data.moodMorning } : {}),
       }, { onConflict: 'user_id,date' }).then(() => {})
     }
 
@@ -1837,12 +1967,7 @@ export default function TodayPage() {
     return () => window.removeEventListener('scroll', dismiss)
   }, [nudge])
 
-  // Pre-populate step 4 fixed commitments with yesterday's carryover
-  useEffect(() => {
-    if (planStep === 4 && !brewCommitments.trim() && brewCarryover.trim()) {
-      setBrewCommitments(brewCarryover)
-    }
-  }, [planStep]) // eslint-disable-line react-hooks/exhaustive-deps
+  function handlePlanStepChange(_s: number) {}
 
   // Apply ambient day/night background tone
   useEffect(() => {
@@ -2023,18 +2148,21 @@ export default function TodayPage() {
     energy?: 'low' | 'medium' | 'high'
     startAfter?: string
     priorities?: { text: string; done: boolean }[]
+    prependCards?: Card[]
   }) {
     const undoneTasks      = quickTasks.filter(t => !t.done).map(t => t.text)
     const activePriorities = (opts?.priorities ?? priorities).filter(p => p.text.trim()).map(p => p.text)
     if (generating) return
     setGenerating(true)
     const apiEnergy = opts?.energy ?? (brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium')
+    const carryoverLabels = opts?.prependCards?.map(c => c.label) ?? []
     const description = opts?.description ?? [
-      brewTasksText.trim()   ? `Tasks to accomplish today:\n${brewTasksText.trim()}` : '',
-      brewFocus              ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
-      brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
-      brewCarryover.trim()   ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
-      brewMainTask.trim()    ? `Most important today: ${brewMainTask.trim()}` : '',
+      brewTasksText.trim()      ? `Tasks to accomplish today:\n${brewTasksText.trim()}` : '',
+      brewFocus                 ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
+      brewCommitments.trim()    ? `Fixed commitments: ${brewCommitments.trim()}` : '',
+      brewCarryover.trim()      ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
+      carryoverLabels.length    ? `Picking up from yesterday: ${carryoverLabels.join(', ')}` : '',
+      brewMainTask.trim()       ? `Most important today: ${brewMainTask.trim()}` : '',
     ].filter(Boolean).join('\n')
     const startAfterTime = opts?.startAfter ?? minutesToTime(morningEndMins)
     const startAfterMins = timeToMinutes(startAfterTime) ?? morningEndMins
@@ -2048,7 +2176,7 @@ export default function TodayPage() {
       const rawCards: (Card & { dur: string | number })[] = data.cards
         ?? (data.sections ?? []).flatMap((s: { cards: Card[] }) => s.cards)
       if (rawCards.length) {
-        const mainCards: Card[] = rawCards
+        let mainCards: Card[] = rawCards
           .map(raw => ({
             ...raw,
             id:    uid(),
@@ -2064,6 +2192,12 @@ export default function TodayPage() {
           })
           .sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
 
+        if (opts?.prependCards?.length) {
+          const aiLabels = new Set(mainCards.map(c => c.label.toLowerCase()))
+          const uniqueCarryover = opts.prependCards.filter(c => !aiLabels.has(c.label.toLowerCase()))
+          mainCards = [...uniqueCarryover, ...mainCards].sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))
+        }
+
         const newSections = sections.map(s => s.id === 'main' ? { ...s, cards: mainCards } : s)
         setSections(newSections)
         // Save immediately — debounced write cancels on unmount, so navigating away would lose it
@@ -2074,19 +2208,13 @@ export default function TodayPage() {
           }, { onConflict: 'user_id,date' })
         }
         showToast('schedule generated')
-        // Fade form out, reset all fields, fade back in
-        setBrewFormOpacity(0)
-        setTimeout(() => {
-          setBrewEnergy(null)
-          setBrewFocus(null)
-          setBrewTasksText('')
-          setBrewCommitments('')
-          setBrewCarryover('')
-          setBrewMainTask('')
-          setQuickTasks([])
-          setPlanStep(1)
-          setBrewFormOpacity(1)
-        }, 300)
+        setBrewEnergy(null)
+        setBrewFocus(null)
+        setBrewTasksText('')
+        setBrewCommitments('')
+        setBrewCarryover('')
+        setBrewMainTask('')
+        setQuickTasks([])
       }
     } catch { showToast('could not generate — check your API key') }
     setGenerating(false)
@@ -2095,7 +2223,14 @@ export default function TodayPage() {
 
   async function generateSchedule() {
     if (generating) return
-    await doGenerate()
+    const prependCards: Card[] = carryoverItems
+      .filter(item => selectedCarryoverIds.has(item.id))
+      .map(item => ({
+        id: uid(), label: item.label, time: item.time || '9:00', dur: item.dur,
+        done: false, iconIdx: item.iconIdx, note: '', tip: '', highlight: false,
+        carryover: true,
+      }))
+    await doGenerate(prependCards.length ? { prependCards } : undefined)
   }
 
   function setIntentionValue() {
@@ -2193,7 +2328,7 @@ export default function TodayPage() {
       `}</style>
 
       {showMorningFlow && (
-        <MorningFlow initialWake={morningInitialWake} yesterdayIntention={yesterdayIntention} onDone={handleMorningFlowDone} />
+        <MorningFlow initialWake={morningInitialWake} yesterdayIntention={yesterdayIntention} isHardDay={isHardDay} onDone={handleMorningFlowDone} />
       )}
 
       <div className="min-h-screen pb-48 page-enter">
@@ -2399,6 +2534,9 @@ export default function TodayPage() {
                   const pMins = i > 0 ? (timeToMinutes(secCards[i - 1].time) ?? 0) : -Infinity
                   const showNow = !nowInserted && !card.done && cMins >= currentMins && pMins < currentMins
                   if (showNow) nowInserted = true
+                  const focusParams = new URLSearchParams({ task: card.label, dur: String(card.dur > 0 ? card.dur : 25), cardId: card.id }).toString()
+                  const handleFocus = () => router.push(`/focus?${focusParams}`)
+                  const handleMenu  = () => setMenuCard({ card, sectionId: secId })
                   return (
                     <Fragment key={card.id}>
                       {showNow && <NowLine currentMins={currentMins} />}
@@ -2407,6 +2545,8 @@ export default function TodayPage() {
                           onToggle={() => toggleCard(secId, card.id)}
                           onEdit={() => setModal({ type: 'edit-card', card })}
                           onDelete={() => deleteCard(secId, card.id)}
+                          onFocus={handleFocus}
+                          onMenu={handleMenu}
                           isNextUp={nextUpCardId === card.id}
                         />
                       ) : (
@@ -2426,6 +2566,8 @@ export default function TodayPage() {
                           renameDraft={renameDraft}
                           onRenameDraftChange={v => { setRenamingCardId(card.id); setRenameDraft(v) }}
                           onSaveRename={saveInlineRename}
+                          onFocus={handleFocus}
+                          onMenu={handleMenu}
                         />
                       )}
                       {nudge?.completedId === card.id && (
@@ -2472,7 +2614,7 @@ export default function TodayPage() {
                         {(mainSection?.cards.length ?? 0) === 0 && (
                           <div style={{ padding: '4px 0 8px' }}>
                             <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, margin: '0 0 6px' }}>nothing planned yet. want to build your day?</p>
-                            <button onClick={() => setPlanStep(1)} style={{ fontSize: 11, color: 'var(--mauve)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: 0.7 }}>plan my day →</button>
+                            <button onClick={() => setPlanMyDayOpen(true)} style={{ fontSize: 11, color: 'var(--mauve)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', opacity: 0.7 }}>plan my day →</button>
                           </div>
                         )}
                         {renderCards(mainSection?.cards ?? [], 'main')}
@@ -2494,16 +2636,39 @@ export default function TodayPage() {
               )
             })()}
 
-            {/* ── Plan My Day — 5-step guided flow ── */}
-            {(!hasSchedule || generating) && <div style={{ marginTop: 8, marginBottom: 22 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px' }}>
-                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>
-                  {isHardDay ? 'gentle schedule' : 'plan my day'}
-                </span>
-                <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
+            {/* ── Start a focus session (standalone, no task selected) ── */}
+            {loaded && (
+              <div style={{ textAlign: 'center', margin: '6px 0 10px' }}>
+                <button
+                  onClick={() => router.push('/focus')}
+                  style={{ background: 'none', border: '1px solid rgba(var(--rc),0.18)', borderRadius: 12, padding: '8px 20px', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7, letterSpacing: '0.3px', opacity: 0.75 }}
+                >
+                  <svg viewBox="0 0 24 24" width={10} height={10} fill="currentColor" stroke="none">
+                    <polygon points="5 3 19 12 5 21 5 3"/>
+                  </svg>
+                  start a focus session
+                </button>
               </div>
+            )}
 
-              {(generating) ? (
+            {/* ── Plan My Day — full-screen flow trigger ── */}
+            {!hasSchedule && !generating && (
+              <div style={{ marginTop: 8, marginBottom: 22 }}>
+                <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '20px 20px' }}>
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: '0 0 14px', lineHeight: 1.5 }}>
+                    {isHardDay ? 'let\'s build a gentle day for you.' : 'ready to shape your day?'}
+                  </p>
+                  <button
+                    onClick={() => setPlanMyDayOpen(true)}
+                    style={{ padding: '12px 22px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    {isHardDay ? 'build a gentle day' : 'plan my day →'}
+                  </button>
+                </div>
+              </div>
+            )}
+            {generating && (
+              <div style={{ marginTop: 8, marginBottom: 22 }}>
                 <div style={{ background: 'linear-gradient(135deg, rgba(var(--bc),0.2), rgba(var(--pc),0.12))', borderRadius: 16, padding: '28px 20px', textAlign: 'center' }}>
                   <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
                   <Sparkles size={26} color="var(--rose)" style={{ display: 'block', margin: '0 auto 12px', animation: 'sparkle-pulse 1.6s ease-in-out infinite' }} />
@@ -2511,117 +2676,8 @@ export default function TodayPage() {
                     crafting your schedule...
                   </p>
                 </div>
-              ) : (
-                <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '20px 20px 16px', opacity: brewFormOpacity, transition: 'opacity 0.3s ease' }}>
-
-                  {/* Step dots */}
-                  <div style={{ display: 'flex', gap: 5, justifyContent: 'center', alignItems: 'center', marginBottom: 20 }}>
-                    {[1,2,3,4,5].map(s => (
-                      <div key={s} style={{ width: s === planStep ? 14 : 5, height: 5, borderRadius: 3, background: s === planStep ? 'var(--rose)' : s < planStep ? 'var(--sage-d)' : 'rgba(var(--rc),0.2)', transition: 'all 0.2s' }} />
-                    ))}
-                  </div>
-
-                  {/* Step content */}
-                  <div key={planStep} style={{ animation: 'slideIn 0.22s ease both', minHeight: 90 }}>
-
-                    {planStep === 1 && (
-                      <div>
-                        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>how&apos;s your energy today?</div>
-                        <div style={{ display: 'flex', gap: 7 }}>
-                          {(['low', 'okay', 'good', 'great'] as const).map(lvl => {
-                            const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
-                            const active = brewEnergy === lvl
-                            return (
-                              <button key={lvl} onClick={() => setBrewEnergy(lvl)}
-                                style={{ flex: 1, padding: '11px 4px', borderRadius: 12, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'transparent', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s' }}>
-                                {lvl}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {planStep === 2 && (
-                      <div>
-                        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>how&apos;s your focus?</div>
-                        <div style={{ display: 'flex', gap: 7 }}>
-                          {(['scattered', 'okay', 'locked'] as const).map(lvl => {
-                            const colors: Record<string, string> = { scattered: '#9A7A68', okay: '#7A9F7E', locked: 'rgba(108,78,138,0.85)' }
-                            const labels: Record<string, string> = { scattered: 'scattered', okay: 'okay', locked: 'locked in' }
-                            const active = brewFocus === lvl
-                            return (
-                              <button key={lvl} onClick={() => setBrewFocus(prev => prev === lvl ? null : lvl)}
-                                style={{ flex: 1, padding: '11px 4px', borderRadius: 12, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'transparent', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s' }}>
-                                {labels[lvl]}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {planStep === 3 && (
-                      <div>
-                        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>what&apos;s on your plate?</div>
-                        <textarea
-                          value={brewTasksText}
-                          onChange={e => {
-                            setBrewTasksText(e.target.value)
-                            const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px`
-                          }}
-                          placeholder="e.g. work on Haven, go for a walk, call someone you love..."
-                          autoCapitalize="sentences" autoFocus
-                          style={{ width: '100%', minHeight: 100, maxHeight: 200, boxSizing: 'border-box', background: 'rgba(var(--rc),0.04)', border: '1px solid rgba(var(--rc),0.1)', borderRadius: 12, padding: '11px 14px', fontSize: 14, lineHeight: 1.6, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none', overflow: 'auto' } as React.CSSProperties}
-                        />
-                      </div>
-                    )}
-
-                    {planStep === 4 && (
-                      <div>
-                        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>anything fixed in today?</div>
-                        <textarea value={brewCommitments} onChange={e => setBrewCommitments(e.target.value)}
-                          placeholder="e.g. 2pm dentist, pick up Jessie at 5..." autoCapitalize="sentences" rows={2} autoFocus
-                          style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(var(--rc),0.04)', border: '1px solid rgba(var(--rc),0.1)', borderRadius: 12, padding: '10px 14px', fontSize: 14, lineHeight: 1.6, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif', resize: 'none' } as React.CSSProperties} />
-                      </div>
-                    )}
-
-                    {planStep === 5 && (
-                      <div>
-                        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>if you only did one thing today</div>
-                        <input value={brewMainTask} onChange={e => setBrewMainTask(e.target.value)}
-                          placeholder="the one thing that would make today feel worth it..." autoCapitalize="sentences" autoFocus
-                          style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(var(--rc),0.04)', border: '1px solid rgba(var(--rc),0.1)', borderRadius: 12, padding: '11px 14px', fontSize: 14, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans, sans-serif' } as React.CSSProperties} />
-                      </div>
-                    )}
-
-                  </div>
-
-                  {/* Step navigation */}
-                  {(
-                    planStep < 5 ? (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 }}>
-                        {planStep >= 2 ? (
-                          <button onClick={() => setPlanStep(s => s + 1)} style={{ background: 'none', border: 'none', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', padding: '4px 0', opacity: 0.55 }}>skip</button>
-                        ) : (
-                          <div />
-                        )}
-                        <button onClick={() => setPlanStep(s => s + 1)} disabled={planStep === 1 && !brewEnergy}
-                          style={{ padding: '11px 22px', borderRadius: 14, border: 'none', background: (planStep === 1 && !brewEnergy) ? 'rgba(var(--rc),0.2)' : 'linear-gradient(135deg, var(--rose), var(--mauve))', color: (planStep === 1 && !brewEnergy) ? 'var(--soft)' : 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: (planStep === 1 && !brewEnergy) ? 'not-allowed' : 'pointer', opacity: (planStep === 1 && !brewEnergy) ? 0.55 : 1, transition: 'all 0.2s' }}>
-                          next →
-                        </button>
-                      </div>
-                    ) : (
-                      <button onClick={generateSchedule} disabled={generating}
-                        style={{ width: '100%', marginTop: 18, padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: (generating) ? 'not-allowed' : 'pointer', opacity: (generating) ? 0.55 : 1, transition: 'opacity 0.2s' }}>
-                        {isHardDay ? 'build a gentle day' : 'plan my day'}
-                      </button>
-                    )
-                  )}
-
-                </div>
-              )}
-            </div>}
+              </div>
+            )}
 
               </>
             )}
@@ -2673,6 +2729,221 @@ export default function TodayPage() {
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setRescheduleOpen(false)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
               <button onClick={rescheduleFrom} disabled={!rescheduleDraft} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: rescheduleDraft ? 'pointer' : 'not-allowed', opacity: rescheduleDraft ? 1 : 0.5 }}>reschedule</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Plan My Day full-screen flow */}
+      {planMyDayOpen && (() => {
+        const brewInputSt: React.CSSProperties = {
+          width: '100%', boxSizing: 'border-box',
+          background: 'rgba(var(--rc),0.04)', border: '1px solid rgba(var(--rc),0.1)',
+          borderRadius: 12, padding: '11px 14px', fontSize: 14, color: 'var(--plum)',
+          outline: 'none', fontFamily: 'DM Sans, sans-serif',
+        }
+        const planSteps: FlowStep[] = [
+          {
+            content: (
+              <>
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>how&apos;s your energy today?</h2>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>this helps shape your schedule</p>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {(['low', 'okay', 'good', 'great'] as const).map(lvl => {
+                    const colors: Record<string, string> = { low: '#9A7A68', okay: '#7A9F7E', good: '#C4943C', great: 'var(--rose)' }
+                    const active = brewEnergy === lvl
+                    return (
+                      <button key={lvl} onClick={() => setBrewEnergy(lvl)} style={{ flex: 1, padding: '13px 4px', borderRadius: 14, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'var(--glass)', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', backdropFilter: 'blur(8px)' }}>{lvl}</button>
+                    )
+                  })}
+                </div>
+              </>
+            ),
+            canAdvance: !!brewEnergy,
+          },
+          {
+            content: (
+              <>
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>how&apos;s your focus?</h2>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>no right answer here</p>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {(['scattered', 'okay', 'locked'] as const).map(lvl => {
+                    const colors: Record<string, string> = { scattered: '#9A7A68', okay: '#7A9F7E', locked: 'rgba(108,78,138,0.85)' }
+                    const labels: Record<string, string> = { scattered: 'scattered', okay: 'okay', locked: 'locked in' }
+                    const active = brewFocus === lvl
+                    return (
+                      <button key={lvl} onClick={() => setBrewFocus(prev => prev === lvl ? null : lvl)} style={{ flex: 1, padding: '13px 4px', borderRadius: 14, border: `1.5px solid ${active ? colors[lvl] : 'rgba(var(--rc),0.12)'}`, background: active ? `${colors[lvl]}22` : 'var(--glass)', color: active ? colors[lvl] : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', backdropFilter: 'blur(8px)' }}>{labels[lvl]}</button>
+                    )
+                  })}
+                </div>
+              </>
+            ),
+            skippable: true,
+          },
+          {
+            content: (
+              <>
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>what&apos;s on your plate?</h2>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>tasks, errands, things to get done</p>
+                <textarea
+                  autoFocus value={brewTasksText} autoCapitalize="sentences"
+                  onChange={e => { setBrewTasksText(e.target.value); const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px` }}
+                  placeholder="e.g. work on Haven, go for a walk, call someone you love..."
+                  style={{ ...brewInputSt, minHeight: 100, maxHeight: 200, resize: 'none', overflow: 'auto', lineHeight: 1.6 } as React.CSSProperties}
+                />
+              </>
+            ),
+            skippable: true,
+          },
+          {
+            content: (
+              <>
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>anything fixed in today?</h2>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>appointments, calls &#8212; things locked in</p>
+                <textarea autoFocus value={brewCommitments} autoCapitalize="sentences" rows={3}
+                  onChange={e => setBrewCommitments(e.target.value)}
+                  placeholder="e.g. 2pm dentist, pick up Jessie at 5..."
+                  style={{ ...brewInputSt, resize: 'none', lineHeight: 1.6 } as React.CSSProperties}
+                />
+              </>
+            ),
+            skippable: true,
+          },
+          ...(carryoverLoaded && carryoverItems.length > 0 ? [{
+            content: (
+              <>
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 27, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>anything still on your mind from yesterday?</h2>
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5, opacity: 0.75 }}>deselect anything that no longer fits</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {carryoverItems.map(item => {
+                    const isSelected = selectedCarryoverIds.has(item.id)
+                    const isZeigarnik = zeigarnikLabels.has(item.label.toLowerCase())
+                    return (
+                      <div key={item.id}>
+                        <button
+                          onClick={() => setSelectedCarryoverIds(prev => {
+                            const next = new Set(prev)
+                            if (next.has(item.id)) next.delete(item.id); else next.add(item.id)
+                            return next
+                          })}
+                          style={{
+                            width: '100%', padding: '11px 14px', borderRadius: 14,
+                            border: `1.5px solid ${isSelected ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.12)'}`,
+                            background: isSelected ? 'rgba(var(--rc),0.08)' : 'var(--glass)',
+                            color: isSelected ? 'var(--plum)' : 'rgba(var(--mc),0.5)',
+                            fontFamily: 'DM Sans, sans-serif', fontSize: 14, cursor: 'pointer',
+                            textAlign: 'left', transition: 'all 0.2s', backdropFilter: 'blur(8px)',
+                            display: 'flex', alignItems: 'center', gap: 8,
+                          }}
+                        >
+                          <span style={{ opacity: 0.4, fontSize: 12, flexShrink: 0 }}>↩</span>
+                          <span style={{ flex: 1 }}>{item.label}</span>
+                          {isSelected && <svg viewBox="0 0 12 12" width={10} height={10} fill="none" stroke="var(--rose)" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
+                        </button>
+                        {isZeigarnik && (
+                          <div style={{ padding: '8px 6px 0' }}>
+                            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 12, color: 'var(--soft)', margin: '0 0 7px', lineHeight: 1.5, opacity: 0.7 }}>
+                              this has come up a few days running. still the right priority, or time to let it go?
+                            </p>
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <button
+                                onClick={() => setSelectedCarryoverIds(prev => { const n = new Set(prev); n.add(item.id); return n })}
+                                style={{ flex: 1, padding: '7px', borderRadius: 10, border: '1px solid rgba(var(--rc),0.2)', background: 'none', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer' }}>
+                                keep it
+                              </button>
+                              <button
+                                onClick={() => {
+                                  const lbl = item.label.toLowerCase()
+                                  const updated = [...releasedCarryover, lbl]
+                                  setReleasedCarryover(updated)
+                                  setSelectedCarryoverIds(prev => { const n = new Set(prev); n.delete(item.id); return n })
+                                  setCarryoverItems(prev => prev.filter(i => i.id !== item.id))
+                                  if (sbRef.current && userIdRef.current) {
+                                    sbRef.current.from('user_settings').upsert({ user_id: userIdRef.current, released_carryover: updated }, { onConflict: 'user_id' })
+                                  }
+                                }}
+                                style={{ flex: 1, padding: '7px', borderRadius: 10, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer' }}>
+                                let it go
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            ),
+            skippable: true,
+          } as FlowStep] : []),
+          {
+            content: (
+              <>
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 26, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>if you only did one thing today</h2>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>what would make it a good day?</p>
+                <input
+                  autoFocus value={brewMainTask} autoCapitalize="sentences"
+                  inputMode="text" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+                  onChange={e => setBrewMainTask(e.target.value)}
+                  placeholder="the one thing that would make today feel worth it..."
+                  style={brewInputSt}
+                />
+              </>
+            ),
+            skippable: true,
+            nextLabel: isHardDay ? 'build a gentle day' : 'plan my day',
+          },
+        ]
+        return (
+          <FullScreenFlow
+            steps={planSteps}
+            onClose={() => setPlanMyDayOpen(false)}
+            onComplete={() => { generateSchedule() }}
+            completionLine="building your day ✦"
+            hasPartialData={!!(brewEnergy || brewTasksText || brewMainTask)}
+            onStepChange={handlePlanStepChange}
+          />
+        )
+      })()}
+
+      {/* ── Card ··· menu sheet ── */}
+      {menuCard && (
+        <div
+          onClick={() => setMenuCard(null)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `20px 20px calc(env(safe-area-inset-bottom, 0px) + 24px)`, width: '100%', maxWidth: 430, animation: 'slideUp 0.22s ease both' }}
+          >
+            <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: '0 0 18px', textAlign: 'center', lineHeight: 1.4, opacity: 0.85 }}>
+              {menuCard.card.label}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+              <button
+                onClick={() => {
+                  const c = menuCard.card
+                  const p = new URLSearchParams({ task: c.label, dur: String(c.dur > 0 ? c.dur : 25), cardId: c.id }).toString()
+                  router.push(`/focus?${p}`)
+                  setMenuCard(null)
+                }}
+                style={{ padding: '13px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+              >
+                <svg viewBox="0 0 24 24" width={11} height={11} fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                focus session
+              </button>
+              <button
+                onClick={() => { setModal({ type: 'edit-card', card: menuCard.card }); setMenuCard(null) }}
+                style={{ padding: '12px', borderRadius: 14, border: '1px solid var(--line)', background: 'transparent', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 14, cursor: 'pointer' }}
+              >
+                edit
+              </button>
+              <button
+                onClick={() => { deleteCard(menuCard.sectionId, menuCard.card.id); setMenuCard(null) }}
+                style={{ padding: '12px', borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', fontFamily: 'DM Sans, sans-serif', fontSize: 14, cursor: 'pointer' }}
+              >
+                delete
+              </button>
             </div>
           </div>
         </div>
