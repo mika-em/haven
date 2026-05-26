@@ -183,6 +183,7 @@ function ProfilePageContent() {
   const [routineModal,       setRoutineModal]       = useState<RoutineModal>(null)
   const [saved,              setSaved]              = useState(false)
   const [theme,              setThemeState]         = useState<Theme>('system')
+  const [hardDayOn,          setHardDayOn]          = useState(false)
 
   const sbRef      = useRef<SupabaseClient | null>(null)
   const uidRef     = useRef<string | null>(null)
@@ -192,7 +193,21 @@ function ProfilePageContent() {
     boot()
     setThemeState(getTheme())
     setColorTheme('haven')  // always use haven theme
+    setHardDayOn(!!localStorage.getItem(`haven-hard-day-${TODAY}`))
   }, [])
+
+  function toggleHardDay(next: boolean) {
+    const key = `haven-hard-day-${TODAY}`
+    const dismissedKey = `haven-hard-day-dismissed-${TODAY}`
+    if (next) {
+      localStorage.setItem(key, '1')
+      localStorage.removeItem(dismissedKey)
+    } else {
+      localStorage.removeItem(key)
+      localStorage.setItem(dismissedKey, '1')
+    }
+    setHardDayOn(next)
+  }
 
   async function boot() {
     const sb = tryCreateClient()
@@ -372,6 +387,40 @@ function ProfilePageContent() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* ── Low energy mode ── */}
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 28 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>low energy mode</div>
+              {/* Toggle switch */}
+              <button
+                onClick={() => toggleHardDay(!hardDayOn)}
+                style={{
+                  width: 42, height: 24, borderRadius: 12, border: 'none', cursor: 'pointer', flexShrink: 0,
+                  background: hardDayOn ? 'var(--rose)' : 'rgba(var(--rc),0.15)',
+                  position: 'relative', transition: 'background 0.2s',
+                }}
+              >
+                <div style={{
+                  position: 'absolute', top: 3, left: hardDayOn ? 21 : 3,
+                  width: 18, height: 18, borderRadius: '50%',
+                  background: 'white', boxShadow: '0 1px 3px rgba(0,0,0,0.18)',
+                  transition: 'left 0.2s',
+                }} />
+              </button>
+            </div>
+            <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.7, margin: 0 }}>
+              when on, haven simplifies your day — showing just <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>one priority</strong> and <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>one habit</strong>, and generating a <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>gentler schedule</strong> when you use plan my day.
+            </p>
+            <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.7, margin: '8px 0 0', opacity: 0.8 }}>
+              it turns on automatically when you log a rough night, record low energy, or haven&apos;t opened the app in a couple of days. use this toggle to turn it off if today has picked up, or to turn it on when you need a lighter load. resets each day.
+            </p>
+            {hardDayOn && (
+              <div style={{ marginTop: 12, fontSize: 11, fontStyle: 'italic', fontFamily: 'Cormorant Garamond, serif', color: 'var(--rose)', opacity: 0.85 }}>
+                low energy mode is on for today — be gentle with yourself.
+              </div>
+            )}
           </div>
 
           {/* ── Rituals ── */}
