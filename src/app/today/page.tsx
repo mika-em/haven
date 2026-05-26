@@ -2149,29 +2149,57 @@ export default function TodayPage() {
                     <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.6 }}>{doneCount2}/{todayHabits.length}</span>
                   </div>
                   <div style={{ padding: '4px 16px 16px' }}>
-                    {isHardDay && <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '0 4px 10px', lineHeight: 1.4 }}>pick one that feels possible today</div>}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      {todayHabits.map(h => {
-                        const ic = ICONS[h.icon_idx] ?? ICONS[0]
-                        const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
-                        const streak = habitComps.filter(c => c.habit_id === h.id && c.date >= sevenDaysAgo && c.count >= h.target).length
-                        return (
-                          <SwipeRow key={h.id} done={done} onComplete={() => toggleHabit(h)} onDelete={() => setSkippedHabitIds(prev => new Set([...prev, h.id]))} deleteLabel="skip" lSnap={-80}>
-                            <div
-                              onClick={() => toggleHabit(h)}
-                              style={{ borderRadius: 16, padding: '18px 12px 14px', textAlign: 'center', background: done ? ic.bg : 'rgba(var(--rc),0.04)', border: `1px solid ${done ? ic.stroke + '33' : 'rgba(var(--rc),0.08)'}`, opacity: done ? 0.72 : 1, transition: 'all 0.25s', cursor: 'pointer' }}>
-                              <div style={{ position: 'relative', display: 'inline-block', marginBottom: 10 }}>
-                                <div style={{ width: 52, height: 52, borderRadius: '50%', background: done ? ic.bg : 'rgba(var(--rc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: done ? `1.5px solid ${ic.stroke}44` : '1.5px solid transparent', transition: 'all 0.25s' }}>
-                                  <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={done ? ic.stroke : 'rgba(var(--rc),0.4)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                    {isHardDay ? (
+                      <>
+                        <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '0 4px 10px', lineHeight: 1.4 }}>pick one that feels possible today</div>
+                        {todayHabits.map(h => {
+                          const ic = ICONS[h.icon_idx] ?? ICONS[0]
+                          const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
+                          const streak = habitComps.filter(c => c.habit_id === h.id && c.date >= sevenDaysAgo && c.count >= h.target).length
+                          return (
+                            <SwipeRow key={h.id} done={done} onComplete={() => toggleHabit(h)} onDelete={() => setSkippedHabitIds(prev => new Set([...prev, h.id]))} deleteLabel="skip" lSnap={-80}>
+                              <div
+                                onClick={() => toggleHabit(h)}
+                                style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 14, padding: '12px 14px', background: done ? ic.bg : 'rgba(var(--rc),0.04)', border: `1px solid ${done ? ic.stroke + '33' : 'rgba(var(--rc),0.08)'}`, opacity: done ? 0.72 : 1, transition: 'all 0.25s', cursor: 'pointer' }}>
+                                <div style={{ position: 'relative', flexShrink: 0 }}>
+                                  <div style={{ width: 40, height: 40, borderRadius: '50%', background: done ? ic.bg : 'rgba(var(--rc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: done ? `1.5px solid ${ic.stroke}44` : '1.5px solid transparent', transition: 'all 0.25s' }}>
+                                    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={done ? ic.stroke : 'rgba(var(--rc),0.4)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                                  </div>
+                                  <div style={{ position: 'absolute', top: 0, right: 0, width: 9, height: 9, borderRadius: '50%', background: streak > 0 ? 'var(--rose)' : 'rgba(var(--rc),0.18)', border: '2px solid var(--surface)', transition: 'background 0.2s' }} />
                                 </div>
-                                <div style={{ position: 'absolute', top: 1, right: 1, width: 10, height: 10, borderRadius: '50%', background: streak > 0 ? 'var(--rose)' : 'rgba(var(--rc),0.18)', border: '2px solid var(--surface)', transition: 'background 0.2s' }} />
+                                <div style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, color: done ? 'rgba(var(--mc),0.5)' : 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</div>
+                                <div style={{ width: 20, height: 20, borderRadius: '50%', border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(var(--rc),0.2)'}`, background: done ? 'var(--sage)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s' }}>
+                                  {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
+                                </div>
                               </div>
-                              <div style={{ fontSize: 11, color: done ? 'rgba(var(--mc),0.5)' : 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</div>
-                            </div>
-                          </SwipeRow>
-                        )
-                      })}
-                    </div>
+                            </SwipeRow>
+                          )
+                        })}
+                      </>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        {todayHabits.map(h => {
+                          const ic = ICONS[h.icon_idx] ?? ICONS[0]
+                          const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
+                          const streak = habitComps.filter(c => c.habit_id === h.id && c.date >= sevenDaysAgo && c.count >= h.target).length
+                          return (
+                            <SwipeRow key={h.id} done={done} onComplete={() => toggleHabit(h)} onDelete={() => setSkippedHabitIds(prev => new Set([...prev, h.id]))} deleteLabel="skip" lSnap={-80}>
+                              <div
+                                onClick={() => toggleHabit(h)}
+                                style={{ borderRadius: 16, padding: '18px 12px 14px', textAlign: 'center', background: done ? ic.bg : 'rgba(var(--rc),0.04)', border: `1px solid ${done ? ic.stroke + '33' : 'rgba(var(--rc),0.08)'}`, opacity: done ? 0.72 : 1, transition: 'all 0.25s', cursor: 'pointer' }}>
+                                <div style={{ position: 'relative', display: 'inline-block', marginBottom: 10 }}>
+                                  <div style={{ width: 52, height: 52, borderRadius: '50%', background: done ? ic.bg : 'rgba(var(--rc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: done ? `1.5px solid ${ic.stroke}44` : '1.5px solid transparent', transition: 'all 0.25s' }}>
+                                    <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={done ? ic.stroke : 'rgba(var(--rc),0.4)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
+                                  </div>
+                                  <div style={{ position: 'absolute', top: 1, right: 1, width: 10, height: 10, borderRadius: '50%', background: streak > 0 ? 'var(--rose)' : 'rgba(var(--rc),0.18)', border: '2px solid var(--surface)', transition: 'background 0.2s' }} />
+                                </div>
+                                <div style={{ fontSize: 11, color: done ? 'rgba(var(--mc),0.5)' : 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</div>
+                              </div>
+                            </SwipeRow>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               )

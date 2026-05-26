@@ -409,11 +409,8 @@ function ProfilePageContent() {
                 }} />
               </button>
             </div>
-            <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.7, margin: '0 0 8px' }}>
-              when on, haven simplifies your day — just <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>one priority</strong>, <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>one habit</strong>, and a <strong style={{ color: 'var(--plum)', fontWeight: 500 }}>gentler schedule</strong> from plan my day.
-            </p>
-            <p style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.65, margin: 0, opacity: 0.75 }}>
-              haven turns this on automatically if you logged a rough night or low energy in your morning check-in, or if you haven&apos;t opened the app in a couple of days. turn it off here if today has picked up, or on when you need a lighter load. resets each day.
+            <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.7, margin: 0 }}>
+              simplifies your day to one priority, one habit, and a gentler schedule. turns on automatically after a rough night or low energy check-in. resets each day.
             </p>
           </div>
 
