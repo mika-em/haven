@@ -324,11 +324,12 @@ function TimelineBar({ cards, startMins, endMins, nextUpId, currentMins }: {
 
 // ── ScheduleCard ──────────────────────────────────────────────────────────────
 
-function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, dragHandleProps }: {
+function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, dragHandleProps }: {
   card: Card; sectionId?: string; editing: boolean
   onToggle: () => void; onEdit: () => void; onDelete: () => void
   onDuplicate?: () => void
   onNudgeTime?: (delta: number) => void
+  onSetTime?: (time: string) => void
   onSetDuration?: (mins: number) => void
   showDurationPicker?: boolean
   onToggleDurationPicker?: () => void
@@ -388,14 +389,17 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
         )}
 
         {/* Time column */}
-        <div onClick={e => e.stopPropagation()} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, flexShrink: 0, minWidth: 40 }}>
-          {editing && !card.routine && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 2 }}>
-              <button onClick={() => onNudgeTime(15)} style={{ width: 22, height: 13, borderRadius: 4, border: '1px solid rgba(var(--rc),0.2)', background: 'none', fontSize: 7, fontWeight: 700, color: 'var(--soft)', cursor: 'pointer', lineHeight: 1 }}>+15</button>
-              <button onClick={() => onNudgeTime(-15)} style={{ width: 22, height: 13, borderRadius: 4, border: '1px solid rgba(var(--rc),0.2)', background: 'none', fontSize: 7, fontWeight: 700, color: 'var(--soft)', cursor: 'pointer', lineHeight: 1 }}>−15</button>
-            </div>
+        <div onClick={e => e.stopPropagation()} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, flexShrink: 0, minWidth: editing && !card.routine ? 80 : 40 }}>
+          {editing && !card.routine ? (
+            <input
+              type="time"
+              value={toPickerTime(card.time)}
+              onChange={e => { if (e.target.value) onSetTime(fromPickerTime(e.target.value) || card.time) }}
+              style={{ width: 80, background: 'rgba(var(--rc),0.06)', border: '1px solid rgba(var(--rc),0.2)', borderRadius: 8, padding: '5px 6px', fontSize: 13, color: 'var(--plum)', outline: 'none', fontFamily: 'DM Sans,sans-serif', WebkitAppearance: 'none', appearance: 'none', boxSizing: 'border-box' } as React.CSSProperties}
+            />
+          ) : (
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontWeight: 300, fontStyle: 'italic', color: 'var(--soft)', textAlign: 'right' }}>{formatTimeDisplay(card.time)}</div>
           )}
-          <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 13, fontWeight: 300, fontStyle: 'italic', color: 'var(--soft)', textAlign: 'right' }}>{formatTimeDisplay(card.time)}</div>
           {isNextUp && !card.done && !editing && card.dur > 0 && (
             <div style={{ fontSize: 8, fontWeight: 700, letterSpacing: '0.3px', padding: '1px 5px', borderRadius: 5, background: 'rgba(var(--rc),0.1)', color: 'var(--rose)', whiteSpace: 'nowrap' }}>{formatDur(card.dur)}</div>
           )}
@@ -2059,6 +2063,12 @@ export default function TodayPage() {
     })))
   }
 
+  function setCardTime(cardId: string, time: string) {
+    setSections(prev => prev.map(s => ({
+      ...s, cards: s.cards.map(c => c.id === cardId ? { ...c, time } : c)
+    })))
+  }
+
   function setCardDuration(cardId: string, mins: number) {
     HAPTIC.light()
     setSections(prev => prev.map(s => ({
@@ -2348,6 +2358,7 @@ export default function TodayPage() {
                           onDelete={() => deleteCard(secId, card.id)}
                           onDuplicate={() => duplicateCard(card)}
                           onNudgeTime={delta => nudgeCardTime(card.id, delta)}
+                          onSetTime={time => setCardTime(card.id, time)}
                           onSetDuration={mins => setCardDuration(card.id, mins)}
                           showDurationPicker={durationPickerCard === card.id}
                           onToggleDurationPicker={() => setDurationPickerCard(prev => prev === card.id ? null : card.id)}
