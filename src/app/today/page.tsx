@@ -408,6 +408,9 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
           )}
         </div>
 
+        {/* Icon */}
+        {!editing && <IconBubble iconIdx={card.iconIdx ?? 0} size={26} />}
+
         {/* Label area */}
         <div style={{ flex: 1, minWidth: 0 }}>
           {editing && !card.routine && isRenamingLabel ? (
@@ -1077,8 +1080,6 @@ export default function TodayPage() {
   const [brewMainTask,     setBrewMainTask]     = useState('')
   const [brewFormOpacity,  setBrewFormOpacity]  = useState(1)
   const [generating, setGenerating]   = useState(false)
-  const [reviewing, setReviewing]     = useState(false)
-  const [planReview, setPlanReview]   = useState<{ warning: string; canMoveToTomorrow: boolean } | null>(null)
   const [loaded, setLoaded]           = useState(false)
   const [affirmation, setAffirmation] = useState('')
   const [yesterdayIntention, setYesterdayIntention] = useState<string | null>(null)
@@ -1612,7 +1613,6 @@ export default function TodayPage() {
     const undoneTasks      = quickTasks.filter(t => !t.done).map(t => t.text)
     const activePriorities = priorities.filter(p => p.text.trim()).map(p => p.text)
     if (generating) return
-    setPlanReview(null)
     setGenerating(true)
     const apiEnergy = brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium'
     const brewDesc  = [
@@ -1668,65 +1668,9 @@ export default function TodayPage() {
     setGenerating(false)
   }
 
-  async function movePlanToTomorrow() {
-    const brewDesc = [
-      brewTasksText.trim()   ? `Tasks: ${brewTasksText.trim()}` : '',
-      brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
-      brewCarryover.trim()   ? `Carry over: ${brewCarryover.trim()}` : '',
-      brewMainTask.trim()    ? `Most important: ${brewMainTask.trim()}` : '',
-    ].filter(Boolean).join('\n')
-    if (sbRef.current && userIdRef.current && brewDesc.trim()) {
-      const tomorrow = new Date()
-      tomorrow.setDate(tomorrow.getDate() + 1)
-      const tomorrowDate = tomorrow.toISOString().slice(0, 10)
-      const { data } = await sbRef.current
-        .from('schedules').select('tasks')
-        .eq('user_id', userIdRef.current).eq('date', tomorrowDate).maybeSingle()
-      const existing: QuickTask[] = Array.isArray(data?.tasks) ? data.tasks : []
-      await sbRef.current.from('schedules').upsert(
-        { user_id: userIdRef.current, date: tomorrowDate,
-          tasks: [...existing, { id: uid(), text: brewDesc, done: false }] },
-        { onConflict: 'user_id,date' }
-      )
-    }
-    setPlanReview(null)
-    showToast('moved to tomorrow')
-  }
 
   async function generateSchedule() {
-    if (generating || reviewing) return
-    const undoneTasks = quickTasks.filter(t => !t.done).map(t => t.text)
-    const brewDesc = [
-      brewTasksText.trim()   ? `Tasks to accomplish today:\n${brewTasksText.trim()}` : '',
-      brewFocus              ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
-      brewCommitments.trim() ? `Fixed commitments: ${brewCommitments.trim()}` : '',
-      brewCarryover.trim()   ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
-      brewMainTask.trim()    ? `Most important today: ${brewMainTask.trim()}` : '',
-    ].filter(Boolean).join('\n')
-    if (!undoneTasks.length && !brewDesc.trim()) { await doGenerate(); return }
-    setReviewing(true)
-    try {
-      const availableHours = (eveningCutoff - morningEndMins) / 60
-      const res  = await fetch('/api/review-plan', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tasks: undoneTasks,
-          energy: brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium',
-          availableHours,
-          genDesc: brewDesc,
-          currentHour: new Date().getHours(),
-          tenure,
-          daysSinceJoined,
-        }),
-      })
-      const data = await res.json()
-      if (data.warning) {
-        setPlanReview({ warning: data.warning, canMoveToTomorrow: data.canMoveToTomorrow ?? false })
-        setReviewing(false)
-        return
-      }
-    } catch { /* fall through */ }
-    setReviewing(false)
+    if (generating) return
     await doGenerate()
   }
 
@@ -2211,7 +2155,7 @@ export default function TodayPage() {
             })()}
 
             {/* ── Plan My Day — 5-step guided flow ── */}
-            {(!hasSchedule || generating || reviewing) && <div style={{ marginTop: 8, marginBottom: 22 }}>
+            {(!hasSchedule || generating) && <div style={{ marginTop: 8, marginBottom: 22 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px' }}>
                 <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>
                   {isHardDay ? 'gentle schedule' : 'plan my day'}
@@ -2219,12 +2163,12 @@ export default function TodayPage() {
                 <div style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, var(--line), transparent)' }} />
               </div>
 
-              {(generating || reviewing) ? (
+              {(generating) ? (
                 <div style={{ background: 'linear-gradient(135deg, rgba(var(--bc),0.2), rgba(var(--pc),0.12))', borderRadius: 16, padding: '28px 20px', textAlign: 'center' }}>
                   <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
                   <Sparkles size={26} color="var(--rose)" style={{ display: 'block', margin: '0 auto 12px', animation: 'sparkle-pulse 1.6s ease-in-out infinite' }} />
                   <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: 0 }}>
-                    {reviewing ? 'reviewing your plan...' : 'crafting your schedule...'}
+                    crafting your schedule...
                   </p>
                 </div>
               ) : (
@@ -2313,24 +2257,8 @@ export default function TodayPage() {
 
                   </div>
 
-                  {/* Plan review warning */}
-                  {planReview && (
-                    <div style={{ background: 'rgba(var(--rc),0.08)', border: '1px solid rgba(var(--rc),0.18)', borderRadius: 14, padding: '14px 16px', marginTop: 14 }}>
-                      <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', lineHeight: 1.55, margin: '0 0 12px' }}>
-                        {planReview.warning}
-                      </p>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button onClick={() => setPlanReview(null)} style={{ flex: 1, padding: '9px 8px', borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>update plan</button>
-                        {planReview.canMoveToTomorrow && (
-                          <button onClick={movePlanToTomorrow} style={{ flex: 1, padding: '9px 8px', borderRadius: 12, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>to tomorrow</button>
-                        )}
-                        <button onClick={doGenerate} style={{ flex: 1, padding: '9px 8px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>generate anyway</button>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Step navigation */}
-                  {!planReview && (
+                  {(
                     planStep < 5 ? (
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 }}>
                         {planStep >= 2 ? (
@@ -2344,8 +2272,8 @@ export default function TodayPage() {
                         </button>
                       </div>
                     ) : (
-                      <button onClick={generateSchedule} disabled={generating || reviewing}
-                        style={{ width: '100%', marginTop: 18, padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: (generating || reviewing) ? 'not-allowed' : 'pointer', opacity: (generating || reviewing) ? 0.55 : 1, transition: 'opacity 0.2s' }}>
+                      <button onClick={generateSchedule} disabled={generating}
+                        style={{ width: '100%', marginTop: 18, padding: '13px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 18, cursor: (generating) ? 'not-allowed' : 'pointer', opacity: (generating) ? 0.55 : 1, transition: 'opacity 0.2s' }}>
                         {isHardDay ? 'build a gentle day' : 'plan my day'}
                       </button>
                     )

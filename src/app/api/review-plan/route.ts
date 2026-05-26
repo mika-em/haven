@@ -16,7 +16,7 @@ Return a warning (1–2 warm sentences, like a thoughtful friend raising an eyeb
 
 TIME-BASED (use currentHour — takes priority over content-based checks):
 - currentHour >= 20 and there are ANY tasks → canMoveToTomorrow: true. Copy: "these might be tomorrow tasks"
-- currentHour >= 15 and more than 2 tasks total → canMoveToTomorrow: true. Copy: "that's a lot for the afternoon — maybe move some to tomorrow?"
+- currentHour >= 15 and more than 2 tasks total → canMoveToTomorrow: true. Copy: "afternoon is getting full — want to move some to tomorrow?"
 
 CONTENT-BASED:
 - Total apparent tasks exceed 6 → canMoveToTomorrow: true. Copy: "6+ tasks is a lot — your top 3 matter most"
