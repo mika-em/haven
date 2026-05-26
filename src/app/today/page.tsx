@@ -438,6 +438,8 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
               {card.routine && card.affirmation && (
                 <div style={{ fontSize: 11, fontStyle: 'italic', color: 'var(--mauve)', opacity: 0.65, marginTop: 3, lineHeight: 1.4 }}>{card.affirmation}</div>
               )}
+              {card.note && <div style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.5, fontStyle: 'italic', opacity: 0.75, marginTop: 3 }}>{card.note}</div>}
+              {card.tip  && <div style={{ fontSize: 11, color: 'var(--rose)', lineHeight: 1.4, fontStyle: 'italic', opacity: 0.8, marginTop: 2 }}>{card.tip}</div>}
             </div>
           )}
         </div>
@@ -470,13 +472,6 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
         </div>
       </div>
 
-      {/* Note / tip (always shown) */}
-      {(card.note || card.tip) && (
-        <div style={{ padding: '4px 14px 6px 14px' }}>
-          {card.note && <div style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.5, fontStyle: 'italic', opacity: 0.8 }}>{card.note}</div>}
-          {card.tip  && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 2, lineHeight: 1.4, fontStyle: 'italic', opacity: 0.8 }}>{card.tip}</div>}
-        </div>
-      )}
 
       {/* Duration picker chips */}
       {showDurationPicker && (
@@ -667,7 +662,6 @@ function Modal({ modal, onClose, onSaveCard }: {
   function validate(): FieldErrors {
     const e: FieldErrors = {}
     if (!label.trim()) e.label = 'task name is required'
-    if (!time)         e.time  = 'time is required'
     if (dur < 0)       e.dur   = 'duration must be 0 or more'
     return e
   }
@@ -686,10 +680,17 @@ function Modal({ modal, onClose, onSaveCard }: {
         </h3>
 
         {/* ── Core fields: time + label ── */}
-        <ModalRow label="time *">
-          <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, borderColor: errors.time ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
+        <ModalRow label="time">
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="time" value={time} onChange={e => { setTime(e.target.value); setErrors(p => ({ ...p, time: undefined })) }} autoCapitalize="none" enterKeyHint="next" style={{ ...mf, flex: 1, borderColor: errors.time ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }} />
+            {time && (
+              <button onClick={() => setTime('')} style={{ flexShrink: 0, background: 'none', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 11, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', whiteSpace: 'nowrap' }}>
+                clear
+              </button>
+            )}
+          </div>
           <FieldError msg={errors.time} />
-          {/* Quick time presets — shown when time is empty or for new cards */}
+          {/* Quick time presets — shown when time is empty */}
           {!time && (
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               {[{ label: 'now', offset: 0 }, { label: '+30 min', offset: 30 }, { label: '+1 hour', offset: 60 }].map(p => (
@@ -1964,7 +1965,7 @@ export default function TodayPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(var(--rc),0.07)', border: '1px solid rgba(var(--rc),0.12)', borderRadius: 16, padding: '12px 14px', marginBottom: 10 }}>
                 <button onClick={openRescope} style={{ flex: 1, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', padding: 0 }}>
                   <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--mauve)', lineHeight: 1.4 }}>
-                    today not going as planned? let&apos;s figure out what&apos;s still possible →
+                    day went sideways? let&apos;s regroup →
                   </span>
                 </button>
                 <button onClick={dismissRescope} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--soft)', fontSize: 18, padding: '2px 4px', lineHeight: 1, flexShrink: 0, opacity: 0.6 }}>×</button>
@@ -2121,6 +2122,11 @@ export default function TodayPage() {
                   <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '12px 18px 8px', marginBottom: 6 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 10 }}>
                       <div style={{ flex: 1 }} />
+                      {hasSchedule && allCards.some(c => !c.done) && (
+                        <button onClick={openRescope} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', opacity: 0.7 }}>
+                          regroup
+                        </button>
+                      )}
                       {allCards.some(c => !c.done) && (
                         <button onClick={() => { const now = new Date(); setRescheduleDraft(`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`); setRescheduleOpen(true) }} title="reschedule" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', cursor: 'pointer', flexShrink: 0 }}>
                           <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -2343,7 +2349,7 @@ export default function TodayPage() {
           <div style={{ background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 28px)`, width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', animation: 'slideUp 0.25s ease both' }}>
             {/* header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', fontStyle: 'italic', fontWeight: 300, margin: 0 }}>afternoon check-in</h3>
+              <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', fontStyle: 'italic', fontWeight: 300, margin: 0 }}>let&apos;s regroup</h3>
               <button onClick={() => setRescopeOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--soft)', fontSize: 20, lineHeight: 1, padding: '2px 4px', opacity: 0.6 }}>×</button>
             </div>
 
@@ -2416,7 +2422,7 @@ export default function TodayPage() {
                     />
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button onClick={() => setRescopeStep(1)} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>← back</button>
-                      <button onClick={submitRescope} style={{ flex: 2, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, cursor: 'pointer' }}>help me rescope →</button>
+                      <button onClick={submitRescope} style={{ flex: 2, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, cursor: 'pointer' }}>what&apos;s still possible →</button>
                     </div>
                   </>
                 )}
