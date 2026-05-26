@@ -2109,87 +2109,104 @@ export default function TodayPage() {
               </div>
             )}
             {loaded && (() => {
-              const flatCards = sections
-                .flatMap(s => s.cards.map(c => ({ ...c, sectionId: s.id as SectionId })))
-                .sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
-              const mainCardIds = sections.find(s => s.id === 'main')?.cards.map(c => c.id) ?? []
-              const undoneFlat = flatCards.filter(c => !c.done)
-              const editing = !!editingId
-              let nowInserted = false
-              return (
-                <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '12px 18px 8px', marginBottom: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 10 }}>
-                    <div style={{ flex: 1 }} />
-                    {allCards.some(c => !c.done) && (
-                      <button onClick={() => { const now = new Date(); setRescheduleDraft(`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`); setRescheduleOpen(true) }} title="reschedule" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', cursor: 'pointer', flexShrink: 0 }}>
-                        <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                      </button>
-                    )}
-                    <button onClick={() => setModal({ type: 'add-card', prefillTime: toPickerTime(minutesToTime(Math.round((morningEndMins + eveningCutoff) / 2))) || undefined })} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '2px 8px', fontSize: 13, lineHeight: 1.4, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>+</button>
-                    <button onClick={() => setEditingId(prev => prev ? null : 'main')} style={{ background: editing ? 'rgba(var(--rc),0.08)' : 'none', border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editing ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>{editing ? 'done' : 'edit'}</button>
-                    <Link href="/routines" title="edit routines" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', opacity: 0.6, textDecoration: 'none', flexShrink: 0 }}>
-                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    </Link>
-                  </div>
-                  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                    <SortableContext items={mainCardIds} strategy={verticalListSortingStrategy}>
-                      {flatCards.length === 0 && <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '4px 0 8px' }}>nothing planned yet</p>}
-                      {flatCards.map((card, i) => {
-                        const cMins = timeToMinutes(card.time) ?? 0
-                        const pMins = i > 0 ? (timeToMinutes(flatCards[i - 1].time) ?? 0) : -Infinity
-                        const showNow = !nowInserted && !card.done && cMins >= currentMins && pMins < currentMins
-                        if (showNow) nowInserted = true
-                        const prevSection = i > 0 ? flatCards[i - 1].sectionId : null
-                        const showSectionLabel = card.sectionId !== prevSection
-                        const sectionLabel = card.sectionId === 'morning' ? 'morning' : card.sectionId === 'evening' ? 'evening' : 'afternoon'
-                        return (
-                          <Fragment key={card.id}>
-                            {showSectionLabel && (
-                              <div style={{ fontSize: 8, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.4, padding: i === 0 ? '2px 0 5px' : '10px 0 5px' }}>
-                                {sectionLabel}
-                              </div>
-                            )}
-                            {showNow && <NowLine currentMins={currentMins} />}
-                            {card.routine ? (
-                              <ScheduleCard card={card as Card} sectionId={card.sectionId} editing={editing}
-                                onToggle={() => toggleCard(card.sectionId, card.id)}
-                                onEdit={() => setModal({ type: 'edit-card', card: card as Card })}
-                                onDelete={() => deleteCard(card.sectionId, card.id)}
-                                isNextUp={nextUpCardId === card.id}
-                              />
-                            ) : (
-                              <SortableCard card={card as Card} sectionId={card.sectionId} editing={editing}
-                                onToggle={() => toggleCard(card.sectionId, card.id)}
-                                onEdit={() => setModal({ type: 'edit-card', card: card as Card })}
-                                onDelete={() => deleteCard(card.sectionId, card.id)}
-                                onDuplicate={() => duplicateCard(card as Card)}
-                                onNudgeTime={delta => nudgeCardTime(card.id, delta)}
-                                onSetDuration={mins => setCardDuration(card.id, mins)}
-                                showDurationPicker={durationPickerCard === card.id}
-                                onToggleDurationPicker={() => setDurationPickerCard(prev => prev === card.id ? null : card.id)}
-                                isNextUp={nextUpCardId === card.id}
-                                isConflict={conflictCardIds.has(card.id)}
-                                isRenamingLabel={renamingCardId === card.id}
-                                renameDraft={renameDraft}
-                                onRenameDraftChange={v => { setRenamingCardId(card.id); setRenameDraft(v) }}
-                                onSaveRename={saveInlineRename}
-                              />
-                            )}
-                            {nudge?.completedId === card.id && (
-                              <div key={`nudge-${card.id}`} style={{ fontSize: 11, color: 'var(--soft)', padding: '0 2px 6px', opacity: 0, animation: 'nudgeFade 4s ease forwards', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-                                <style>{`@keyframes nudgeFade{0%{opacity:0}10%{opacity:0.65}80%{opacity:0.65}100%{opacity:0}}`}</style>
-                                up next → {nudge.nextLabel}
-                              </div>
-                            )}
-                          </Fragment>
-                        )
-                      })}
-                      {!nowInserted && undoneFlat.length > 0 && currentMins > (timeToMinutes(undoneFlat[undoneFlat.length - 1]?.time) ?? 0) && (
-                        <NowLine currentMins={currentMins} />
+              const morningSection = sections.find(s => s.id === 'morning')
+              const mainSection    = sections.find(s => s.id === 'main')
+              const eveningSection = sections.find(s => s.id === 'evening')
+              const mainCardIds    = mainSection?.cards.map(c => c.id) ?? []
+              const editing        = !!editingId
+              let nowInserted      = false
+
+              function renderCards(secCards: Card[], secId: SectionId) {
+                return secCards.map((card, i) => {
+                  const cMins = timeToMinutes(card.time) ?? 0
+                  const pMins = i > 0 ? (timeToMinutes(secCards[i - 1].time) ?? 0) : -Infinity
+                  const showNow = !nowInserted && !card.done && cMins >= currentMins && pMins < currentMins
+                  if (showNow) nowInserted = true
+                  return (
+                    <Fragment key={card.id}>
+                      {showNow && <NowLine currentMins={currentMins} />}
+                      {card.routine ? (
+                        <ScheduleCard card={card} sectionId={secId} editing={editing}
+                          onToggle={() => toggleCard(secId, card.id)}
+                          onEdit={() => setModal({ type: 'edit-card', card })}
+                          onDelete={() => deleteCard(secId, card.id)}
+                          isNextUp={nextUpCardId === card.id}
+                        />
+                      ) : (
+                        <SortableCard card={card} sectionId={secId} editing={editing}
+                          onToggle={() => toggleCard(secId, card.id)}
+                          onEdit={() => setModal({ type: 'edit-card', card })}
+                          onDelete={() => deleteCard(secId, card.id)}
+                          onDuplicate={() => duplicateCard(card)}
+                          onNudgeTime={delta => nudgeCardTime(card.id, delta)}
+                          onSetDuration={mins => setCardDuration(card.id, mins)}
+                          showDurationPicker={durationPickerCard === card.id}
+                          onToggleDurationPicker={() => setDurationPickerCard(prev => prev === card.id ? null : card.id)}
+                          isNextUp={nextUpCardId === card.id}
+                          isConflict={conflictCardIds.has(card.id)}
+                          isRenamingLabel={renamingCardId === card.id}
+                          renameDraft={renameDraft}
+                          onRenameDraftChange={v => { setRenamingCardId(card.id); setRenameDraft(v) }}
+                          onSaveRename={saveInlineRename}
+                        />
                       )}
-                    </SortableContext>
-                  </DndContext>
-                </div>
+                      {nudge?.completedId === card.id && (
+                        <div style={{ fontSize: 11, color: 'var(--soft)', padding: '0 2px 6px', opacity: 0, animation: 'nudgeFade 4s ease forwards', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+                          <style>{`@keyframes nudgeFade{0%{opacity:0}10%{opacity:0.65}80%{opacity:0.65}100%{opacity:0}}`}</style>
+                          up next → {nudge.nextLabel}
+                        </div>
+                      )}
+                    </Fragment>
+                  )
+                })
+              }
+
+              const mainUndone = mainSection?.cards.filter(c => !c.done) ?? []
+
+              return (
+                <>
+                  {/* ── Morning routine ── */}
+                  {(morningSection?.cards.length ?? 0) > 0 && (
+                    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '12px 18px 8px', marginBottom: 6 }}>
+                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 8 }}>morning routine</div>
+                      {renderCards(morningSection!.cards, 'morning')}
+                    </div>
+                  )}
+
+                  {/* ── Main tasks ── */}
+                  <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '12px 18px 8px', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 10 }}>
+                      <div style={{ flex: 1 }} />
+                      {allCards.some(c => !c.done) && (
+                        <button onClick={() => { const now = new Date(); setRescheduleDraft(`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`); setRescheduleOpen(true) }} title="reschedule" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', cursor: 'pointer', flexShrink: 0 }}>
+                          <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        </button>
+                      )}
+                      <button onClick={() => setModal({ type: 'add-card', prefillTime: toPickerTime(minutesToTime(Math.round((morningEndMins + eveningCutoff) / 2))) || undefined })} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '2px 8px', fontSize: 13, lineHeight: 1.4, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>+</button>
+                      <button onClick={() => setEditingId(prev => prev ? null : 'main')} style={{ background: editing ? 'rgba(var(--rc),0.08)' : 'none', border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editing ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>{editing ? 'done' : 'edit'}</button>
+                      <Link href="/routines" title="edit routines" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', opacity: 0.6, textDecoration: 'none', flexShrink: 0 }}>
+                        <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      </Link>
+                    </div>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                      <SortableContext items={mainCardIds} strategy={verticalListSortingStrategy}>
+                        {(mainSection?.cards.length ?? 0) === 0 && <p style={{ fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '4px 0 8px' }}>nothing planned yet</p>}
+                        {renderCards(mainSection?.cards ?? [], 'main')}
+                        {!nowInserted && mainUndone.length > 0 && currentMins > (timeToMinutes(mainUndone[mainUndone.length - 1].time) ?? 0) && (
+                          <NowLine currentMins={currentMins} />
+                        )}
+                      </SortableContext>
+                    </DndContext>
+                  </div>
+
+                  {/* ── Evening routine ── */}
+                  {(eveningSection?.cards.length ?? 0) > 0 && (
+                    <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '12px 18px 8px', marginBottom: 6 }}>
+                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 8 }}>evening routine</div>
+                      {renderCards(eveningSection!.cards, 'evening')}
+                    </div>
+                  )}
+                </>
               )
             })()}
 

@@ -80,16 +80,12 @@ export default function PageBg() {
             <feGaussianBlur stdDeviation="44" />
           </filter>
         </defs>
-        {/* Top-right pink glow */}
-        <ellipse cx="360" cy="80" rx="130" ry="110" fill="rgba(232,130,175,0.18)" filter="url(#orb-blur-a)" />
-        {/* Top-right secondary rose shimmer */}
-        <ellipse cx="390" cy="30" rx="80" ry="60" fill="rgba(210,100,150,0.12)" filter="url(#orb-blur-b)" />
-        {/* Bottom-left lavender dream */}
-        <ellipse cx="40" cy="620" rx="160" ry="130" fill="rgba(185,140,210,0.14)" filter="url(#orb-blur-b)" />
-        {/* Mid-left blush drift */}
-        <ellipse cx="20" cy="340" rx="100" ry="90" fill="rgba(240,160,200,0.10)" filter="url(#orb-blur-c)" />
-        {/* Centre-bottom warm rose */}
-        <ellipse cx="200" cy="680" rx="120" ry="80" fill="rgba(220,120,160,0.09)" filter="url(#orb-blur-a)" />
+        {/* Top-right mauve glow */}
+        <ellipse cx="360" cy="80" rx="130" ry="110" fill="rgba(160,120,160,0.10)" filter="url(#orb-blur-a)" />
+        {/* Bottom-left lavender */}
+        <ellipse cx="40" cy="620" rx="160" ry="130" fill="rgba(150,130,185,0.09)" filter="url(#orb-blur-b)" />
+        {/* Mid-left dusty rose */}
+        <ellipse cx="20" cy="340" rx="100" ry="90" fill="rgba(180,140,165,0.07)" filter="url(#orb-blur-c)" />
       </svg>
     </>
   )

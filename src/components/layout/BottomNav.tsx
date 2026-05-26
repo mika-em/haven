@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Sun, Leaf, Moon } from 'lucide-react'
+import { Sun, Leaf, Moon, User } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useDailyContext } from '@/lib/dailyContext'
 
@@ -10,6 +10,7 @@ const TABS: { href: string; label: string; Icon: LucideIcon }[] = [
   { href: '/today',   label: 'today',   Icon: Sun  },
   { href: '/grow',    label: 'grow',    Icon: Leaf  },
   { href: '/reflect', label: 'reflect', Icon: Moon },
+  { href: '/profile', label: 'me',      Icon: User },
 ]
 
 const FG_ON  = 'rgba(var(--mc),0.85)'
