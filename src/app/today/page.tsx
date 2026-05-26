@@ -2273,7 +2273,7 @@ export default function TodayPage() {
             </div>
 
             {/* ── Priorities ── */}
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
+            {priorities.some(p => p.text.trim()) && <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
               <div style={{ padding: '18px 20px 14px' }}>
                 <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 12 }}>{isHardDay ? 'one thing' : 'top 3'}</div>
                 {priorities.slice(0, isHardDay ? 1 : 3).map((pr, idx) => (
@@ -2301,7 +2301,7 @@ export default function TodayPage() {
                   </div>
                 ))}
               </div>
-            </div>
+            </div>}
 
             {/* ── Schedule ── */}
             {!loaded && (
