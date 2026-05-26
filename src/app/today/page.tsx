@@ -1141,7 +1141,7 @@ export default function TodayPage() {
   // Habits
   const [habits,      setHabits]      = useState<{ id: string; name: string; icon_idx: number; frequency: string; target: number; sort_order: number; days_of_week?: number[] | null; why?: string | null }[]>([])
   const [habitComps,  setHabitComps]  = useState<{ habit_id: string; date: string; count: number }[]>([])
-  const [habitsOpen,  setHabitsOpen]  = useState(false)
+  // habitsOpen removed — habits section is always expanded
   const [whyOpenId,   setWhyOpenId]   = useState<string | null>(null)
 
   // Active Grow intentions — for priority suggestions
@@ -2134,7 +2134,7 @@ export default function TodayPage() {
               </div>
             </div>
 
-            {/* ── Rituals ── */}
+            {/* ── Habits ── */}
             {habits.length > 0 && (() => {
               const todayHabits = habits
                 .filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow))
@@ -2144,40 +2144,35 @@ export default function TodayPage() {
               const sevenDaysAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().split('T')[0] })()
               return (
                 <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
-                  <button onClick={() => setHabitsOpen(o => !o)} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer' }}>
-                    <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>rituals</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.6 }}>{doneCount2}/{todayHabits.length}</span>
-                      <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="var(--soft)" strokeWidth="2.5" strokeLinecap="round" style={{ opacity: 0.5, transform: habitsOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }}><polyline points="6 9 12 15 18 9"/></svg>
-                    </div>
-                  </button>
-                  {habitsOpen && (
-                    <div style={{ padding: '4px 16px 16px' }}>
-                      {isHardDay && <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '0 4px 10px', lineHeight: 1.4 }}>pick one that feels possible today</div>}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                        {todayHabits.map(h => {
-                          const ic = ICONS[h.icon_idx] ?? ICONS[0]
-                          const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
-                          const streak = habitComps.filter(c => c.habit_id === h.id && c.date >= sevenDaysAgo && c.count >= h.target).length
-                          return (
-                            <SwipeRow key={h.id} done={done} onComplete={() => toggleHabit(h)} onDelete={() => setSkippedHabitIds(prev => new Set([...prev, h.id]))} deleteLabel="skip" lSnap={-80}>
-                              <div
-                                onClick={() => toggleHabit(h)}
-                                style={{ borderRadius: 16, padding: '18px 12px 14px', textAlign: 'center', background: done ? ic.bg : 'rgba(var(--rc),0.04)', border: `1px solid ${done ? ic.stroke + '33' : 'rgba(var(--rc),0.08)'}`, opacity: done ? 0.72 : 1, transition: 'all 0.25s', cursor: 'pointer' }}>
-                                <div style={{ position: 'relative', display: 'inline-block', marginBottom: 10 }}>
-                                  <div style={{ width: 52, height: 52, borderRadius: '50%', background: done ? ic.bg : 'rgba(var(--rc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: done ? `1.5px solid ${ic.stroke}44` : '1.5px solid transparent', transition: 'all 0.25s' }}>
-                                    <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={done ? ic.stroke : 'rgba(var(--rc),0.4)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
-                                  </div>
-                                  <div style={{ position: 'absolute', top: 1, right: 1, width: 10, height: 10, borderRadius: '50%', background: streak > 0 ? 'var(--rose)' : 'rgba(var(--rc),0.18)', border: '2px solid var(--surface)', transition: 'background 0.2s' }} />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px 4px' }}>
+                    <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>habits</span>
+                    <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.6 }}>{doneCount2}/{todayHabits.length}</span>
+                  </div>
+                  <div style={{ padding: '4px 16px 16px' }}>
+                    {isHardDay && <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '0 4px 10px', lineHeight: 1.4 }}>pick one that feels possible today</div>}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      {todayHabits.map(h => {
+                        const ic = ICONS[h.icon_idx] ?? ICONS[0]
+                        const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
+                        const streak = habitComps.filter(c => c.habit_id === h.id && c.date >= sevenDaysAgo && c.count >= h.target).length
+                        return (
+                          <SwipeRow key={h.id} done={done} onComplete={() => toggleHabit(h)} onDelete={() => setSkippedHabitIds(prev => new Set([...prev, h.id]))} deleteLabel="skip" lSnap={-80}>
+                            <div
+                              onClick={() => toggleHabit(h)}
+                              style={{ borderRadius: 16, padding: '18px 12px 14px', textAlign: 'center', background: done ? ic.bg : 'rgba(var(--rc),0.04)', border: `1px solid ${done ? ic.stroke + '33' : 'rgba(var(--rc),0.08)'}`, opacity: done ? 0.72 : 1, transition: 'all 0.25s', cursor: 'pointer' }}>
+                              <div style={{ position: 'relative', display: 'inline-block', marginBottom: 10 }}>
+                                <div style={{ width: 52, height: 52, borderRadius: '50%', background: done ? ic.bg : 'rgba(var(--rc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: done ? `1.5px solid ${ic.stroke}44` : '1.5px solid transparent', transition: 'all 0.25s' }}>
+                                  <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={done ? ic.stroke : 'rgba(var(--rc),0.4)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
                                 </div>
-                                <div style={{ fontSize: 11, color: done ? 'rgba(var(--mc),0.5)' : 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</div>
+                                <div style={{ position: 'absolute', top: 1, right: 1, width: 10, height: 10, borderRadius: '50%', background: streak > 0 ? 'var(--rose)' : 'rgba(var(--rc),0.18)', border: '2px solid var(--surface)', transition: 'background 0.2s' }} />
                               </div>
-                            </SwipeRow>
-                          )
-                        })}
-                      </div>
+                              <div style={{ fontSize: 11, color: done ? 'rgba(var(--mc),0.5)' : 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</div>
+                            </div>
+                          </SwipeRow>
+                        )
+                      })}
                     </div>
-                  )}
+                  </div>
                 </div>
               )
             })()}
@@ -2197,14 +2192,9 @@ export default function TodayPage() {
               </div>
             )}
             {loaded && (() => {
-              const SECTION_ORDER: Record<SectionId, number> = { morning: 0, main: 1, evening: 2 }
               const flatCards = sections
                 .flatMap(s => s.cards.map(c => ({ ...c, sectionId: s.id as SectionId })))
-                .sort((a, b) => {
-                  const so = SECTION_ORDER[a.sectionId] - SECTION_ORDER[b.sectionId]
-                  if (so !== 0) return so
-                  return (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0)
-                })
+                .sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
               const mainCardIds = sections.find(s => s.id === 'main')?.cards.map(c => c.id) ?? []
               const undoneFlat = flatCards.filter(c => !c.done)
               const editing = !!editingId

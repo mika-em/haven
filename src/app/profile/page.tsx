@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import BottomNav from '@/components/layout/BottomNav'
 import TopNav from '@/components/layout/TopNav'
-import { getColorTheme, setColorTheme, getTheme, setTheme, type ColorTheme, type Theme } from '@/lib/theme'
+import { setColorTheme, getTheme, setTheme, type Theme } from '@/lib/theme'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import {
@@ -31,13 +31,6 @@ const AVATAR_GRADIENTS = [
   'linear-gradient(135deg, #f0a8a8, #c07070)',
   'linear-gradient(135deg, #a8c888, #608048)',
   'linear-gradient(135deg, #8898b8, #3a5070)',
-]
-
-const COLOR_THEMES: { id: ColorTheme; label: string; swatch: string }[] = [
-  { id: 'haven', label: 'haven', swatch: '#c47880' },
-  { id: 'sage',  label: 'sage',  swatch: '#6b9e78' },
-  { id: 'ocean', label: 'ocean', swatch: '#4a8eb0' },
-  { id: 'bloom', label: 'bloom', swatch: '#9878c8' },
 ]
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -190,7 +183,6 @@ function ProfilePageContent() {
   const [routineModal,       setRoutineModal]       = useState<RoutineModal>(null)
   const [saved,              setSaved]              = useState(false)
   const [theme,              setThemeState]         = useState<Theme>('system')
-  const [colorTheme,         setColorThemeState]    = useState<ColorTheme>('haven')
 
   const sbRef      = useRef<SupabaseClient | null>(null)
   const uidRef     = useRef<string | null>(null)
@@ -199,7 +191,7 @@ function ProfilePageContent() {
   useEffect(() => {
     boot()
     setThemeState(getTheme())
-    setColorThemeState(getColorTheme())
+    setColorTheme('haven')  // always use haven theme
   }, [])
 
   async function boot() {
@@ -301,11 +293,6 @@ function ProfilePageContent() {
     setTheme(t)
   }
 
-  function handleColorTheme(c: ColorTheme) {
-    setColorThemeState(c)
-    setColorTheme(c)
-  }
-
   const segBtn = (active: boolean): React.CSSProperties => ({
     flex: 1, padding: '7px 0', border: 'none', borderRadius: 9, cursor: 'pointer',
     fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: active ? 700 : 500,
@@ -378,37 +365,12 @@ function ProfilePageContent() {
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 16 }}>appearance</div>
 
             {/* Mode */}
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8, opacity: 0.7 }}>mode</div>
-              <div style={{ display: 'flex', gap: 4, background: 'rgba(var(--rc),0.07)', borderRadius: 12, padding: 4 }}>
-                {(['system', 'light', 'dark'] as Theme[]).map(t => (
-                  <button key={t} onClick={() => handleTheme(t)} style={segBtn(theme === t)}>
-                    {t === 'system' ? 'auto' : t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Color */}
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 10, opacity: 0.7 }}>color</div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                {COLOR_THEMES.map(ct => (
-                  <button
-                    key={ct.id}
-                    onClick={() => handleColorTheme(ct.id)}
-                    style={{
-                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
-                      background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', borderRadius: 10,
-                      outline: colorTheme === ct.id ? `2px solid ${ct.swatch}` : '2px solid transparent',
-                      outlineOffset: 1, transition: 'outline-color 0.15s',
-                    }}
-                  >
-                    <div style={{ width: 26, height: 26, borderRadius: '50%', background: ct.swatch }} />
-                    <span style={{ fontSize: 9, fontWeight: colorTheme === ct.id ? 700 : 400, color: colorTheme === ct.id ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', letterSpacing: '0.3px' }}>{ct.label}</span>
-                  </button>
-                ))}
-              </div>
+            <div style={{ display: 'flex', gap: 4, background: 'rgba(var(--rc),0.07)', borderRadius: 12, padding: 4 }}>
+              {(['system', 'light', 'dark'] as Theme[]).map(t => (
+                <button key={t} onClick={() => handleTheme(t)} style={segBtn(theme === t)}>
+                  {t === 'system' ? 'auto' : t}
+                </button>
+              ))}
             </div>
           </div>
 
