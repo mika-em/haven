@@ -19,3 +19,6 @@ Not a productivity maximizer.
 - Claude API calls follow the pattern in /src/lib/prompts.js
 - Supabase client in /src/lib/supabase.js
 - Animations: CSS only or framer-motion, no other animation libs
+
+## Build hygiene
+- After any JSX change, check for unescaped entities (`'`, `"`, `>`, `}`). Use `&apos;`, `&quot;`, etc. — Next.js enforces `react/no-unescaped-entities` and will fail the build.

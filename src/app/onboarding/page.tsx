@@ -74,7 +74,7 @@ export default function OnboardingPage() {
             haven helps you move through each day with intention — one gentle step at a time.
           </p>
           <p style={{ fontSize: 13, color: 'var(--soft)', lineHeight: 1.7, marginBottom: 20 }}>
-            we'll set up a simple morning and evening rhythm to get you started. you can always adjust them later from settings.
+            we&apos;ll set up a simple morning and evening rhythm to get you started. you can always adjust them later from settings.
           </p>
 
           <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>
