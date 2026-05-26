@@ -877,7 +877,7 @@ function GrowthSummaryCard({ habitsDone, habitsTotal, winsCount, intentsCount, o
   )
 }
 
-// ── Habits today bar ──────────────────────────────────────────────────────────
+// ── Habits today ring ─────────────────────────────────────────────────────────
 
 function HabitsTodayBar({ habits, habitComps }: {
   habits: Habit[]
@@ -887,38 +887,43 @@ function HabitsTodayBar({ habits, habitComps }: {
   const doneCount = habits.filter(h =>
     (habitComps.find(c => c.habit_id === h.id && c.date === today)?.count ?? 0) >= h.target
   ).length
-  const allDone = doneCount === habits.length && habits.length > 0
+  const total = habits.length
+  const allDone = doneCount === total && total > 0
+  const pct = total > 0 ? doneCount / total : 0
+
+  const SIZE = 56, R = 22, CIRC = 2 * Math.PI * R
+  const dashOffset = CIRC * (1 - pct)
+  const color = allDone ? 'var(--sage-d)' : 'rgba(138,175,142,0.7)'
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-      <span style={{
-        fontSize: 11, fontWeight: 600, fontFamily: 'DM Sans, sans-serif',
-        color: allDone ? 'var(--sage)' : 'var(--soft)',
-        flexShrink: 0, minWidth: 36, transition: 'color 0.3s',
-      }}>
-        {doneCount}/{habits.length}
-      </span>
-      <div style={{ flex: 1, display: 'flex', gap: 3, alignItems: 'center' }}>
-        {habits.map(h => {
-          const done = (habitComps.find(c => c.habit_id === h.id && c.date === today)?.count ?? 0) >= h.target
-          return (
-            <div key={h.id} style={{
-              flex: 1, height: 4, borderRadius: 2,
-              background: done ? 'var(--sage)' : 'rgba(138,175,142,0.18)',
-              transition: 'background 0.35s ease',
-            }} />
-          )
-        })}
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
+      <div style={{ position: 'relative', width: SIZE, height: SIZE, flexShrink: 0 }}>
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} style={{ transform: 'rotate(-90deg)' }}>
+          <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="rgba(138,175,142,0.15)" strokeWidth={3.5} />
+          {pct > 0 && (
+            <circle
+              cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none"
+              stroke={color} strokeWidth={3.5}
+              strokeDasharray={CIRC} strokeDashoffset={dashOffset}
+              strokeLinecap="round"
+              style={{ transition: 'stroke-dashoffset 0.5s ease, stroke 0.3s ease' }}
+            />
+          )}
+        </svg>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ fontSize: 13, fontWeight: 700, fontFamily: 'DM Sans, sans-serif', color: allDone ? 'var(--sage-d)' : 'var(--plum)', lineHeight: 1, transition: 'color 0.3s' }}>
+            {Math.round(pct * 100)}%
+          </span>
+        </div>
       </div>
-      {allDone && (
-        <span style={{
-          fontSize: 9, fontWeight: 700, color: 'var(--sage)',
-          letterSpacing: '0.4px', fontFamily: 'DM Sans, sans-serif', flexShrink: 0,
-          animation: 'dotSlideIn 0.3s ease',
-        }}>
-          ✦ all done
-        </span>
-      )}
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 12, fontWeight: 600, fontFamily: 'DM Sans, sans-serif', color: allDone ? 'var(--sage-d)' : 'var(--plum)', marginBottom: 2, transition: 'color 0.3s' }}>
+          {allDone ? '✦ all done' : `${doneCount} of ${total} today`}
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.65 }}>
+          {allDone ? 'great consistency' : doneCount === 0 ? 'ready when you are' : 'keep going'}
+        </div>
+      </div>
     </div>
   )
 }

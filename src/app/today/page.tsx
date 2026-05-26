@@ -324,7 +324,7 @@ function TimelineBar({ cards, startMins, endMins, nextUpId, currentMins }: {
 
 // ── ScheduleCard ──────────────────────────────────────────────────────────────
 
-function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, dragHandleProps, isExpanded = false, onToggleExpand = () => {} }: {
+function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, dragHandleProps }: {
   card: Card; sectionId?: string; editing: boolean
   onToggle: () => void; onEdit: () => void; onDelete: () => void
   onDuplicate?: () => void
@@ -339,8 +339,6 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
   onRenameDraftChange?: (v: string) => void
   onSaveRename?: () => void
   dragHandleProps?: Record<string, unknown>
-  isExpanded?: boolean
-  onToggleExpand?: () => void
 }) {
   const DUR_PRESETS = [
     { label: '15m', mins: 15 }, { label: '30m', mins: 30 }, { label: '45m', mins: 45 },
@@ -434,7 +432,7 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
               <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--plum)', lineHeight: 1.3, textDecoration: card.done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {card.label}
               </div>
-              {card.routine && card.affirmation && isExpanded && (
+              {card.routine && card.affirmation && (
                 <div style={{ fontSize: 11, fontStyle: 'italic', color: 'var(--mauve)', opacity: 0.65, marginTop: 3, lineHeight: 1.4 }}>{card.affirmation}</div>
               )}
             </div>
@@ -445,11 +443,6 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
         <div onClick={e => e.stopPropagation()} style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0 }}>
           {isConflict && !card.done && (
             <div title="time overlap" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--rose)', flexShrink: 0 }} />
-          )}
-          {(card.note || card.tip) && !editing && (
-            <button onClick={onToggleExpand} style={{ width: 24, height: 24, borderRadius: 7, border: 'none', background: isExpanded ? 'rgba(var(--rc),0.1)' : 'transparent', color: 'var(--soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.5, transition: 'all 0.15s', flexShrink: 0 }}>
-              <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
           )}
           {editing && (
             card.routine ? (
@@ -474,9 +467,9 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
         </div>
       </div>
 
-      {/* Expanded note / tip */}
-      {isExpanded && (card.note || card.tip) && (
-        <div style={{ padding: '4px 14px 6px 20px', animation: 'fadeIn 0.2s ease both' }}>
+      {/* Note / tip (always shown) */}
+      {(card.note || card.tip) && (
+        <div style={{ padding: '4px 14px 6px 14px' }}>
           {card.note && <div style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.5, fontStyle: 'italic', opacity: 0.8 }}>{card.note}</div>}
           {card.tip  && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 2, lineHeight: 1.4, fontStyle: 'italic', opacity: 0.8 }}>{card.tip}</div>}
         </div>
@@ -1126,7 +1119,6 @@ export default function TodayPage() {
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Schedule card note expansion + Plan My Day step flow
-  const [expandedCardId,   setExpandedCardId]   = useState<string | null>(null)
   const [planStep,         setPlanStep]         = useState(1)
 
   // Habits
@@ -2164,8 +2156,6 @@ export default function TodayPage() {
                                 onEdit={() => setModal({ type: 'edit-card', card: card as Card })}
                                 onDelete={() => deleteCard(card.sectionId, card.id)}
                                 isNextUp={nextUpCardId === card.id}
-                                isExpanded={expandedCardId === card.id}
-                                onToggleExpand={() => setExpandedCardId(prev => prev === card.id ? null : card.id)}
                               />
                             ) : (
                               <SortableCard card={card as Card} sectionId={card.sectionId} editing={editing}
@@ -2183,8 +2173,6 @@ export default function TodayPage() {
                                 renameDraft={renameDraft}
                                 onRenameDraftChange={v => { setRenamingCardId(card.id); setRenameDraft(v) }}
                                 onSaveRename={saveInlineRename}
-                                isExpanded={expandedCardId === card.id}
-                                onToggleExpand={() => setExpandedCardId(prev => prev === card.id ? null : card.id)}
                               />
                             )}
                             {nudge?.completedId === card.id && (

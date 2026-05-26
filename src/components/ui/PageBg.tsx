@@ -54,65 +54,42 @@ export default function PageBg() {
         }}
       />
 
-      {/* Top-right botanical: branch with leaves */}
+      {/* Dreamy soft-glow orbs */}
       <svg
         aria-hidden
-        viewBox="0 0 120 160"
-        width={120}
-        height={160}
+        viewBox="0 0 400 700"
+        width="100%"
+        height="100%"
+        preserveAspectRatio="xMidYMid slice"
         style={{
           position: 'fixed',
-          top: 0,
-          right: 0,
+          inset: 0,
           zIndex: 0,
           pointerEvents: 'none',
-          color: 'var(--mauve)',
-          opacity: 0.055,
+          opacity: 1,
         }}
-        fill="currentColor"
-        stroke="none"
       >
-        {/* Main branch */}
-        <path d="M100 10 C90 40, 75 70, 60 110 C55 125, 50 140, 48 158" strokeWidth="3" stroke="currentColor" fill="none" />
-        {/* Leaf 1 */}
-        <ellipse cx="82" cy="38" rx="14" ry="7" transform="rotate(-30 82 38)" />
-        {/* Leaf 2 */}
-        <ellipse cx="72" cy="60" rx="13" ry="6" transform="rotate(20 72 60)" />
-        {/* Leaf 3 */}
-        <ellipse cx="65" cy="82" rx="14" ry="6" transform="rotate(-25 65 82)" />
-        {/* Leaf 4 */}
-        <ellipse cx="58" cy="105" rx="12" ry="5" transform="rotate(15 58 105)" />
-        {/* Small berry circles */}
-        <circle cx="95" cy="22" r="4" />
-        <circle cx="89" cy="16" r="3" />
-      </svg>
-
-      {/* Bottom-left botanical: curved stem with leaves */}
-      <svg
-        aria-hidden
-        viewBox="0 0 110 150"
-        width={110}
-        height={150}
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          zIndex: 0,
-          pointerEvents: 'none',
-          color: 'var(--mauve)',
-          opacity: 0.055,
-        }}
-        fill="currentColor"
-        stroke="none"
-      >
-        {/* Main curved stem */}
-        <path d="M20 150 C25 120, 35 95, 50 68 C60 48, 70 30, 80 10" strokeWidth="3" stroke="currentColor" fill="none" />
-        {/* Leaf 1 */}
-        <ellipse cx="30" cy="128" rx="13" ry="6" transform="rotate(25 30 128)" />
-        {/* Leaf 2 */}
-        <ellipse cx="42" cy="100" rx="14" ry="6" transform="rotate(-20 42 100)" />
-        {/* Leaf 3 */}
-        <ellipse cx="58" cy="72" rx="13" ry="5" transform="rotate(30 58 72)" />
+        <defs>
+          <filter id="orb-blur-a" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="38" />
+          </filter>
+          <filter id="orb-blur-b" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="52" />
+          </filter>
+          <filter id="orb-blur-c" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="44" />
+          </filter>
+        </defs>
+        {/* Top-right pink glow */}
+        <ellipse cx="360" cy="80" rx="130" ry="110" fill="rgba(232,130,175,0.18)" filter="url(#orb-blur-a)" />
+        {/* Top-right secondary rose shimmer */}
+        <ellipse cx="390" cy="30" rx="80" ry="60" fill="rgba(210,100,150,0.12)" filter="url(#orb-blur-b)" />
+        {/* Bottom-left lavender dream */}
+        <ellipse cx="40" cy="620" rx="160" ry="130" fill="rgba(185,140,210,0.14)" filter="url(#orb-blur-b)" />
+        {/* Mid-left blush drift */}
+        <ellipse cx="20" cy="340" rx="100" ry="90" fill="rgba(240,160,200,0.10)" filter="url(#orb-blur-c)" />
+        {/* Centre-bottom warm rose */}
+        <ellipse cx="200" cy="680" rx="120" ry="80" fill="rgba(220,120,160,0.09)" filter="url(#orb-blur-a)" />
       </svg>
     </>
   )

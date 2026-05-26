@@ -7,35 +7,35 @@
 :root {
   --font-serif: 'Cormorant Garamond', Georgia, serif;
 
-  --cream: #FAF3F6;          /* soft pink-cream */
-  --blush: #F0D4DF;          /* pale rose blush */
-  --blush-mid: #E4C2D2;      /* deeper blush */
-  --rose: #C47880;           /* dusty rose */
-  --mauve: #7A4E68;          /* purple-mauve */
-  --plum: #2E1425;           /* deep plum text */
+  --cream: #FEF0F7;          /* vivid pink-cream */
+  --blush: #FAD4EC;          /* bright rose blush */
+  --blush-mid: #F0BAD8;      /* rich blush */
+  --rose: #D4607A;           /* vibrant rose-pink */
+  --mauve: #8A4A70;          /* warm purple-mauve */
+  --plum: #2E1228;           /* deep plum text */
   --sage: #8AAF8E;           /* matcha sage */
   --sage-d: #6A8F72;         /* deep matcha */
-  --periwinkle: #9BA8C2;     /* dusty lavender-grey */
+  --periwinkle: #B8A8D4;     /* dreamy lavender */
   --gold: #C4943C;           /* amber honey */
-  --soft: #9A6878;           /* warm mauve-pink */
-  --line: rgba(196,120,128,0.12);
-  --glass: rgba(255,246,250,0.84);
+  --soft: #A85880;           /* warm pink-mauve */
+  --line: rgba(212,96,122,0.14);
+  --glass: rgba(255,236,248,0.86);
 
   /* Surface tokens */
-  --nav-bg:     rgba(252,244,248,0.94);
-  --surface:    rgba(253,247,252,0.98);
-  --surface-hi: rgba(255,250,254,0.99);
-  --field:      rgba(255,246,250,0.65);
+  --nav-bg:     rgba(254,240,250,0.95);
+  --surface:    rgba(255,244,252,0.98);
+  --surface-hi: rgba(255,248,254,0.99);
+  --field:      rgba(255,240,250,0.68);
 
   /* RGB component variables */
-  --rc: 196, 120, 128;   /* dusty rose */
-  --pc: 155, 168, 194;   /* dusty lavender-grey */
-  --mc: 122, 78, 104;    /* purple-mauve */
-  --bc: 240, 212, 223;   /* pale blush */
+  --rc: 212, 96, 122;    /* vibrant rose */
+  --pc: 184, 168, 212;   /* dreamy lavender */
+  --mc: 138, 74, 112;    /* warm mauve */
+  --bc: 250, 212, 236;   /* bright blush */
 
   /* Chalk label tokens */
-  --chalk-bg:   rgba(46,20,37,0.88);
-  --chalk-text: #FAF0F4;
+  --chalk-bg:   rgba(46,18,40,0.88);
+  --chalk-text: #FFF0F7;
 }
 
 html, body {
@@ -61,9 +61,9 @@ body {
 .glass {
   position: relative;
   background: var(--glass);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255,252,246,0.90);
-  box-shadow: 0 2px 18px rgba(130,75,55,0.07), 0 1px 4px rgba(130,75,55,0.04);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255,220,240,0.80);
+  box-shadow: 0 2px 20px rgba(212,96,122,0.08), 0 1px 4px rgba(180,80,130,0.05);
 }
 .glass::before {
   content: '';
@@ -80,11 +80,12 @@ body {
 /* Background gradient */
 .bg-haven {
   background:
-    radial-gradient(ellipse at 15% 15%, rgba(196,120,128,0.10) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 85%, rgba(122,78,104,0.07) 0%, transparent 55%),
-    radial-gradient(ellipse at 72% 12%, rgba(196,148,60,0.05) 0%, transparent 45%),
-    radial-gradient(ellipse at 28% 88%, rgba(155,168,194,0.05) 0%, transparent 45%),
-    #FAF3F6;
+    radial-gradient(ellipse at 10% 12%, rgba(232,110,160,0.18) 0%, transparent 52%),
+    radial-gradient(ellipse at 88% 82%, rgba(185,100,160,0.13) 0%, transparent 52%),
+    radial-gradient(ellipse at 75% 8%,  rgba(220,140,190,0.12) 0%, transparent 42%),
+    radial-gradient(ellipse at 25% 92%, rgba(180,148,220,0.10) 0%, transparent 42%),
+    radial-gradient(ellipse at 50% 50%, rgba(255,200,230,0.06) 0%, transparent 65%),
+    #FEF0F7;
 }
 
 /* ── Dark mode vars (shared between media query and manual override) ─────── */
@@ -92,77 +93,77 @@ body {
 /* System dark — suppressed when user explicitly chose light */
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) {
-    --cream:       #1A1018;   /* deep plum-dark */
-    --blush:       #3A2030;
-    --blush-mid:   #4A2C3E;
-    --rose:        #E09098;   /* bright rose */
-    --mauve:       #C090B0;   /* lilac-mauve */
-    --plum:        #F5EAF2;   /* light blush text */
+    --cream:       #1E0F1A;   /* deep plum-dark */
+    --blush:       #3E1E32;
+    --blush-mid:   #522838;
+    --rose:        #F07098;   /* vivid pink-rose */
+    --mauve:       #D098C0;   /* bright lilac-mauve */
+    --plum:        #FAE8F4;   /* light blush text */
     --sage:        #7A9C7E;
     --sage-d:      #9ABB9E;
-    --periwinkle:  #9BA8C4;
+    --periwinkle:  #C0A8DC;
     --gold:        #C8A860;
-    --soft:        #C09090;
-    --line:        rgba(196,120,128,0.18);
-    --glass:       rgba(32,16,26,0.93);
-    --nav-bg:      rgba(20,10,16,0.97);
-    --surface:     rgba(26,14,22,0.99);
-    --surface-hi:  rgba(30,18,26,1);
-    --field:       rgba(255,255,255,0.06);
-    --rc: 224, 144, 152;
-    --pc: 155, 168, 196;
-    --mc: 192, 144, 176;
-    --bc: 120, 80, 100;
-    --chalk-bg:   rgba(80,40,60,0.90);
-    --chalk-text: #F5EAF2;
+    --soft:        #D098A8;
+    --line:        rgba(240,112,152,0.20);
+    --glass:       rgba(38,16,30,0.93);
+    --nav-bg:      rgba(24,10,20,0.97);
+    --surface:     rgba(30,14,26,0.99);
+    --surface-hi:  rgba(36,18,30,1);
+    --field:       rgba(255,255,255,0.07);
+    --rc: 240, 112, 152;
+    --pc: 192, 168, 220;
+    --mc: 208, 152, 192;
+    --bc: 130, 70, 105;
+    --chalk-bg:   rgba(90,36,64,0.90);
+    --chalk-text: #FAE8F4;
     color-scheme: dark;
   }
   html:not([data-theme="light"]) body { background-color: var(--cream); }
   html:not([data-theme="light"]) .bg-haven {
     background:
-      radial-gradient(ellipse at 15% 15%, rgba(196,120,128,0.22) 0%, transparent 55%),
-      radial-gradient(ellipse at 85% 85%, rgba(122,78,104,0.14) 0%, transparent 55%),
-      radial-gradient(ellipse at 72% 12%, rgba(160,100,130,0.10) 0%, transparent 45%),
-      radial-gradient(ellipse at 28% 88%, rgba(100,80,110,0.08) 0%, transparent 45%),
-      #1A1018;
+      radial-gradient(ellipse at 10% 12%, rgba(220,80,130,0.28) 0%, transparent 52%),
+      radial-gradient(ellipse at 88% 82%, rgba(160,80,130,0.18) 0%, transparent 52%),
+      radial-gradient(ellipse at 75% 8%,  rgba(200,100,160,0.14) 0%, transparent 42%),
+      radial-gradient(ellipse at 25% 92%, rgba(150,100,180,0.12) 0%, transparent 42%),
+      #1E0F1A;
   }
 }
 
 /* Manual dark override — works even when system is in light mode */
 html[data-theme="dark"] {
-  --cream:       #1A1018;
-  --blush:       #3A2030;
-  --blush-mid:   #4A2C3E;
-  --rose:        #E09098;
-  --mauve:       #C090B0;
-  --plum:        #F5EAF2;
+  --cream:       #1E0F1A;
+  --blush:       #3E1E32;
+  --blush-mid:   #522838;
+  --rose:        #F07098;
+  --mauve:       #D098C0;
+  --plum:        #FAE8F4;
   --sage:        #7A9C7E;
   --sage-d:      #9ABB9E;
-  --periwinkle:  #9BA8C4;
+  --periwinkle:  #C0A8DC;
   --gold:        #C8A860;
-  --soft:        #C09090;
-  --line:        rgba(196,120,128,0.18);
-  --glass:       rgba(32,16,26,0.93);
-  --nav-bg:      rgba(20,10,16,0.97);
-  --surface:     rgba(26,14,22,0.99);
-  --surface-hi:  rgba(30,18,26,1);
-  --field:       rgba(255,255,255,0.06);
-  --rc: 224, 144, 152;
-  --pc: 155, 168, 196;
-  --mc: 192, 144, 176;
-  --bc: 120, 80, 100;
-  --chalk-bg:   rgba(80,40,60,0.90);
-  --chalk-text: #F5EAF2;
+  --soft:        #D098A8;
+  --line:        rgba(240,112,152,0.20);
+  --glass:       rgba(38,16,30,0.93);
+  --nav-bg:      rgba(24,10,20,0.97);
+  --surface:     rgba(30,14,26,0.99);
+  --surface-hi:  rgba(36,18,30,1);
+  --field:       rgba(255,255,255,0.07);
+  --rc: 240, 112, 152;
+  --pc: 192, 168, 220;
+  --mc: 208, 152, 192;
+  --bc: 130, 70, 105;
+  --chalk-bg:   rgba(90,36,64,0.90);
+  --chalk-text: #FAE8F4;
   color-scheme: dark;
 }
 html[data-theme="dark"] body { background-color: var(--cream); }
 html[data-theme="dark"] .bg-haven {
   background:
-    radial-gradient(ellipse at 15% 15%, rgba(196,120,128,0.22) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 85%, rgba(122,78,104,0.14) 0%, transparent 55%),
-    radial-gradient(ellipse at 72% 12%, rgba(160,100,130,0.10) 0%, transparent 45%),
-    radial-gradient(ellipse at 28% 88%, rgba(100,80,110,0.08) 0%, transparent 45%),
-    #1A1018;
+    radial-gradient(ellipse at 10% 12%, rgba(220,80,130,0.28) 0%, transparent 52%),
+    radial-gradient(ellipse at 88% 82%, rgba(160,80,130,0.18) 0%, transparent 52%),
+    radial-gradient(ellipse at 75% 8%,  rgba(200,100,160,0.14) 0%, transparent 42%),
+    radial-gradient(ellipse at 25% 92%, rgba(150,100,180,0.12) 0%, transparent 42%),
+    #1E0F1A;
 }
 
 /* ── Color themes ────────────────────────────────────────────────────────── */
@@ -218,15 +219,15 @@ html[data-theme="dark"] .bg-haven {
   --surface: rgba(24,28,34,0.98); --surface-hi: rgba(28,32,38,1);
 }
 [data-theme="dark"][data-color="bloom"] {
-  --rose: #B89AE0; --mauve: #9878C8; --soft: #A888CC;
-  --rc: 184, 154, 224; --mc: 152, 120, 200; --bc: 196, 178, 232;
-  --glass: rgba(32,28,36,0.90); --nav-bg: rgba(20,18,24,0.96);
-  --surface: rgba(26,24,30,0.98); --surface-hi: rgba(30,28,34,1);
+  --rose: #D08AE8; --mauve: #B878D8; --soft: #C888DC;
+  --rc: 208, 138, 232; --mc: 184, 120, 216; --bc: 220, 188, 248;
+  --glass: rgba(36,28,40,0.90); --nav-bg: rgba(22,18,26,0.96);
+  --surface: rgba(28,24,32,0.98); --surface-hi: rgba(32,28,36,1);
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"])[data-color="sage"]  { --rose: #8EC09A; --mauve: #6A9878; --soft: #80A888; --rc: 142,192,154; --mc: 106,152,120; --bc: 160,196,168; --glass: rgba(32,36,32,0.90); --nav-bg: rgba(20,24,20,0.96); --surface: rgba(26,30,26,0.98); --surface-hi: rgba(30,34,30,1); }
   html:not([data-theme="light"])[data-color="ocean"] { --rose: #6AAAC8; --mauve: #4888A8; --soft: #6898B4; --rc: 106,170,200; --mc: 72,136,168;  --bc: 148,188,212; --glass: rgba(28,32,38,0.90); --nav-bg: rgba(18,22,28,0.96); --surface: rgba(24,28,34,0.98); --surface-hi: rgba(28,32,38,1); }
-  html:not([data-theme="light"])[data-color="bloom"] { --rose: #B89AE0; --mauve: #9878C8; --soft: #A888CC; --rc: 184,154,224; --mc: 152,120,200; --bc: 196,178,232; --glass: rgba(32,28,36,0.90); --nav-bg: rgba(20,18,24,0.96); --surface: rgba(26,24,30,0.98); --surface-hi: rgba(30,28,34,1); }
+  html:not([data-theme="light"])[data-color="bloom"] { --rose: #D08AE8; --mauve: #B878D8; --soft: #C888DC; --rc: 208,138,232; --mc: 184,120,216; --bc: 220,188,248; --glass: rgba(36,28,40,0.90); --nav-bg: rgba(22,18,26,0.96); --surface: rgba(28,24,32,0.98); --surface-hi: rgba(32,28,36,1); }
 }
 
 /* ── Dynamic background per color theme ─────────────────────────────────── */
@@ -431,33 +432,33 @@ button, a, [role="button"] {
 /* Pin gradient to viewport so it doesn't tile on long pages */
 .bg-haven { background-attachment: fixed !important; }
 
-/* ── Night mode (9 pm – 6 am) — soft rose-mauve */
+/* ── Night mode (9 pm – 6 am) — dreamy deep pink */
 [data-time="night"] .bg-haven {
   background:
-    radial-gradient(ellipse at 15% 15%, rgba(196,120,128,0.14) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 85%, rgba(122,78,104,0.10) 0%, transparent 55%),
-    radial-gradient(ellipse at 70% 10%, rgba(196,148,60,0.07) 0%, transparent 45%),
-    radial-gradient(ellipse at 30% 90%, rgba(155,168,194,0.06) 0%, transparent 45%),
-    #FAF0F4;
+    radial-gradient(ellipse at 10% 12%, rgba(220,90,140,0.20) 0%, transparent 52%),
+    radial-gradient(ellipse at 88% 82%, rgba(160,90,150,0.14) 0%, transparent 52%),
+    radial-gradient(ellipse at 70% 8%,  rgba(200,120,170,0.11) 0%, transparent 42%),
+    radial-gradient(ellipse at 30% 92%, rgba(170,130,210,0.09) 0%, transparent 42%),
+    #FDF0F6;
   background-attachment: fixed;
 }
 [data-time="night"][data-theme="dark"] .bg-haven {
   background:
-    radial-gradient(ellipse at 15% 15%, rgba(180,100,120,0.26) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 85%, rgba(120,60,90,0.16) 0%, transparent 55%),
-    radial-gradient(ellipse at 70% 10%, rgba(150,80,110,0.13) 0%, transparent 45%),
-    radial-gradient(ellipse at 30% 90%, rgba(100,70,90,0.10) 0%, transparent 45%),
-    #1E1020;
+    radial-gradient(ellipse at 10% 12%, rgba(220,70,120,0.32) 0%, transparent 52%),
+    radial-gradient(ellipse at 88% 82%, rgba(150,60,110,0.20) 0%, transparent 52%),
+    radial-gradient(ellipse at 70% 8%,  rgba(180,80,140,0.16) 0%, transparent 42%),
+    radial-gradient(ellipse at 30% 92%, rgba(120,80,160,0.14) 0%, transparent 42%),
+    #1F0D1C;
   background-attachment: fixed;
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"])[data-time="night"] .bg-haven {
     background:
-      radial-gradient(ellipse at 15% 15%, rgba(180,100,120,0.26) 0%, transparent 55%),
-      radial-gradient(ellipse at 85% 85%, rgba(120,60,90,0.16) 0%, transparent 55%),
-      radial-gradient(ellipse at 70% 10%, rgba(150,80,110,0.13) 0%, transparent 45%),
-      radial-gradient(ellipse at 30% 90%, rgba(100,70,90,0.10) 0%, transparent 45%),
-      #1E1020;
+      radial-gradient(ellipse at 10% 12%, rgba(220,70,120,0.32) 0%, transparent 52%),
+      radial-gradient(ellipse at 88% 82%, rgba(150,60,110,0.20) 0%, transparent 52%),
+      radial-gradient(ellipse at 70% 8%,  rgba(180,80,140,0.16) 0%, transparent 42%),
+      radial-gradient(ellipse at 30% 92%, rgba(120,80,160,0.14) 0%, transparent 42%),
+      #1F0D1C;
     background-attachment: fixed;
   }
 }
