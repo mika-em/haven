@@ -1589,6 +1589,7 @@ export default function TodayPage() {
 
   const [isHardDay,        setIsHardDay]        = useState(false)
   const [hardDayDismissed, setHardDayDismissed] = useState(false)
+  const [suggestHardDay,   setSuggestHardDay]   = useState(false)
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Habits
@@ -1673,11 +1674,16 @@ export default function TodayPage() {
         sb.from('schedules').select('date').eq('user_id', user.id).lt('date', TODAY).order('date', { ascending: false }).limit(1).maybeSingle(),
         sb.from('schedules').select('sections').eq('user_id', user.id).eq('date', DAY_BEFORE_YESTERDAY).maybeSingle(),
       ])
-      // Gap detection: haven't opened in 2+ days
-      if (!localStorage.getItem(`haven-hard-day-dismissed-${TODAY}`) && lastScheduleData?.date) {
+      // Gap detection: haven't opened in 2+ days — suggest gentle mode, don't auto-enable
+      if (lastScheduleData?.date &&
+          !localStorage.getItem(`haven-hard-day-${TODAY}`) &&
+          !localStorage.getItem(`haven-hard-day-offered-${TODAY}`)) {
         const lastMs = new Date(lastScheduleData.date as string).getTime()
         const dayGap = Math.floor((new Date(TODAY).getTime() - lastMs) / 86_400_000)
-        if (dayGap >= 2) { setIsHardDay(true); localStorage.setItem(`haven-hard-day-${TODAY}`, '1') }
+        if (dayGap >= 2) {
+          setSuggestHardDay(true)
+          localStorage.setItem(`haven-hard-day-offered-${TODAY}`, '1')
+        }
       }
 
       // ── Carryover: yesterday's undone tasks + unfulfilled priorities ──────
@@ -1726,9 +1732,11 @@ export default function TodayPage() {
         }
       }
 
-      // Wake time / morning flow — determined after Supabase responds
-      if (data?.wake_time) {
-        setWakeTime(data.wake_time)
+      // Wake time / morning flow — Supabase OR localStorage backup
+      const localWakeDone = localStorage.getItem(`haven-morning-done-${TODAY}`)
+      const savedWake = data?.wake_time || localWakeDone || ''
+      if (savedWake) {
+        setWakeTime(savedWake)
         setShowMorningFlow(false)
       } else if (h < 12) {
         const now = new Date()
@@ -1755,9 +1763,11 @@ export default function TodayPage() {
       if (Array.isArray(data.priorities)) setPriorities(data.priorities)
       if (data.affirmation) setAffirmation(data.affirmation)
       if (data.energy_evening) setReflEveningEnergy(data.energy_evening as 'low'|'okay'|'good'|'great')
-      if (data.energy === 'low' && !localStorage.getItem(`haven-hard-day-dismissed-${TODAY}`)) {
-        setIsHardDay(true)
-        localStorage.setItem(`haven-hard-day-${TODAY}`, '1')
+      if (data.energy === 'low' &&
+          !localStorage.getItem(`haven-hard-day-${TODAY}`) &&
+          !localStorage.getItem(`haven-hard-day-offered-${TODAY}`)) {
+        setSuggestHardDay(true)
+        localStorage.setItem(`haven-hard-day-offered-${TODAY}`, '1')
       }
 
       // Pre-populate carryover from yesterday's incomplete priorities
@@ -1787,12 +1797,13 @@ export default function TodayPage() {
       sb.from('schedules').upsert({
         user_id: uid, date: TODAY, sections, energy, intention,
         tasks: quickTasks, priorities, affirmation,
+        ...(wakeTime ? { wake_time: wakeTime } : {}),
       }, { onConflict: 'user_id,date' }).then(() => {
         window.dispatchEvent(new CustomEvent('haven-ctx-refresh'))
       })
     }, 1000)
     return () => clearTimeout(timer)
-  }, [sections, energy, intention, quickTasks, priorities, affirmation, loaded])
+  }, [sections, energy, intention, quickTasks, priorities, affirmation, wakeTime, loaded])
 
   function savePriority(idx: number) {
     const text = priorityDraft.trim().toLowerCase()
@@ -1822,7 +1833,9 @@ export default function TodayPage() {
   }
 
   function dismissHardDay() {
+    setIsHardDay(false)
     setHardDayDismissed(true)
+    localStorage.removeItem(`haven-hard-day-${TODAY}`)
     localStorage.setItem(`haven-hard-day-dismissed-${TODAY}`, '1')
   }
 
@@ -1837,8 +1850,14 @@ export default function TodayPage() {
   }) {
     const time = fromPickerTime(data.wakeTime) || '7:30'
     setWakeTime(time)
+    localStorage.setItem(`haven-morning-done-${TODAY}`, time)
     setShowMorningFlow(false)
-    if (data.sleep === 'poor' && !localStorage.getItem(`haven-hard-day-dismissed-${TODAY}`)) activateHardDay()
+    if (data.sleep === 'poor' &&
+        !localStorage.getItem(`haven-hard-day-${TODAY}`) &&
+        !localStorage.getItem(`haven-hard-day-offered-${TODAY}`)) {
+      setSuggestHardDay(true)
+      localStorage.setItem(`haven-hard-day-offered-${TODAY}`, '1')
+    }
     if (data.intention.trim()) {
       const iv = data.intention.trim()
       setIntention(iv); setDraft(iv); setIntentionSet(true)
@@ -2431,8 +2450,29 @@ export default function TodayPage() {
               </button>
             </div>
 
-            {/* ── Single banner: hard day ── */}
-            {isHardDay && !hardDayDismissed ? (
+            {/* ── Gentle mode suggestion ── */}
+            {suggestHardDay && (
+              <div style={{ background: 'rgba(154,122,104,0.08)', border: '1px solid rgba(154,122,104,0.22)', borderRadius: 16, padding: '13px 16px', marginBottom: 12 }}>
+                <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 14, color: 'var(--plum)', lineHeight: 1.5, marginBottom: 10 }}>
+                  today might call for a gentler pace — want to switch to low energy mode?
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    onClick={() => { activateHardDay(); setSuggestHardDay(false) }}
+                    style={{ flex: 1, padding: '8px', borderRadius: 10, border: 'none', background: 'rgba(154,122,104,0.18)', color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                    yes, gentle mode
+                  </button>
+                  <button
+                    onClick={() => setSuggestHardDay(false)}
+                    style={{ flex: 1, padding: '8px', borderRadius: 10, border: '1px solid rgba(var(--rc),0.15)', background: 'none', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer' }}>
+                    no, I&apos;m good
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ── Active hard day banner ── */}
+            {isHardDay && !hardDayDismissed && (
               <div style={{ background: 'rgba(154,122,104,0.1)', border: '1px solid rgba(154,122,104,0.25)', borderRadius: 16, padding: '13px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--plum)', lineHeight: 1.5, marginBottom: 2 }}>low energy day</div>
@@ -2440,7 +2480,7 @@ export default function TodayPage() {
                 </div>
                 <button onClick={dismissHardDay} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--soft)', fontSize: 18, padding: '2px 4px', lineHeight: 1, flexShrink: 0, opacity: 0.5 }}>×</button>
               </div>
-) : null}
+            )}
 
             {/* ── Progress bar — silent 2px ── */}
             <div style={{ height: 2, borderRadius: 2, background: 'rgba(var(--rc),0.08)', overflow: 'hidden', marginBottom: 20 }}>
