@@ -359,13 +359,6 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
     prevDone.current = card.done
   }, [card.done]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const borderColor = card.highlight
-    ? 'var(--rose)'
-    : isNextUp && !card.done ? 'var(--rose)'
-    : sectionId === 'morning' ? 'rgba(var(--rc),0.4)'
-    : sectionId === 'evening' ? 'var(--mauve)'
-    : 'var(--sage-d)'
-
   return (
     <div style={{ marginBottom: 6 }}>
       <div
@@ -377,8 +370,7 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
             ? 'linear-gradient(135deg,rgba(var(--pc),0.15),rgba(var(--rc),0.06))'
             : isNextUp && !card.done ? 'rgba(var(--rc),0.04)' : 'var(--glass)',
           backdropFilter: 'blur(12px)',
-          borderLeft: `2px solid ${borderColor}`,
-          borderRadius: 14, padding: '12px 14px 12px 16px',
+          borderRadius: 14, padding: '12px 14px',
           opacity: card.done && !isNextUp ? 0.38 : 1, transition: 'opacity 0.3s',
           cursor: !editing ? 'pointer' : 'default',
           position: 'relative',
@@ -1136,12 +1128,8 @@ export default function TodayPage() {
   // Schedule card note expansion + Plan My Day step flow
   const [expandedCardId,   setExpandedCardId]   = useState<string | null>(null)
   const [planStep,         setPlanStep]         = useState(1)
-  const [skippedHabitIds,  setSkippedHabitIds]  = useState<Set<string>>(new Set())
 
   // Habits
-  const [habits,      setHabits]      = useState<{ id: string; name: string; icon_idx: number; frequency: string; target: number; sort_order: number; days_of_week?: number[] | null; why?: string | null }[]>([])
-  const [habitComps,  setHabitComps]  = useState<{ habit_id: string; date: string; count: number }[]>([])
-  // habitsOpen removed — habits section is always expanded
   const [whyOpenId,   setWhyOpenId]   = useState<string | null>(null)
 
   // Active Grow intentions — for priority suggestions
@@ -1214,11 +1202,9 @@ export default function TodayPage() {
       }
 
       const thirtyAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
-      const [{ data }, { data: erYest }, { data: habitsData }, { data: compsData }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }] = await Promise.all([
+      const [{ data }, { data: erYest }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }] = await Promise.all([
         sb.from('schedules').select('sections, energy, energy_evening, intention, tasks, priorities, wake_time, affirmation').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
-        sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
-        sb.from('habit_completions').select('*').eq('user_id', user.id).gte('date', thirtyAgo),
         sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('grow_items').select('id, label, stage').eq('user_id', user.id).eq('type', 'intent'),
         sb.from('schedules').select('priorities').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
@@ -1232,8 +1218,6 @@ export default function TodayPage() {
       }
 
       if (erYest?.intention_tomorrow) setYesterdayIntention(erYest.intention_tomorrow as string)
-      if (habitsData) setHabits(habitsData as typeof habits)
-      if (compsData)  setHabitComps(compsData as typeof habitComps)
       if (intentsData) {
         setIntents(
           (intentsData as { id: string; label: string; stage?: string }[])
@@ -1389,6 +1373,7 @@ export default function TodayPage() {
   const doneCount = allCards.filter(c => c.done).length
   const total     = allCards.length
   const pct       = total ? Math.round((doneCount / total) * 100) : 0
+  const hasSchedule = (sections.find(s => s.id === 'main')?.cards.length ?? 0) > 0
 
   const morningCards   = sections.find(s => s.id === 'morning')?.cards ?? []
   const morningEndMins = getMorningEndMins(wakeTime, morningCards)
@@ -1861,23 +1846,6 @@ export default function TodayPage() {
     setRenameDraft('')
   }
 
-  async function toggleHabit(habit: { id: string; target: number }) {
-    HAPTIC.light()
-    const comp = habitComps.find(c => c.habit_id === habit.id && c.date === TODAY)
-    const newCount = comp ? 0 : habit.target
-    setHabitComps(prev => {
-      const filtered = prev.filter(c => !(c.habit_id === habit.id && c.date === TODAY))
-      return newCount > 0 ? [...filtered, { habit_id: habit.id, date: TODAY, count: newCount }] : filtered
-    })
-    if (sbRef.current && userIdRef.current) {
-      if (newCount > 0) {
-        await sbRef.current.from('habit_completions').upsert({ user_id: userIdRef.current, habit_id: habit.id, date: TODAY, count: newCount }, { onConflict: 'user_id,habit_id,date' })
-      } else {
-        await sbRef.current.from('habit_completions').delete().eq('user_id', userIdRef.current).eq('habit_id', habit.id).eq('date', TODAY)
-      }
-    }
-  }
-
   async function saveReflection() {
     const isFirstSave = !reflReflected
     setReflReflecting(false)
@@ -1923,7 +1891,7 @@ export default function TodayPage() {
       <div className="min-h-screen pb-48 page-enter">
         <TopNav />
         <main className="page-main" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 80px)' }}>
-          <div style={{ paddingTop: 80 }}>
+          <div style={{ paddingTop: 16 }}>
 
             {isNight ? (
               <>
@@ -1935,7 +1903,7 @@ export default function TodayPage() {
                 </div>
 
                 {intention && (
-                  <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid rgba(200,155,80,0.5)', borderRadius: 20, padding: '18px 20px', marginBottom: 14 }}>
+                  <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 14 }}>
                     <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>today&apos;s intention</div>
                     <div style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 18, color: 'var(--plum)', lineHeight: 1.5 }}>{intention}</div>
                   </div>
@@ -2049,7 +2017,7 @@ export default function TodayPage() {
 
             {/* ── Single banner: hard day > rescope > struggling link ── */}
             {isHardDay && !hardDayDismissed ? (
-              <div style={{ background: 'rgba(154,122,104,0.1)', border: '1px solid rgba(154,122,104,0.25)', borderLeft: '3px solid rgba(154,122,104,0.5)', borderRadius: 16, padding: '13px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ background: 'rgba(154,122,104,0.1)', border: '1px solid rgba(154,122,104,0.25)', borderRadius: 16, padding: '13px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--plum)', lineHeight: 1.5, marginBottom: 2 }}>low energy day</div>
                   <div style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.4 }}>small moves still move you. just one thing at a time.</div>
@@ -2088,7 +2056,7 @@ export default function TodayPage() {
             )}
 
             {/* ── Intention ── */}
-            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid var(--blush-mid)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
+            <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>today&apos;s intention</div>
                 {intentionSet && <button onClick={() => { setDraft(intention); setIntentionSet(false) }} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: 'var(--soft)', cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif' }}>edit</button>}
@@ -2133,77 +2101,6 @@ export default function TodayPage() {
                 ))}
               </div>
             </div>
-
-            {/* ── Habits ── */}
-            {habits.length > 0 && (() => {
-              const todayHabits = habits
-                .filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow))
-                .filter(h => !skippedHabitIds.has(h.id))
-                .slice(0, isHardDay ? 1 : undefined)
-              const doneCount2 = todayHabits.filter(h => (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target).length
-              const sevenDaysAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().split('T')[0] })()
-              return (
-                <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, marginBottom: 10, overflow: 'hidden' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px 4px' }}>
-                    <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)' }}>habits</span>
-                    <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.6 }}>{doneCount2}/{todayHabits.length}</span>
-                  </div>
-                  <div style={{ padding: '4px 16px 16px' }}>
-                    {isHardDay ? (
-                      <>
-                        <div style={{ fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.6, padding: '0 4px 10px', lineHeight: 1.4 }}>pick one that feels possible today</div>
-                        {todayHabits.map(h => {
-                          const ic = ICONS[h.icon_idx] ?? ICONS[0]
-                          const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
-                          const streak = habitComps.filter(c => c.habit_id === h.id && c.date >= sevenDaysAgo && c.count >= h.target).length
-                          return (
-                            <SwipeRow key={h.id} done={done} onComplete={() => toggleHabit(h)} onDelete={() => setSkippedHabitIds(prev => new Set([...prev, h.id]))} deleteLabel="skip" lSnap={-80}>
-                              <div
-                                onClick={() => toggleHabit(h)}
-                                style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 14, padding: '12px 14px', background: done ? ic.bg : 'rgba(var(--rc),0.04)', border: `1px solid ${done ? ic.stroke + '33' : 'rgba(var(--rc),0.08)'}`, opacity: done ? 0.72 : 1, transition: 'all 0.25s', cursor: 'pointer' }}>
-                                <div style={{ position: 'relative', flexShrink: 0 }}>
-                                  <div style={{ width: 40, height: 40, borderRadius: '50%', background: done ? ic.bg : 'rgba(var(--rc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: done ? `1.5px solid ${ic.stroke}44` : '1.5px solid transparent', transition: 'all 0.25s' }}>
-                                    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={done ? ic.stroke : 'rgba(var(--rc),0.4)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
-                                  </div>
-                                  <div style={{ position: 'absolute', top: 0, right: 0, width: 9, height: 9, borderRadius: '50%', background: streak > 0 ? 'var(--rose)' : 'rgba(var(--rc),0.18)', border: '2px solid var(--surface)', transition: 'background 0.2s' }} />
-                                </div>
-                                <div style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, color: done ? 'rgba(var(--mc),0.5)' : 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</div>
-                                <div style={{ width: 20, height: 20, borderRadius: '50%', border: `1.5px solid ${done ? 'var(--sage-d)' : 'rgba(var(--rc),0.2)'}`, background: done ? 'var(--sage)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'all 0.2s' }}>
-                                  {done && <svg viewBox="0 0 12 12" width={9} height={9} fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="2,6 5,9 10,3"/></svg>}
-                                </div>
-                              </div>
-                            </SwipeRow>
-                          )
-                        })}
-                      </>
-                    ) : (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                        {todayHabits.map(h => {
-                          const ic = ICONS[h.icon_idx] ?? ICONS[0]
-                          const done = (habitComps.find(c => c.habit_id === h.id && c.date === TODAY)?.count ?? 0) >= h.target
-                          const streak = habitComps.filter(c => c.habit_id === h.id && c.date >= sevenDaysAgo && c.count >= h.target).length
-                          return (
-                            <SwipeRow key={h.id} done={done} onComplete={() => toggleHabit(h)} onDelete={() => setSkippedHabitIds(prev => new Set([...prev, h.id]))} deleteLabel="skip" lSnap={-80}>
-                              <div
-                                onClick={() => toggleHabit(h)}
-                                style={{ borderRadius: 16, padding: '18px 12px 14px', textAlign: 'center', background: done ? ic.bg : 'rgba(var(--rc),0.04)', border: `1px solid ${done ? ic.stroke + '33' : 'rgba(var(--rc),0.08)'}`, opacity: done ? 0.72 : 1, transition: 'all 0.25s', cursor: 'pointer' }}>
-                                <div style={{ position: 'relative', display: 'inline-block', marginBottom: 10 }}>
-                                  <div style={{ width: 52, height: 52, borderRadius: '50%', background: done ? ic.bg : 'rgba(var(--rc),0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: done ? `1.5px solid ${ic.stroke}44` : '1.5px solid transparent', transition: 'all 0.25s' }}>
-                                    <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={done ? ic.stroke : 'rgba(var(--rc),0.4)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }} />
-                                  </div>
-                                  <div style={{ position: 'absolute', top: 1, right: 1, width: 10, height: 10, borderRadius: '50%', background: streak > 0 ? 'var(--rose)' : 'rgba(var(--rc),0.18)', border: '2px solid var(--surface)', transition: 'background 0.2s' }} />
-                                </div>
-                                <div style={{ fontSize: 11, color: done ? 'rgba(var(--mc),0.5)' : 'var(--plum)', fontFamily: 'DM Sans, sans-serif', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'rgba(var(--rc),0.3)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</div>
-                              </div>
-                            </SwipeRow>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })()}
 
             {/* ── Schedule ── */}
             {!loaded && (
@@ -2309,7 +2206,7 @@ export default function TodayPage() {
             })()}
 
             {/* ── Plan My Day — 5-step guided flow ── */}
-            <div style={{ marginTop: 8, marginBottom: 22 }}>
+            {(!hasSchedule || generating || reviewing) && <div style={{ marginTop: 8, marginBottom: 22 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px' }}>
                 <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--soft)', whiteSpace: 'nowrap' }}>
                   {isHardDay ? 'gentle schedule' : 'plan my day'}
@@ -2451,7 +2348,7 @@ export default function TodayPage() {
 
                 </div>
               )}
-            </div>
+            </div>}
 
               </>
             )}

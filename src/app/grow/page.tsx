@@ -277,7 +277,7 @@ function WeeklyPromptCard({
 
   return (
     <>
-      <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid var(--blush-mid)', borderRadius: 20, padding: '16px 20px', marginBottom: 10 }}>
+      <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '16px 20px', marginBottom: 10 }}>
         <button
           onClick={() => setOpen(o => !o)}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
@@ -492,7 +492,7 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone, onAdvance
     const borderColor  = READ_BORDER_COLOR[item.type as ContentType]
     const stageDisplay = CONTENT_STAGE_LABEL[stage] ?? CONTENT_STAGE_LABEL.done!
     return (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s', borderLeft: `2px solid ${borderColor}` }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
             {item.label}
@@ -508,7 +508,7 @@ function LearnItemRow({ item, editing, onEdit, onDelete, onToggleDone, onAdvance
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s', borderLeft: `2px solid ${WORK_BORDER_COLOR[category as GrowCategory] ?? '#b4b2a9'}` }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 14, padding: '12px 14px', marginBottom: 6, opacity: done ? 0.55 : 1, transition: 'opacity 0.3s' }}>
       <div style={{ flexShrink: 0 }}><IconBubble iconIdx={item.iconIdx} size={28} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 500, color: done ? 'var(--soft)' : 'var(--plum)', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'var(--soft)' }}>
@@ -1795,11 +1795,11 @@ export default function GrowPage() {
 
       <div className="min-h-screen pb-28 page-enter">
         <TopNav />
-        <main className="page-main" style={{ paddingBottom: 96 }}>
+        <main className="page-main" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 120px)' }}>
 
           {/* Header */}
           <div style={{ marginBottom: 22 }}>
-            <div style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 400, color: 'var(--plum)', lineHeight: 1.2 }}>grow</div>
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, fontWeight: 300, color: 'var(--mauve)', lineHeight: 1.2 }}>grow</div>
           </div>
 
           {/* ── Loading skeleton ── */}

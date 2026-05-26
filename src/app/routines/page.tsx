@@ -2,20 +2,22 @@
 
 import { useEffect, useRef, useState } from 'react'
 import TopNav from '@/components/layout/TopNav'
+import BottomNav from '@/components/layout/BottomNav'
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
-import IconBubble from '@/components/ui/IconBubble'
 import IconPicker from '@/components/ui/IconPicker'
 import BottomModal from '@/components/ui/BottomModal'
 import {
   type Card,
   formatDur, formatTimeDisplay, toPickerTime, fromPickerTime,
-  insertCardSorted, parseDur,
+  insertCardSorted, minutesToTime, timeToMinutes, localDateStr,
   DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE,
   readRoutines, saveRoutines,
 } from '@/lib/schedule'
 import { ICONS } from '@/lib/icons'
 import { tryCreateClient } from '@/lib/supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
+
+const TODAY = localDateStr()
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -243,11 +245,13 @@ function RoutineSection({ title, cards, onAdd, onEdit, onDelete, onReorder }: {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function RoutinesPage() {
-  const [morning, setMorning] = useState<Card[]>(DEFAULT_MORNING_ROUTINE)
-  const [evening, setEvening] = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
-  const [modal, setModal]     = useState<CardModal>(null)
-  const [saved,   setSaved]   = useState(false)
-  const [loaded,  setLoaded]  = useState(false)
+  const [morning,       setMorning]       = useState<Card[]>(DEFAULT_MORNING_ROUTINE)
+  const [evening,       setEvening]       = useState<Card[]>(DEFAULT_EVENING_ROUTINE)
+  const [modal,         setModal]         = useState<CardModal>(null)
+  const [saved,         setSaved]         = useState(false)
+  const [loaded,        setLoaded]        = useState(false)
+  const [todayWake,     setTodayWake]     = useState('')
+  const [eveningCutoff, setEveningCutoff] = useState(1320)
   const sbRef  = useRef<SupabaseClient | null>(null)
   const uidRef = useRef<string | null>(null)
 
@@ -263,10 +267,19 @@ export default function RoutinesPage() {
       if (!user) { setLoaded(true); return }
       sbRef.current = sb
       uidRef.current = user.id
-      const { data } = await sb.from('user_settings')
-        .select('morning_routine, evening_routine')
-        .eq('user_id', user.id)
-        .maybeSingle()
+
+      const [{ data }, { data: sched }] = await Promise.all([
+        sb.from('user_settings')
+          .select('morning_routine, evening_routine, evening_cutoff')
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        sb.from('schedules')
+          .select('wake_time')
+          .eq('user_id', user.id)
+          .eq('date', TODAY)
+          .maybeSingle(),
+      ])
+
       if (data) {
         if (Array.isArray(data.morning_routine) && data.morning_routine.length) {
           setMorning(data.morning_routine as Card[])
@@ -275,7 +288,10 @@ export default function RoutinesPage() {
         if (Array.isArray(data.evening_routine) && data.evening_routine.length) {
           setEvening(data.evening_routine as Card[])
         }
+        if (typeof data.evening_cutoff === 'number') setEveningCutoff(data.evening_cutoff)
       }
+      if (sched?.wake_time) setTodayWake(toPickerTime(sched.wake_time) ?? '')
+
       setLoaded(true)
     }
     loadFromSupabase()
@@ -317,6 +333,34 @@ export default function RoutinesPage() {
     persist(section === 'morning' ? list : morning, section === 'evening' ? list : evening)
   }
 
+  async function saveWakeTime(val: string) {
+    setTodayWake(val)
+    if (!sbRef.current || !uidRef.current) return
+    const time = val ? fromPickerTime(val) : null
+    await sbRef.current.from('schedules').upsert(
+      { user_id: uidRef.current, date: TODAY, wake_time: time, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,date' }
+    )
+    flashSaved()
+  }
+
+  async function saveEveningCutoff(val: string) {
+    const mins = val ? timeToMinutes(fromPickerTime(val)) : null
+    if (mins === null) return
+    setEveningCutoff(mins)
+    if (!sbRef.current || !uidRef.current) return
+    await sbRef.current.from('user_settings').upsert(
+      { user_id: uidRef.current, evening_cutoff: mins, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' }
+    )
+    flashSaved()
+  }
+
+  function flashSaved() {
+    setSaved(true)
+    setTimeout(() => setSaved(false), 1800)
+  }
+
   function persist(m: Card[], e: Card[]) {
     saveRoutines(m, e)
     if (sbRef.current && uidRef.current) {
@@ -327,28 +371,54 @@ export default function RoutinesPage() {
         updated_at: new Date().toISOString(),
       }, { onConflict: 'user_id' })
     }
-    setSaved(true)
-    setTimeout(() => setSaved(false), 1800)
+    flashSaved()
   }
 
   return (
     <>
       <TopNav />
-      <div className="bg-haven min-h-screen">
+      <div className="bg-haven min-h-screen pb-28">
         <main style={{ maxWidth: 430, margin: '0 auto', padding: 'calc(env(safe-area-inset-top,0px) + 80px) 22px 48px' }}>
 
           {/* Back + saved */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-            <a href="/today" style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', color: 'var(--soft)', fontSize: 13 }}>
+            <a href="/profile" style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', color: 'var(--soft)', fontSize: 13 }}>
               <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
               back
             </a>
             <span style={{ fontSize: 11, color: 'var(--sage-d)', fontWeight: 500, opacity: saved ? 1 : 0, transition: 'opacity 0.3s' }}>saved ✦</span>
           </div>
 
-          <p style={{ fontSize: 12, color: 'var(--soft)', lineHeight: 1.6, marginBottom: 28, opacity: 0.8 }}>
-            changes take effect from tomorrow. each morning and evening your routine loads fresh, ready to check off.
-          </p>
+          {/* ── Schedule ── */}
+          <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '18px 20px', marginBottom: 28 }}>
+            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 16 }}>schedule</div>
+
+            {/* Wake time */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)' }}>wake time</div>
+                <div style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.7, marginTop: 2 }}>used to anchor your morning schedule</div>
+              </div>
+              <input
+                type="time" value={todayWake}
+                onChange={e => saveWakeTime(e.target.value)}
+                style={{ background: 'rgba(var(--rc),0.07)', border: 'none', borderRadius: 10, padding: '7px 10px', fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', outline: 'none', WebkitAppearance: 'none', appearance: 'none' }}
+              />
+            </div>
+
+            {/* Evening cutoff */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--plum)' }}>evening starts at</div>
+                <div style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.7, marginTop: 2 }}>schedule items after this are evening</div>
+              </div>
+              <input
+                type="time" value={minutesToTime(eveningCutoff)}
+                onChange={e => saveEveningCutoff(e.target.value)}
+                style={{ background: 'rgba(var(--rc),0.07)', border: 'none', borderRadius: 10, padding: '7px 10px', fontSize: 13, color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', outline: 'none', WebkitAppearance: 'none', appearance: 'none' }}
+              />
+            </div>
+          </div>
 
           {!loaded && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -382,6 +452,8 @@ export default function RoutinesPage() {
 
         </main>
       </div>
+
+      <BottomNav />
 
       {modal && (
         <CardEditorModal modal={modal} onClose={() => setModal(null)} onSave={handleSave} />

@@ -955,7 +955,7 @@ export default function ReflectPage() {
       <TopNav />
       <main style={{
         maxWidth: 430, margin: '0 auto',
-        padding: 'calc(env(safe-area-inset-top, 0px) + 72px) 22px calc(env(safe-area-inset-bottom, 0px) + 96px)',
+        padding: 'calc(env(safe-area-inset-top, 0px) + 72px) 22px calc(env(safe-area-inset-bottom, 0px) + 120px)',
       }}>
         <h1 style={{
           fontFamily: 'Cormorant Garamond, serif',
