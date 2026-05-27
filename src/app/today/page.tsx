@@ -2326,7 +2326,7 @@ export default function TodayPage() {
           sbRef.current.from('schedules').upsert({
             user_id: userIdRef.current, date: TODAY, sections: newSections,
             energy, intention, tasks: quickTasks, priorities, affirmation,
-          }, { onConflict: 'user_id,date' })
+          }, { onConflict: 'user_id,date' }).then(() => {})
         }
         showToast('schedule generated')
         setBrewEnergy(null)
