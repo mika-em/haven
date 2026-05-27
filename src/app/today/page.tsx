@@ -568,6 +568,31 @@ function floatToEnergy(v: number): 'high' | 'medium' | 'low' {
   return v < 0.67 ? 'low' : v < 1.33 ? 'medium' : 'high'
 }
 
+// Convert 24-hr "H:MM" → "H:MM AM/PM" (used for card times → display strings)
+function to12hr(t: string): string {
+  const m = t.match(/^(\d{1,2}):(\d{2})$/)
+  if (!m) return t
+  const h = parseInt(m[1]), min = m[2]
+  const period = h >= 12 ? 'PM' : 'AM'
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
+  return `${h12}:${min} ${period}`
+}
+// Convert "H:MM AM/PM" → 24-hr "H:MM" (used when writing to Card.time / timeToMinutes)
+function from12hr(t: string): string {
+  const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
+  if (!m) return ''
+  let h = parseInt(m[1])
+  const min = m[2], period = m[3].toUpperCase()
+  if (period === 'AM' && h === 12) h = 0
+  if (period === 'PM' && h !== 12) h += 12
+  return `${h}:${min}`
+}
+// Split an "H:MM AM/PM" string into its parts for display
+function parseAMPM(t: string): { hm: string; period: 'AM' | 'PM' } {
+  const m = t.match(/^(\d{1,2}:\d{2})\s*(AM|PM)$/i)
+  return { hm: m?.[1] ?? '12:00', period: (m?.[2]?.toUpperCase() ?? 'PM') as 'AM' | 'PM' }
+}
+
 function EnergySlider({ value, onChange, disabled }: {
   value: 'high' | 'medium' | 'low' | null
   onChange: (v: 'high' | 'medium' | 'low') => void
@@ -840,6 +865,8 @@ const SLEEP_OPTS: { id: MorningSleep; label: string; dots: number }[] = [
 ]
 
 interface ManualCard { time: string; label: string }
+type MfTask   = { task: string; timePreference: 'morning' | 'afternoon' | 'evening' | 'anytime' }
+type FixedItem = { name: string; time: string }
 
 function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
   initialWake: string
@@ -849,7 +876,8 @@ function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
     wakeTime: string; intention: string; priorities: string[]; sleep: MorningSleep; affirmation: string
     brewEnergy: 'low'|'okay'|'good'|'great'|null
     brewFocus: 'scattered'|'okay'|'locked'|null
-    brewTasks: string; brewCommitments: string; brewMainTask: string
+    mfTasks: MfTask[]; mfFixed: FixedItem[]; brewMainTask: string
+    mfLunchTime: string; mfLunchDuration: number; mfSkipLunch: boolean
     shouldGenerate: boolean
     manualCards?: ManualCard[]
     moodMorning: string[]
@@ -865,11 +893,14 @@ function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
   const [p3, setP3] = useState('')
   const [affirmation, setAffirmation] = useState('')
   const [affirmIdx,   setAffirmIdx]   = useState(0)
-  const [mfEnergy,    setMfEnergy]    = useState<'low'|'okay'|'good'|'great'|null>(null)
-  const [mfFocus,     setMfFocus]     = useState<'scattered'|'okay'|'locked'|null>(null)
-  const [mfTasks,     setMfTasks]     = useState('')
-  const [mfFixed,     setMfFixed]     = useState('')
-  const [mfMain,      setMfMain]      = useState('')
+  const [mfEnergy,       setMfEnergy]       = useState<'low'|'okay'|'good'|'great'|null>(null)
+  const [mfFocus,        setMfFocus]        = useState<'scattered'|'okay'|'locked'|null>(null)
+  const [mfTasks,        setMfTasks]        = useState<MfTask[]>([{ task: '', timePreference: 'anytime' }])
+  const [mfFixed,        setMfFixed]        = useState<FixedItem[]>([{ name: '', time: '' }])
+  const [mfLunchTime,    setMfLunchTime]    = useState('12:30 PM')
+  const [mfLunchDuration,setMfLunchDuration]= useState(45)
+  const [mfSkipLunch,    setMfSkipLunch]    = useState(false)
+  const [mfMain,         setMfMain]         = useState('')
   const [manualCards, setManualCards] = useState<ManualCard[]>([{ time: '', label: '' }])
 
   const { affirmations, today: todayAffirm } = useAffirmations()
@@ -886,7 +917,10 @@ function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
     onDone({
       wakeTime: wake || '07:30', intention: intent, priorities: [p1, p2, p3], sleep, affirmation: chosen,
       brewEnergy: mfEnergy, brewFocus: mfFocus,
-      brewTasks: mfTasks, brewCommitments: mfFixed, brewMainTask: mfMain,
+      mfTasks: mfTasks.filter(t => t.task.trim()),
+      mfFixed: mfFixed.filter(f => f.name.trim()),
+      mfLunchTime, mfLunchDuration, mfSkipLunch,
+      brewMainTask: mfMain,
       shouldGenerate: opts?.shouldGenerate ?? false,
       manualCards: opts?.manualCards,
       moodMorning: mood,
@@ -1132,22 +1166,117 @@ function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
         {step === 7 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
-              what&apos;s on your plate?
+              anything locked in today?
             </h1>
-            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5, textAlign: 'center' }}>
-              tasks, errands, things to get done
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 16, lineHeight: 1.5, textAlign: 'center' }}>
+              appointments, calls, anything with a set time
             </p>
-            <textarea
-              value={mfTasks} autoFocus autoCapitalize="sentences"
-              onChange={e => {
-                setMfTasks(e.target.value)
-                const el = e.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px`
-              }}
-              placeholder="e.g. work on Haven, go for a walk, call someone you love..."
-              style={{ ...brewInputSt, minHeight: 100, maxHeight: 200, resize: 'none', overflow: 'auto', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
-            />
+
+            {/* Commitment rows */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
+              {mfFixed.map((item, i) => {
+                const { hm: fHm, period: fPeriod } = parseAMPM(item.time || '12:00 PM')
+                return (
+                  <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input
+                      autoFocus={i === 0}
+                      value={item.name}
+                      autoCapitalize="sentences"
+                      onChange={e => setMfFixed(prev => prev.map((f, j) => j === i ? { ...f, name: e.target.value } : f))}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') { e.preventDefault(); if (mfFixed.length < 6) setMfFixed(prev => [...prev.slice(0, i + 1), { name: '', time: '' }, ...prev.slice(i + 1)]) }
+                      }}
+                      placeholder={i === 0 ? 'e.g. dentist, team call...' : 'another commitment...'}
+                      style={{ ...brewInputSt, flex: 1 }}
+                    />
+                    {/* Custom time input: HH:MM text + AM/PM toggle */}
+                    <div style={{ display: 'flex', gap: 0, alignItems: 'center', flexShrink: 0, borderRadius: 10, border: '1.5px solid rgba(var(--rc),0.15)', overflow: 'hidden', background: 'var(--glass)' }}>
+                      <input
+                        value={item.time ? fHm : ''}
+                        onChange={e => {
+                          const hm = e.target.value
+                          setMfFixed(prev => prev.map((f, j) => j === i ? { ...f, time: hm ? `${hm} ${item.time ? fPeriod : 'AM'}` : '' } : f))
+                        }}
+                        placeholder="H:MM"
+                        style={{ width: 52, border: 'none', background: 'none', fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--ink)', textAlign: 'center', padding: '9px 4px', outline: 'none' }}
+                      />
+                      <button
+                        onClick={() => {
+                          const newPeriod = fPeriod === 'AM' ? 'PM' : 'AM'
+                          setMfFixed(prev => prev.map((f, j) => j === i ? { ...f, time: f.time ? `${fHm} ${newPeriod}` : '' } : f))
+                        }}
+                        style={{ padding: '9px 8px', border: 'none', background: item.time ? 'rgba(var(--rc),0.1)' : 'none', color: item.time ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 700, cursor: 'pointer', letterSpacing: '0.5px' }}>
+                        {item.time ? fPeriod : 'AM'}
+                      </button>
+                    </div>
+                    {mfFixed.length > 1 && (
+                      <button onClick={() => setMfFixed(prev => prev.filter((_, j) => j !== i))}
+                        style={{ width: 28, height: 28, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>×</button>
+                    )}
+                  </div>
+                )
+              })}
+              {mfFixed.length < 6 && (
+                <button onClick={() => setMfFixed(prev => [...prev, { name: '', time: '' }])}
+                  style={{ padding: '9px 14px', borderRadius: 12, border: '1px dashed rgba(var(--rc),0.2)', background: 'none', color: 'var(--soft)', fontSize: 12, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}>
+                  + add another
+                </button>
+              )}
+            </div>
+
+            {/* Lunch section */}
+            <div style={{ borderTop: '1px solid rgba(var(--rc),0.1)', paddingTop: 18, marginBottom: 24 }}>
+              {!mfSkipLunch ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                    <span style={{ fontSize: 13, color: 'var(--soft)', fontWeight: 600, minWidth: 44 }}>lunch</span>
+                    {/* Lunch time: HH:MM + AM/PM toggle */}
+                    {(() => {
+                      const { hm: lHm, period: lPeriod } = parseAMPM(mfLunchTime)
+                      return (
+                        <div style={{ display: 'flex', gap: 0, alignItems: 'center', borderRadius: 10, border: '1.5px solid rgba(var(--rc),0.15)', overflow: 'hidden', background: 'var(--glass)' }}>
+                          <input
+                            value={lHm}
+                            onChange={e => setMfLunchTime(`${e.target.value || '12:00'} ${lPeriod}`)}
+                            placeholder="H:MM"
+                            style={{ width: 52, border: 'none', background: 'none', fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--ink)', textAlign: 'center', padding: '9px 4px', outline: 'none' }}
+                          />
+                          <button
+                            onClick={() => setMfLunchTime(`${lHm} ${lPeriod === 'AM' ? 'PM' : 'AM'}`)}
+                            style={{ padding: '9px 8px', border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 700, cursor: 'pointer', letterSpacing: '0.5px' }}>
+                            {lPeriod}
+                          </button>
+                        </div>
+                      )
+                    })()}
+                    {/* Duration pills */}
+                    <div style={{ display: 'flex', gap: 5, marginLeft: 'auto' }}>
+                      {([30, 45, 60] as const).map(dur => (
+                        <button key={dur} onClick={() => setMfLunchDuration(dur)}
+                          style={{ padding: '7px 10px', borderRadius: 10, border: `1.5px solid ${mfLunchDuration === dur ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.12)'}`, background: mfLunchDuration === dur ? 'rgba(var(--rc),0.08)' : 'var(--glass)', color: mfLunchDuration === dur ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: mfLunchDuration === dur ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', whiteSpace: 'nowrap' }}>
+                          {dur === 60 ? '1 hr' : `${dur}m`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <button onClick={() => setMfSkipLunch(true)}
+                    style={{ background: 'none', border: 'none', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', opacity: 0.6, padding: 0 }}>
+                    skip lunch block
+                  </button>
+                </>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: 13, color: 'var(--soft)', opacity: 0.5, fontStyle: 'italic' }}>no lunch block</span>
+                  <button onClick={() => setMfSkipLunch(false)}
+                    style={{ background: 'none', border: 'none', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', marginLeft: 'auto' }}>
+                    add lunch
+                  </button>
+                </div>
+              )}
+            </div>
+
             <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(8) }} style={primaryBtn}>
-              {mfTasks.trim() ? 'next' : 'skip'}
+              {mfFixed.some(f => f.name.trim()) ? 'next' : 'skip'}
             </button>
           </>
         )}
@@ -1155,19 +1284,51 @@ function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
         {step === 8 && (
           <>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 30, color: 'var(--mauve)', fontWeight: 400, marginBottom: 8, textAlign: 'center' }}>
-              anything fixed in today?
+              what needs to happen today?
             </h1>
-            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5, textAlign: 'center' }}>
-              appointments, pickups, calls &#8212; things locked in
+            <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 16, lineHeight: 1.5, textAlign: 'center' }}>
+              add anything you want to get done &#8212; big or small
             </p>
-            <textarea
-              value={mfFixed} autoFocus autoCapitalize="sentences" rows={2}
-              onChange={e => setMfFixed(e.target.value)}
-              placeholder="e.g. 2pm dentist, pick up Jessie at 5..."
-              style={{ ...brewInputSt, resize: 'none', lineHeight: 1.6, marginBottom: 20 } as React.CSSProperties}
-            />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20, maxHeight: 300, overflowY: 'auto' }}>
+              {mfTasks.map((item, i) => (
+                <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '10px 12px', background: 'rgba(var(--rc),0.04)', borderRadius: 12 }}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input
+                      autoFocus={i === 0}
+                      value={item.task}
+                      autoCapitalize="sentences"
+                      onChange={e => setMfTasks(prev => prev.map((t, j) => j === i ? { ...t, task: e.target.value } : t))}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') { e.preventDefault(); if (mfTasks.length < 8) setMfTasks(prev => [...prev.slice(0, i + 1), { task: '', timePreference: 'anytime' }, ...prev.slice(i + 1)]) }
+                        if (e.key === 'Backspace' && item.task === '' && mfTasks.length > 1) { e.preventDefault(); setMfTasks(prev => prev.filter((_, j) => j !== i)) }
+                      }}
+                      placeholder={i === 0 ? 'e.g. finish proposal, call mum...' : 'another task...'}
+                      style={{ ...brewInputSt, flex: 1, padding: '9px 12px' }}
+                    />
+                    {mfTasks.length > 1 && (
+                      <button onClick={() => setMfTasks(prev => prev.filter((_, j) => j !== i))}
+                        style={{ width: 28, height: 28, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>×</button>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    {(['morning', 'afternoon', 'evening', 'anytime'] as const).map(tp => (
+                      <button key={tp} onClick={() => setMfTasks(prev => prev.map((t, j) => j === i ? { ...t, timePreference: tp } : t))}
+                        style={{ flex: 1, padding: '4px 2px', borderRadius: 7, border: `1px solid ${item.timePreference === tp ? 'rgba(var(--rc),0.4)' : 'rgba(var(--rc),0.1)'}`, background: item.timePreference === tp ? 'rgba(var(--rc),0.1)' : 'none', color: item.timePreference === tp ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 10, cursor: 'pointer' }}>
+                        {tp}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {mfTasks.length < 8 && (
+                <button onClick={() => setMfTasks(prev => [...prev, { task: '', timePreference: 'anytime' }])}
+                  style={{ padding: '9px 14px', borderRadius: 12, border: '1px dashed rgba(var(--rc),0.2)', background: 'none', color: 'var(--soft)', fontSize: 12, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}>
+                  + add another
+                </button>
+              )}
+            </div>
             <button onClick={() => { (document.activeElement as HTMLElement)?.blur(); setStep(9) }} style={primaryBtn}>
-              {mfFixed.trim() ? 'next' : 'skip'}
+              {mfTasks.some(t => t.task.trim()) ? 'next' : 'skip'}
             </button>
           </>
         )}
@@ -1538,14 +1699,14 @@ export default function TodayPage() {
   const { toast, showToast }          = useToast()
   const [brewEnergy,       setBrewEnergy]       = useState<'low'|'okay'|'good'|'great'|null>(null)
   const [brewFocus,        setBrewFocus]        = useState<'scattered'|'okay'|'locked'|null>(null)
-  const [brewTasks,        setBrewTasks]        = useState<string[]>([''])
+  const [brewTasks,        setBrewTasks]        = useState<MfTask[]>([{ task: '', timePreference: 'anytime' }])
   const [brewReview,       setBrewReview]       = useState('')
   const [brewReviewLoading,setBrewReviewLoading]= useState(false)
   const [brewAdjust,       setBrewAdjust]       = useState('')
-  const [brewCommitments,  setBrewCommitments]  = useState('')
+  const [brewFixed,        setBrewFixed]        = useState<FixedItem[]>([{ name: '', time: '' }])
   const [brewCarryover,    setBrewCarryover]    = useState('')
   const [brewMainTask,     setBrewMainTask]     = useState('')
-  const [brewLunchTime,    setBrewLunchTime]    = useState('12:30')
+  const [brewLunchTime,    setBrewLunchTime]    = useState('12:30 PM')
   const [brewLunchDuration,setBrewLunchDuration]= useState(45)
   const [brewSkipLunch,    setBrewSkipLunch]    = useState(false)
   const [carryoverItems,      setCarryoverItems]      = useState<CarryoverItem[]>([])
@@ -1670,7 +1831,7 @@ export default function TodayPage() {
 
       const thirtyAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
       const [{ data }, { data: erYest }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }, { data: twoDaysAgoSchedule }] = await Promise.all([
-        sb.from('schedules').select('sections, energy, energy_evening, intention, tasks, priorities, wake_time, affirmation, hard_day').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
+        sb.from('schedules').select('sections, energy, energy_evening, intention, tasks, priorities, wake_time, affirmation, hard_day, mf_tasks, mf_fixed, mf_lunch_time, mf_lunch_duration, mf_skip_lunch, brew_tasks, brew_fixed, brew_lunch_time, brew_lunch_duration, brew_skip_lunch').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('grow_items').select('id, label, stage').eq('user_id', user.id).eq('type', 'intent'),
@@ -1720,7 +1881,7 @@ export default function TodayPage() {
         // Pre-populate lunch time from yesterday's lunch card
         const yestLunchCard = yestMain.find((c: Card) => c.label === 'lunch')
         if (yestLunchCard) {
-          setBrewLunchTime(yestLunchCard.time)
+          setBrewLunchTime(to12hr(yestLunchCard.time))
           if (yestLunchCard.dur > 0) setBrewLunchDuration(yestLunchCard.dur)
         }
       }
@@ -1786,6 +1947,22 @@ export default function TodayPage() {
         localStorage.setItem(`haven-hard-day-offered-${TODAY}`, '1')
       }
 
+      // Restore brew flow state from DB (brew_* takes precedence; fall back to mf_* if brew not yet set)
+      const dbBrewTasks  = Array.isArray(data.brew_tasks)  ? data.brew_tasks  as MfTask[]   : null
+      const dbMfTasks    = Array.isArray(data.mf_tasks)    ? data.mf_tasks    as MfTask[]   : null
+      const dbBrewFixed  = Array.isArray(data.brew_fixed)  ? data.brew_fixed  as FixedItem[] : null
+      const dbMfFixed    = Array.isArray(data.mf_fixed)    ? data.mf_fixed    as FixedItem[] : null
+      if (dbBrewTasks?.length)      setBrewTasks(dbBrewTasks)
+      else if (dbMfTasks?.length)   setBrewTasks(dbMfTasks)
+      if (dbBrewFixed?.length)      setBrewFixed(dbBrewFixed)
+      else if (dbMfFixed?.length)   setBrewFixed(dbMfFixed)
+      const dbBrewLunchTime = (data.brew_lunch_time as string | null) || (data.mf_lunch_time as string | null)
+      if (dbBrewLunchTime) setBrewLunchTime(dbBrewLunchTime)
+      const dbBrewLunchDur = (data.brew_lunch_duration as number | null) || (data.mf_lunch_duration as number | null)
+      if (dbBrewLunchDur) setBrewLunchDuration(dbBrewLunchDur)
+      const dbBrewSkipLunch = data.brew_skip_lunch ?? data.mf_skip_lunch
+      if (dbBrewSkipLunch != null) setBrewSkipLunch(!!dbBrewSkipLunch)
+
       // Pre-populate carryover from yesterday's incomplete priorities
       if (yesterdaySchedule?.priorities) {
         const undone = (yesterdaySchedule.priorities as { text: string; done: boolean }[])
@@ -1811,16 +1988,23 @@ export default function TodayPage() {
     if (!loaded || !sbRef.current || !userIdRef.current) return
     const sb = sbRef.current, uid = userIdRef.current
     const timer = setTimeout(() => {
+      const brewTasksToSave  = brewTasks.filter(t => t.task.trim())
+      const brewFixedToSave  = brewFixed.filter(f => f.name.trim())
       sb.from('schedules').upsert({
         user_id: uid, date: TODAY, sections, energy, intention,
         tasks: quickTasks, priorities, affirmation, hard_day: isHardDay,
         ...(wakeTime ? { wake_time: wakeTime } : {}),
+        brew_tasks:         brewTasksToSave.length  ? brewTasksToSave  : null,
+        brew_fixed:         brewFixedToSave.length  ? brewFixedToSave  : null,
+        brew_lunch_time:    !brewSkipLunch ? brewLunchTime : null,
+        brew_lunch_duration:!brewSkipLunch ? brewLunchDuration     : null,
+        brew_skip_lunch:    brewSkipLunch,
       }, { onConflict: 'user_id,date' }).then(() => {
         window.dispatchEvent(new CustomEvent('haven-ctx-refresh'))
       })
     }, 1000)
     return () => clearTimeout(timer)
-  }, [sections, energy, intention, quickTasks, priorities, affirmation, wakeTime, isHardDay, loaded])
+  }, [sections, energy, intention, quickTasks, priorities, affirmation, wakeTime, isHardDay, loaded, brewTasks, brewFixed, brewLunchTime, brewLunchDuration, brewSkipLunch])
 
   function savePriority(idx: number) {
     const text = priorityDraft.trim().toLowerCase()
@@ -1872,7 +2056,8 @@ export default function TodayPage() {
     wakeTime: string; intention: string; priorities: string[]; sleep: MorningSleep; affirmation: string
     brewEnergy: 'low'|'okay'|'good'|'great'|null
     brewFocus: 'scattered'|'okay'|'locked'|null
-    brewTasks: string; brewCommitments: string; brewMainTask: string
+    mfTasks: MfTask[]; mfFixed: FixedItem[]; brewMainTask: string
+    mfLunchTime: string; mfLunchDuration: number; mfSkipLunch: boolean
     shouldGenerate: boolean
     manualCards?: ManualCard[]
     moodMorning: string[]
@@ -1899,9 +2084,11 @@ export default function TodayPage() {
 
     if (data.brewEnergy) setBrewEnergy(data.brewEnergy)
     if (data.brewFocus)  setBrewFocus(data.brewFocus)
-    if (data.brewTasks.trim())       setBrewTasks(data.brewTasks.trim().split('\n').filter(t => t.trim()).map(t => t.trim()))
-    if (data.brewCommitments.trim()) setBrewCommitments(data.brewCommitments.trim())
-    if (data.brewMainTask.trim())    setBrewMainTask(data.brewMainTask.trim())
+    if (data.mfTasks.length)   setBrewTasks(data.mfTasks)
+    if (data.mfFixed.length)   setBrewFixed(data.mfFixed)
+    if (!data.mfSkipLunch) { setBrewLunchTime(data.mfLunchTime); setBrewLunchDuration(data.mfLunchDuration) }
+    setBrewSkipLunch(data.mfSkipLunch)
+    if (data.brewMainTask.trim()) setBrewMainTask(data.brewMainTask.trim())
 
     if (data.manualCards?.length) {
       const newCards: Card[] = data.manualCards.map(mc => ({
@@ -1916,6 +2103,7 @@ export default function TodayPage() {
     }
 
     if (sbRef.current && userIdRef.current) {
+      const mfFixedToSave = data.mfFixed.filter(f => f.name.trim())
       sbRef.current.from('schedules').upsert({
         user_id: userIdRef.current, date: TODAY, wake_time: time,
         morning_sleep: data.sleep,
@@ -1923,6 +2111,11 @@ export default function TodayPage() {
         ...(newPriorities ? { priorities: newPriorities } : {}),
         ...(data.affirmation.trim() ? { affirmation: data.affirmation.trim() } : {}),
         ...(data.moodMorning.length ? { mood_morning: data.moodMorning } : {}),
+        mf_tasks:          data.mfTasks.length  ? data.mfTasks  : null,
+        mf_fixed:          mfFixedToSave.length  ? mfFixedToSave : null,
+        mf_lunch_time:     !data.mfSkipLunch ? data.mfLunchTime : null,
+        mf_lunch_duration: !data.mfSkipLunch ? data.mfLunchDuration   : null,
+        mf_skip_lunch:     data.mfSkipLunch,
       }, { onConflict: 'user_id,date' }).then(() => {})
     }
 
@@ -1930,15 +2123,54 @@ export default function TodayPage() {
       const wakeMinutes = timeToMinutes(fromPickerTime(data.wakeTime) || '7:30') ?? (9 * 60)
       const totalDur = morningRoutineRef.current.reduce((sum, c) => sum + (c.dur || 0), 0)
       const flowStartAfter = minutesToTime(wakeMinutes + Math.max(totalDur, 60))
-      const flowDesc = [
-        data.brewTasks.trim()       ? `Tasks to accomplish today:\n${data.brewTasks.trim()}` : '',
-        data.brewFocus              ? `Focus level: ${data.brewFocus === 'locked' ? 'locked in' : data.brewFocus}` : '',
-        data.brewCommitments.trim() ? `Fixed commitments: ${data.brewCommitments.trim()}` : '',
-        brewCarryover.trim()        ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
-        data.brewMainTask.trim()    ? `Most important today: ${data.brewMainTask.trim()}` : '',
-      ].filter(Boolean).join('\n')
       const flowEnergy: 'low' | 'medium' | 'high' = data.brewEnergy ? BREW_ENERGY_MAP[data.brewEnergy] : 'medium'
       const flowPriorities = newPriorities ?? priorities
+      const flowActivePriorities = flowPriorities.filter(p => p.text.trim()).map(p => p.text)
+
+      const flowLines: string[] = []
+      flowLines.push(`Energy: ${flowEnergy}`)
+      if (data.brewFocus) flowLines.push(`Focus: ${data.brewFocus === 'locked' ? 'locked in' : data.brewFocus}`)
+      flowLines.push(`Morning routine ends at: ${flowStartAfter} — schedule all tasks after this time`)
+
+      if (data.brewMainTask.trim()) {
+        flowLines.push('')
+        flowLines.push(`Most important today: ${data.brewMainTask.trim()}`)
+      }
+
+      const flowFixed = data.mfFixed.filter(f => f.name.trim())
+      if (flowFixed.length || !data.mfSkipLunch) {
+        flowLines.push('')
+        flowLines.push('Fixed commitments:')
+        for (const f of flowFixed) flowLines.push(`- ${f.name}${f.time ? ` at ${f.time}` : ''}`)
+        if (!data.mfSkipLunch) flowLines.push(`- lunch at ${data.mfLunchTime} (${data.mfLunchDuration} min — protected block, do not schedule anything during this window)`)
+      }
+
+      if (flowActivePriorities.length) {
+        flowLines.push('')
+        flowLines.push('Priorities:')
+        flowActivePriorities.forEach((p, i) => flowLines.push(`${i + 1}. ${p}`))
+      }
+
+      const flowPrioritySet = new Set(flowActivePriorities.map(p => p.toLowerCase().trim()))
+      const flowDedupedTasks = data.mfTasks.filter(t => t.task.trim() && !flowPrioritySet.has(t.task.toLowerCase().trim()))
+      if (flowDedupedTasks.length) {
+        flowLines.push('')
+        flowLines.push('Tasks:')
+        for (const t of flowDedupedTasks) {
+          const tp = t.timePreference !== 'anytime' ? ` (${t.timePreference})` : ''
+          flowLines.push(`- ${t.task}${tp}`)
+        }
+      }
+
+      if (brewCarryover.trim()) {
+        flowLines.push('')
+        flowLines.push('Carry over from yesterday:')
+        for (const item of brewCarryover.trim().split(',').map(s => s.trim()).filter(Boolean)) {
+          flowLines.push(`- ${item}`)
+        }
+      }
+
+      const flowDesc = flowLines.join('\n')
       setTimeout(() => doGenerate({ description: flowDesc, energy: flowEnergy, startAfter: flowStartAfter, priorities: flowPriorities }), 50)
     }
   }
@@ -2021,11 +2253,12 @@ export default function TodayPage() {
     setBrewReviewLoading(true)
     setBrewReview('')
     try {
-      const taskList = brewTasks.filter(t => t.trim())
+      const taskList = brewTasks.filter(t => t.task.trim()).map(t => t.task)
+      const fixedStr = brewFixed.filter(f => f.name.trim()).map(f => f.name + (f.time ? ` at ${f.time}` : '')).join(', ')
       const genDesc = [
-        taskList.length        ? `Tasks:\n${taskList.join('\n')}` : '',
-        brewCommitments.trim() ? `Fixed: ${brewCommitments.trim()}` : '',
-        brewMainTask.trim()    ? `Main task: ${brewMainTask.trim()}` : '',
+        taskList.length  ? `Tasks:\n${taskList.join('\n')}` : '',
+        fixedStr         ? `Fixed: ${fixedStr}` : '',
+        brewMainTask.trim() ? `Main task: ${brewMainTask.trim()}` : '',
       ].filter(Boolean).join('\n')
       const res = await fetch('/api/review-plan', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2038,7 +2271,7 @@ export default function TodayPage() {
   }
 
   function handlePlanStepChange(s: number) {
-    const reviewIdx = 6 + (carryoverLoaded && carryoverItems.length > 0 ? 1 : 0)
+    const reviewIdx = 5 + (carryoverLoaded && carryoverItems.length > 0 ? 1 : 0)
     if (s === reviewIdx) fetchBrewReview()
   }
 
@@ -2257,22 +2490,72 @@ export default function TodayPage() {
     const activePriorities = (opts?.priorities ?? priorities).filter(p => p.text.trim()).map(p => p.text)
     if (generating) return
     setGenerating(true)
-    const apiEnergy = opts?.energy ?? (brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium')
+    const apiEnergy       = opts?.energy ?? (brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium')
     const carryoverLabels = opts?.prependCards?.map(c => c.label) ?? []
-    const taskList = brewTasks.filter(t => t.trim())
-    const lunchCommitment = !brewSkipLunch ? `lunch at ${brewLunchTime} (${brewLunchDuration} min — protected block, do not schedule tasks during this window)` : ''
-    const allCommitmentsStr = [brewCommitments.trim(), lunchCommitment].filter(Boolean).join(', ')
-    const description = opts?.description ?? [
-      taskList.length            ? `Tasks to accomplish today:\n${taskList.join('\n')}` : '',
-      brewFocus                 ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
-      allCommitmentsStr          ? `Fixed commitments: ${allCommitmentsStr}` : '',
-      brewCarryover.trim()      ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
-      carryoverLabels.length    ? `Picking up from yesterday: ${carryoverLabels.join(', ')}` : '',
-      brewMainTask.trim()       ? `Most important today: ${brewMainTask.trim()}` : '',
-      brewAdjust.trim()         ? `Additional notes: ${brewAdjust.trim()}` : '',
-    ].filter(Boolean).join('\n')
-    const startAfterTime = opts?.startAfter ?? minutesToTime(morningEndMins)
-    const startAfterMins = timeToMinutes(startAfterTime) ?? morningEndMins
+    const startAfterTime  = opts?.startAfter ?? minutesToTime(morningEndMins)
+    const startAfterMins  = timeToMinutes(startAfterTime) ?? morningEndMins
+
+    const description = opts?.description ?? (() => {
+      const lines: string[] = []
+
+      lines.push(`Energy: ${apiEnergy}`)
+      if (brewFocus) lines.push(`Focus: ${brewFocus === 'locked' ? 'locked in' : brewFocus}`)
+      lines.push(`Morning routine ends at: ${startAfterTime} — schedule all tasks after this time`)
+
+      if (brewMainTask.trim()) {
+        lines.push('')
+        lines.push(`Most important today: ${brewMainTask.trim()}`)
+      }
+
+      // Fixed commitments always come before priorities / tasks
+      const fixedItems = brewFixed.filter(f => f.name.trim())
+      if (fixedItems.length || !brewSkipLunch) {
+        lines.push('')
+        lines.push('Fixed commitments:')
+        for (const f of fixedItems) lines.push(`- ${f.name}${f.time ? ` at ${f.time}` : ''}`)
+        if (!brewSkipLunch) lines.push(`- lunch at ${brewLunchTime} (${brewLunchDuration} min — protected block, do not schedule anything during this window)`)
+      }
+
+      if (activePriorities.length) {
+        lines.push('')
+        lines.push('Priorities:')
+        activePriorities.forEach((p, i) => lines.push(`${i + 1}. ${p}`))
+      }
+
+      // Dedup: remove tasks already listed in priorities
+      const prioritySet = new Set(activePriorities.map(p => p.toLowerCase().trim()))
+      const dedupedBrewTasks  = brewTasks.filter(t => t.task.trim() && !prioritySet.has(t.task.toLowerCase().trim()))
+      const dedupedQuickTasks = undoneTasks.filter(t => !prioritySet.has(t.toLowerCase().trim()))
+      if (dedupedBrewTasks.length || dedupedQuickTasks.length) {
+        lines.push('')
+        lines.push('Tasks:')
+        for (const t of dedupedBrewTasks) {
+          const tp = t.timePreference !== 'anytime' ? ` (${t.timePreference})` : ''
+          lines.push(`- ${t.task}${tp}`)
+        }
+        for (const t of dedupedQuickTasks) lines.push(`- ${t}`)
+      }
+
+      // Carryover: merge card labels + brew text, deduplicate
+      const carryoverSeen = new Set<string>()
+      const allCarryover: string[] = []
+      for (const item of [...carryoverLabels, ...brewCarryover.trim().split(',').map(s => s.trim()).filter(Boolean)]) {
+        const key = item.toLowerCase()
+        if (!carryoverSeen.has(key)) { carryoverSeen.add(key); allCarryover.push(item) }
+      }
+      if (allCarryover.length) {
+        lines.push('')
+        lines.push('Carry over from yesterday:')
+        for (const item of allCarryover) lines.push(`- ${item}`)
+      }
+
+      if (brewAdjust.trim()) {
+        lines.push('')
+        lines.push(`Additional notes: ${brewAdjust.trim()}`)
+      }
+
+      return lines.join('\n')
+    })()
     try {
       const res = await fetch('/api/generate-schedule', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2307,10 +2590,11 @@ export default function TodayPage() {
 
         // Inject lunch card — always client-side so it's reliable and styled correctly
         if (!brewSkipLunch) {
-          const lunchMins = timeToMinutes(brewLunchTime)
+          const lunchTime24 = from12hr(brewLunchTime)
+          const lunchMins = timeToMinutes(lunchTime24)
           if (lunchMins !== null) {
             const lunchCard: Card = {
-              id: uid(), label: 'lunch', time: brewLunchTime,
+              id: uid(), label: 'lunch', time: lunchTime24,
               dur: brewLunchDuration, done: false, iconIdx: 16,
               note: '', tip: '', highlight: false,
             }
@@ -2331,10 +2615,10 @@ export default function TodayPage() {
         showToast('schedule generated')
         setBrewEnergy(null)
         setBrewFocus(null)
-        setBrewTasks([''])
+        setBrewTasks([{ task: '', timePreference: 'anytime' }])
         setBrewAdjust('')
         setBrewReview('')
-        setBrewCommitments('')
+        setBrewFixed([{ name: '', time: '' }])
         setBrewCarryover('')
         setBrewMainTask('')
         setBrewSkipLunch(false)
@@ -2916,35 +3200,45 @@ export default function TodayPage() {
             content: (
               <>
                 <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>what&apos;s on your plate?</h2>
-                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 16, lineHeight: 1.5 }}>one task per line — hit return to add more</p>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 16, lineHeight: 1.5 }}>hit return to add more</p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {brewTasks.map((task, i) => (
-                    <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <input
-                        autoFocus={i === 0}
-                        value={task}
-                        autoCapitalize="sentences"
-                        onChange={e => setBrewTasks(prev => prev.map((t, j) => j === i ? e.target.value : t))}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            if (brewTasks.length < 8) setBrewTasks(prev => [...prev.slice(0, i + 1), '', ...prev.slice(i + 1)])
-                          }
-                          if (e.key === 'Backspace' && task === '' && brewTasks.length > 1) {
-                            e.preventDefault()
-                            setBrewTasks(prev => prev.filter((_, j) => j !== i))
-                          }
-                        }}
-                        placeholder={i === 0 ? 'e.g. work on Haven, go for a walk...' : 'another task...'}
-                        style={{ ...brewInputSt, flex: 1 }}
-                      />
-                      {brewTasks.length > 1 && (
-                        <button onClick={() => setBrewTasks(prev => prev.filter((_, j) => j !== i))} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>✕</button>
-                      )}
+                  {brewTasks.map((item, i) => (
+                    <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '10px 12px', background: 'rgba(var(--rc),0.04)', borderRadius: 12 }}>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <input
+                          autoFocus={i === 0}
+                          value={item.task}
+                          autoCapitalize="sentences"
+                          onChange={e => setBrewTasks(prev => prev.map((t, j) => j === i ? { ...t, task: e.target.value } : t))}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              if (brewTasks.length < 8) setBrewTasks(prev => [...prev.slice(0, i + 1), { task: '', timePreference: 'anytime' }, ...prev.slice(i + 1)])
+                            }
+                            if (e.key === 'Backspace' && item.task === '' && brewTasks.length > 1) {
+                              e.preventDefault()
+                              setBrewTasks(prev => prev.filter((_, j) => j !== i))
+                            }
+                          }}
+                          placeholder={i === 0 ? 'e.g. work on Haven, go for a walk...' : 'another task...'}
+                          style={{ ...brewInputSt, flex: 1, padding: '9px 12px' }}
+                        />
+                        {brewTasks.length > 1 && (
+                          <button onClick={() => setBrewTasks(prev => prev.filter((_, j) => j !== i))} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>✕</button>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        {(['morning', 'afternoon', 'evening', 'anytime'] as const).map(tp => (
+                          <button key={tp} onClick={() => setBrewTasks(prev => prev.map((t, j) => j === i ? { ...t, timePreference: tp } : t))}
+                            style={{ flex: 1, padding: '4px 2px', borderRadius: 7, border: `1px solid ${item.timePreference === tp ? 'rgba(var(--rc),0.4)' : 'rgba(var(--rc),0.1)'}`, background: item.timePreference === tp ? 'rgba(var(--rc),0.1)' : 'none', color: item.timePreference === tp ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 10, cursor: 'pointer' }}>
+                            {tp}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   ))}
                   {brewTasks.length < 8 && (
-                    <button onClick={() => setBrewTasks(prev => [...prev, ''])} style={{ padding: '9px 14px', borderRadius: 12, border: '1px dashed rgba(var(--rc),0.2)', background: 'none', color: 'var(--soft)', fontSize: 12, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}>+ add task</button>
+                    <button onClick={() => setBrewTasks(prev => [...prev, { task: '', timePreference: 'anytime' }])} style={{ padding: '9px 14px', borderRadius: 12, border: '1px dashed rgba(var(--rc),0.2)', background: 'none', color: 'var(--soft)', fontSize: 12, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}>+ add task</button>
                   )}
                 </div>
               </>
@@ -2954,71 +3248,107 @@ export default function TodayPage() {
           {
             content: (
               <>
-                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>anything fixed in today?</h2>
-                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>appointments, calls &#8212; things locked in</p>
-                <textarea autoFocus value={brewCommitments} autoCapitalize="sentences" rows={3}
-                  onChange={e => setBrewCommitments(e.target.value)}
-                  placeholder="e.g. 2pm dentist, pick up Jessie at 5..."
-                  style={{ ...brewInputSt, resize: 'none', lineHeight: 1.6 } as React.CSSProperties}
-                />
-              </>
-            ),
-            skippable: true,
-          },
-          {
-            content: (
-              <>
-                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 27, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>when do you usually have lunch?</h2>
-                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>we&apos;ll keep that time free for you</p>
-                {!brewSkipLunch ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <div>
-                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>lunch time</div>
-                      <input
-                        type="time"
-                        value={toPickerTime(brewLunchTime)}
-                        onChange={e => { if (e.target.value) setBrewLunchTime(fromPickerTime(e.target.value) || '12:30') }}
-                        style={{ ...brewInputSt, WebkitAppearance: 'none', appearance: 'none' } as React.CSSProperties}
-                      />
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>how long?</div>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        {([30, 45, 60] as const).map(dur => (
-                          <button
-                            key={dur}
-                            onClick={() => setBrewLunchDuration(dur)}
-                            style={{
-                              flex: 1, padding: '11px 4px', borderRadius: 14,
-                              border: `1.5px solid ${brewLunchDuration === dur ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.12)'}`,
-                              background: brewLunchDuration === dur ? 'rgba(var(--rc),0.08)' : 'var(--glass)',
-                              color: brewLunchDuration === dur ? 'var(--plum)' : 'var(--soft)',
-                              fontFamily: 'DM Sans, sans-serif', fontSize: 13,
-                              fontWeight: brewLunchDuration === dur ? 700 : 400, cursor: 'pointer',
-                              backdropFilter: 'blur(8px)', transition: 'all 0.15s',
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>anything locked in today?</h2>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 16, lineHeight: 1.5 }}>appointments, calls, anything with a set time</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {brewFixed.map((item, i) => {
+                    const { hm: bfHm, period: bfPeriod } = parseAMPM(item.time || '12:00 PM')
+                    return (
+                      <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <input
+                          autoFocus={i === 0}
+                          value={item.name}
+                          autoCapitalize="sentences"
+                          onChange={e => setBrewFixed(prev => prev.map((f, j) => j === i ? { ...f, name: e.target.value } : f))}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') { e.preventDefault(); if (brewFixed.length < 6) setBrewFixed(prev => [...prev.slice(0, i + 1), { name: '', time: '' }, ...prev.slice(i + 1)]) }
+                          }}
+                          placeholder={i === 0 ? 'e.g. dentist, team call...' : 'another commitment...'}
+                          style={{ ...brewInputSt, flex: 1 }}
+                        />
+                        <div style={{ display: 'flex', gap: 0, alignItems: 'center', flexShrink: 0, borderRadius: 10, border: '1.5px solid rgba(var(--rc),0.15)', overflow: 'hidden', background: 'var(--glass)' }}>
+                          <input
+                            value={item.time ? bfHm : ''}
+                            onChange={e => {
+                              const hm = e.target.value
+                              setBrewFixed(prev => prev.map((f, j) => j === i ? { ...f, time: hm ? `${hm} ${item.time ? bfPeriod : 'AM'}` : '' } : f))
                             }}
-                          >
-                            {dur === 60 ? '1 hr' : `${dur} min`}
+                            placeholder="H:MM"
+                            style={{ width: 52, border: 'none', background: 'none', fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--ink)', textAlign: 'center', padding: '9px 4px', outline: 'none' }}
+                          />
+                          <button
+                            onClick={() => {
+                              const newPeriod = bfPeriod === 'AM' ? 'PM' : 'AM'
+                              setBrewFixed(prev => prev.map((f, j) => j === i ? { ...f, time: f.time ? `${bfHm} ${newPeriod}` : '' } : f))
+                            }}
+                            style={{ padding: '9px 8px', border: 'none', background: item.time ? 'rgba(var(--rc),0.1)' : 'none', color: item.time ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 700, cursor: 'pointer', letterSpacing: '0.5px' }}>
+                            {item.time ? bfPeriod : 'AM'}
                           </button>
-                        ))}
+                        </div>
+                        {brewFixed.length > 1 && (
+                          <button onClick={() => setBrewFixed(prev => prev.filter((_, j) => j !== i))}
+                            style={{ width: 28, height: 28, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>×</button>
+                        )}
                       </div>
+                    )
+                  })}
+                  {brewFixed.length < 6 && (
+                    <button onClick={() => setBrewFixed(prev => [...prev, { name: '', time: '' }])}
+                      style={{ padding: '9px 14px', borderRadius: 12, border: '1px dashed rgba(var(--rc),0.2)', background: 'none', color: 'var(--soft)', fontSize: 12, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', textAlign: 'left' }}>+ add another</button>
+                  )}
+                </div>
+
+                {/* Lunch section */}
+                <div style={{ borderTop: '1px solid rgba(var(--rc),0.1)', paddingTop: 18, marginTop: 10 }}>
+                  {!brewSkipLunch ? (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                        <span style={{ fontSize: 13, color: 'var(--soft)', fontWeight: 600, minWidth: 44 }}>lunch</span>
+                        {(() => {
+                          const { hm: blHm, period: blPeriod } = parseAMPM(brewLunchTime)
+                          return (
+                            <div style={{ display: 'flex', gap: 0, alignItems: 'center', borderRadius: 10, border: '1.5px solid rgba(var(--rc),0.15)', overflow: 'hidden', background: 'var(--glass)' }}>
+                              <input
+                                value={blHm}
+                                onChange={e => setBrewLunchTime(`${e.target.value || '12:00'} ${blPeriod}`)}
+                                placeholder="H:MM"
+                                style={{ width: 52, border: 'none', background: 'none', fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--ink)', textAlign: 'center', padding: '9px 4px', outline: 'none' }}
+                              />
+                              <button
+                                onClick={() => setBrewLunchTime(`${blHm} ${blPeriod === 'AM' ? 'PM' : 'AM'}`)}
+                                style={{ padding: '9px 8px', border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--plum)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: 700, cursor: 'pointer', letterSpacing: '0.5px' }}>
+                                {blPeriod}
+                              </button>
+                            </div>
+                          )
+                        })()}
+                        <div style={{ display: 'flex', gap: 5, marginLeft: 'auto' }}>
+                          {([30, 45, 60] as const).map(dur => (
+                            <button key={dur} onClick={() => setBrewLunchDuration(dur)}
+                              style={{ padding: '7px 10px', borderRadius: 10, border: `1.5px solid ${brewLunchDuration === dur ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.12)'}`, background: brewLunchDuration === dur ? 'rgba(var(--rc),0.08)' : 'var(--glass)', color: brewLunchDuration === dur ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 11, fontWeight: brewLunchDuration === dur ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s', whiteSpace: 'nowrap' }}>
+                              {dur === 60 ? '1 hr' : `${dur}m`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <button onClick={() => setBrewSkipLunch(true)}
+                        style={{ background: 'none', border: 'none', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', opacity: 0.6, padding: 0 }}>
+                        skip lunch block
+                      </button>
+                    </>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span style={{ fontSize: 13, color: 'var(--soft)', opacity: 0.5, fontStyle: 'italic' }}>no lunch block</span>
+                      <button onClick={() => setBrewSkipLunch(false)}
+                        style={{ background: 'none', border: 'none', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', marginLeft: 'auto' }}>
+                        add lunch
+                      </button>
                     </div>
-                  </div>
-                ) : (
-                  <div style={{ textAlign: 'center' }}>
-                    <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.65, marginBottom: 12 }}>no lunch block — you&apos;ll figure it out</p>
-                    <button
-                      onClick={() => setBrewSkipLunch(false)}
-                      style={{ background: 'none', border: 'none', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', opacity: 0.8 }}
-                    >
-                      actually, set a time
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </>
             ),
             skippable: true,
-            onSkip: () => setBrewSkipLunch(true),
           },
           ...(carryoverLoaded && carryoverItems.length > 0 ? [{
             content: (
@@ -3130,7 +3460,7 @@ export default function TodayPage() {
             onClose={() => setPlanMyDayOpen(false)}
             onComplete={() => { generateSchedule() }}
             completionLine="building your day ✦"
-            hasPartialData={!!(brewEnergy || brewTasks.some(t => t.trim()) || brewMainTask)}
+            hasPartialData={!!(brewEnergy || brewTasks.some(t => t.task.trim()) || brewMainTask)}
             onStepChange={handlePlanStepChange}
           />
         )

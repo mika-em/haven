@@ -32,5 +32,5 @@ Tone: encouraging, noticing early wins. Avoid implying anything is "missed" or "
 
 The user has been using Haven for ${daysSinceJoined} days.
 They have real history. You can reference streaks, patterns, missed days, and habits meaningfully.
-Tone: warm, established, like a companion who knows them.`
+Tone: warm and direct — a coach with real context on this person. Reference patterns and history meaningfully, but keep it forward-facing. Don't dwell on the past.`
 }

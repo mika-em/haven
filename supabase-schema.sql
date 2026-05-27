@@ -354,3 +354,85 @@ alter table habit_completions add column if not exists count integer not null de
 
 -- MIGRATIONS — carryover: labels permanently released from surfacing again
 alter table user_settings add column if not exists released_carryover jsonb default '[]';
+
+-- MIGRATIONS — morning flow structured data (mf_tasks, mf_fixed, mf_lunch_*)
+-- mf_tasks: add as jsonb, or migrate existing text rows to [{task, timePreference}] objects
+do $$ declare col_type text; begin
+  select data_type into col_type from information_schema.columns
+    where table_name = 'schedules' and column_name = 'mf_tasks';
+  if col_type is null then
+    alter table schedules add column mf_tasks jsonb;
+  elsif col_type = 'text' then
+    alter table schedules add column mf_tasks_new jsonb;
+    update schedules
+      set mf_tasks_new = (
+        select jsonb_agg(jsonb_build_object('task', trim(line), 'timePreference', 'anytime'))
+        from unnest(string_to_array(mf_tasks, E'\n')) as line
+        where trim(line) <> ''
+      )
+      where mf_tasks is not null and trim(mf_tasks) <> '';
+    alter table schedules drop column mf_tasks;
+    alter table schedules rename column mf_tasks_new to mf_tasks;
+  end if;
+end $$;
+
+-- mf_fixed: add as jsonb, or migrate existing text rows to [{name, time: ''}] objects
+do $$ declare col_type text; begin
+  select data_type into col_type from information_schema.columns
+    where table_name = 'schedules' and column_name = 'mf_fixed';
+  if col_type is null then
+    alter table schedules add column mf_fixed jsonb;
+  elsif col_type = 'text' then
+    alter table schedules add column mf_fixed_new jsonb;
+    update schedules
+      set mf_fixed_new = jsonb_build_array(jsonb_build_object('name', mf_fixed, 'time', ''))
+      where mf_fixed is not null and trim(mf_fixed) <> '';
+    alter table schedules drop column mf_fixed;
+    alter table schedules rename column mf_fixed_new to mf_fixed;
+  end if;
+end $$;
+
+alter table schedules add column if not exists mf_lunch_time     text;
+alter table schedules add column if not exists mf_lunch_duration integer;
+alter table schedules add column if not exists mf_skip_lunch     boolean not null default false;
+
+-- MIGRATIONS — brew flow structured data (brew_tasks, brew_fixed, brew_lunch_*)
+-- brew_tasks: add as jsonb, or migrate existing text/string rows to [{task, timePreference}] objects
+do $$ declare col_type text; begin
+  select data_type into col_type from information_schema.columns
+    where table_name = 'schedules' and column_name = 'brew_tasks';
+  if col_type is null then
+    alter table schedules add column brew_tasks jsonb;
+  elsif col_type = 'text' then
+    alter table schedules add column brew_tasks_new jsonb;
+    update schedules
+      set brew_tasks_new = (
+        select jsonb_agg(jsonb_build_object('task', trim(line), 'timePreference', 'anytime'))
+        from unnest(string_to_array(brew_tasks::text, E'\n')) as line
+        where trim(line) <> ''
+      )
+      where brew_tasks is not null;
+    alter table schedules drop column brew_tasks;
+    alter table schedules rename column brew_tasks_new to brew_tasks;
+  end if;
+end $$;
+
+-- brew_fixed: add as jsonb, or migrate existing text rows to [{name, time: ''}] objects
+do $$ declare col_type text; begin
+  select data_type into col_type from information_schema.columns
+    where table_name = 'schedules' and column_name = 'brew_fixed';
+  if col_type is null then
+    alter table schedules add column brew_fixed jsonb;
+  elsif col_type = 'text' then
+    alter table schedules add column brew_fixed_new jsonb;
+    update schedules
+      set brew_fixed_new = jsonb_build_array(jsonb_build_object('name', brew_fixed::text, 'time', ''))
+      where brew_fixed is not null and trim(brew_fixed::text) <> '';
+    alter table schedules drop column brew_fixed;
+    alter table schedules rename column brew_fixed_new to brew_fixed;
+  end if;
+end $$;
+
+alter table schedules add column if not exists brew_lunch_time     text;
+alter table schedules add column if not exists brew_lunch_duration integer;
+alter table schedules add column if not exists brew_skip_lunch     boolean not null default false;

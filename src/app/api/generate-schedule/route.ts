@@ -72,15 +72,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const prioritiesList = priorities.map((p, i) => `${i + 1}. ${p}`).join('\n')
-    const tasksList      = tasks.map(t => `- ${t}`).join('\n')
-    const userContent    = [
-      `Energy level today: ${energy}`,
-      `Morning routine ends at: ${startAfter} — schedule all tasks AFTER this time`,
-      priorities.length ? `\nTop priorities:\n${prioritiesList}` : '',
-      tasks.length      ? `\nTasks to get done:\n${tasksList}`   : '',
-      description       ? `\nAdditional context: ${description}` : '',
-    ].filter(Boolean).join('\n')
+    const userContent = description
 
     const hardDaySuffix = hardDay ? `
 
@@ -90,7 +82,7 @@ This is a hard day for the user. They are struggling and need gentleness.
 - Choose the gentlest, most restorative version of each task
 - No back-to-back demands
 - highlight: true on one small but meaningful task only
-- Tone in notes: extra warm, no pressure language` : ''
+- Tone in notes: steady and grounding — a coach who knows when to ease off without making the user feel like they've failed.` : ''
 
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
