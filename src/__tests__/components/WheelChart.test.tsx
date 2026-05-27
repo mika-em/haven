@@ -7,12 +7,19 @@ import { render, screen } from '@testing-library/react'
 import WheelChart from '@/components/ui/WheelChart'
 import { WHEEL_AREAS, DEFAULT_WHEEL_SCORES, type WheelArea } from '@/lib/self'
 
+type MotionPathProps = {
+  animate?: { d?: string }
+  fill?: string
+  fillOpacity?: number | string
+  stroke?: string
+  strokeWidth?: string | number
+}
+
 // Framer Motion mock — reads `d` from the `animate` object (WheelChart uses animate={{d: ...}})
 jest.mock('framer-motion', () => ({
   motion: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    path: ({ animate, fill, fillOpacity, stroke, strokeWidth }: any) =>
-      <path d={animate?.d} fill={fill} fillOpacity={fillOpacity != null ? String(fillOpacity) : undefined} stroke={stroke} strokeWidth={strokeWidth} />,
+    path: ({ animate, fill, fillOpacity, stroke, strokeWidth }: MotionPathProps) =>
+      <path d={animate?.d} fill={fill} fillOpacity={fillOpacity != null ? String(fillOpacity) : undefined} stroke={stroke} strokeWidth={strokeWidth != null ? String(strokeWidth) : undefined} />,
     div: (props: React.HTMLAttributes<HTMLDivElement>) => <div {...props} />,
   },
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,

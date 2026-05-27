@@ -10,6 +10,7 @@ import { type CheckIn, type WheelEntry, type WheelArea, MOOD_STYLE, WHEEL_AREAS,
 import { localDateStr } from '@/lib/schedule'
 import { tryCreateClient } from '@/lib/supabase'
 import { useDailyContext } from '@/lib/dailyContext'
+import AILoadingScreen from '@/components/ui/AILoadingScreen'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -577,6 +578,11 @@ function EnergyInsightCard({ rows, tenure, daysSinceJoined, userId }: {
   if (!rows.length) return null
 
   return (
+    <>
+      <AILoadingScreen
+        messages={['reading your patterns…', 'finding the signal…', 'almost there…']}
+        visible={loading}
+      />
     <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderLeft: '3px solid rgba(var(--mc),0.35)', borderRadius: 16, padding: '16px 18px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.7 }}>
@@ -606,6 +612,7 @@ function EnergyInsightCard({ rows, tenure, daysSinceJoined, userId }: {
         </>
       ) : null}
     </div>
+    </>
   )
 }
 

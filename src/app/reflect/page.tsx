@@ -1,12 +1,16 @@
 'use client'
+// Source of truth: Supabase. Local state is a mirror only.
+// Always read from Supabase on mount. Always write to Supabase immediately on change.
 
 import { useEffect, useRef, useState } from 'react'
+import { Skeleton } from '@/components/ui/Skeleton'
 import TopNav from '@/components/layout/TopNav'
 import BottomNav from '@/components/layout/BottomNav'
 import SectionHeader from '@/components/ui/SectionHeader'
 import CollapsibleSection from '@/components/ui/CollapsibleSection'
 import WheelChart from '@/components/ui/WheelChart'
 import { FullScreenFlow, type FlowStep } from '@/components/ui/FullScreenFlow'
+import AILoadingScreen from '@/components/ui/AILoadingScreen'
 import { tryCreateClient } from '@/lib/supabase'
 import { localDateStr, getMondayOfWeek } from '@/lib/schedule'
 import { useDailyContext } from '@/lib/dailyContext'
@@ -224,6 +228,11 @@ function RescopeModal({ intention, userId, onClose }: { intention: string; userI
   }
 
   return (
+    <>
+      <AILoadingScreen
+        messages={["figuring out what's still possible…", 'adjusting the plan…', 'with you in a second…']}
+        visible={loading}
+      />
     <div style={{
       position: 'fixed', inset: 0, zIndex: 300,
       background: 'var(--cream)',
@@ -305,6 +314,7 @@ function RescopeModal({ intention, userId, onClose }: { intention: string; userI
         )}
       </div>
     </div>
+    </>
   )
 }
 
@@ -754,6 +764,10 @@ function WeeklyCard({ userId }: { userId: string | null }) {
 
   return (
     <>
+      <AILoadingScreen
+        messages={['reflecting on your week…', 'finding the thread…', 'looking for your wins…']}
+        visible={aiLoading}
+      />
       {flowing && (
         <FullScreenFlow
           steps={steps}
@@ -1136,7 +1150,17 @@ function JournalSection({ userId }: { userId: string | null }) {
         </button>
       </div>
 
-      {!loaded ? null : entries.length === 0 ? (
+      {!loaded ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {[100, 80].map((w, i) => (
+            <div key={i} style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '14px 18px' }}>
+              <Skeleton width="30%" height={9} borderRadius={5} style={{ marginBottom: 10 }} />
+              <Skeleton width={`${w}%`} height={13} borderRadius={6} style={{ marginBottom: 5 }} />
+              <Skeleton width="60%" height={13} borderRadius={6} />
+            </div>
+          ))}
+        </div>
+      ) : entries.length === 0 ? (
         <div style={{ ...cardStyle, padding: '32px 24px', textAlign: 'center' }}>
           <p style={{ ...serifItalicStyle, fontSize: 16, color: 'var(--soft)', marginBottom: 18, lineHeight: 1.6 }}>
             this is your space. no rules, no structure. just you ✦

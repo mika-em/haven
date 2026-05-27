@@ -39,6 +39,7 @@ Rules:
 - If "Fixed commitments:" is listed, treat those as immovable time blocks and schedule everything else around them
 - If "Carry over from yesterday:" is listed, surface those tasks near the top of the schedule, after any fixed morning commitments
 - If "Most important today:" is listed, treat it as the day's single highest priority — give it a dedicated protected time block, schedule it early unless energy/focus suggests otherwise, and set highlight: true on that card only
+- If "Fixed commitments:" includes a lunch entry (e.g. "lunch at 12:30 (45 min — protected block)"), do not schedule any task during that window — treat it as fully blocked time
 - No emojis anywhere`
 
 export async function POST(request: NextRequest) {

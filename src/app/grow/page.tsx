@@ -1,4 +1,6 @@
 'use client'
+// Source of truth: Supabase. Local state is a mirror only.
+// Always read from Supabase on mount. Always write to Supabase immediately on change.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'

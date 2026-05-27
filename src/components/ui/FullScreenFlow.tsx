@@ -7,6 +7,7 @@ export interface FlowStep {
   skippable?: boolean
   canAdvance?: boolean
   nextLabel?: string
+  onSkip?: () => void
 }
 
 interface FullScreenFlowProps {
@@ -45,7 +46,7 @@ export function FullScreenFlow({
   }
 
   function goNext()  { isLast ? handleComplete() : advance(step + 1, 'fwd') }
-  function goSkip()  { isLast ? handleComplete() : advance(step + 1, 'fwd') }
+  function goSkip()  { current?.onSkip?.(); isLast ? handleComplete() : advance(step + 1, 'fwd') }
   function goBack()  { if (!isFirst) advance(step - 1, 'back') }
 
   function handleClose() {

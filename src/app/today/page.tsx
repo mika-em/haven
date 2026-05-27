@@ -1,4 +1,6 @@
 'use client'
+// Source of truth: Supabase. Local state is a mirror only.
+// Always read from Supabase on mount. Always write to Supabase immediately on change.
 
 import { useEffect, useMemo, useRef, useState, Fragment } from 'react'
 import {
@@ -34,6 +36,7 @@ import { HAPTIC } from '@/lib/haptic'
 import { useDailyContext } from '@/lib/dailyContext'
 import { getNightModeOff } from '@/lib/theme'
 import { FullScreenFlow, type FlowStep } from '@/components/ui/FullScreenFlow'
+import AILoadingScreen from '@/components/ui/AILoadingScreen'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -340,7 +343,7 @@ function TimelineBar({ cards, startMins, endMins, nextUpId, currentMins }: {
 
 // ── ScheduleCard ──────────────────────────────────────────────────────────────
 
-function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, onFocus, onMenu, dragHandleProps }: {
+function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onDelete, onDuplicate = () => {}, onNudgeTime = () => {}, onSetTime = () => {}, onSetDuration = () => {}, showDurationPicker = false, onToggleDurationPicker = () => {}, isNextUp = false, isConflict = false, isRenamingLabel = false, renameDraft = '', onRenameDraftChange = () => {}, onSaveRename = () => {}, onMenu, dragHandleProps }: {
   card: Card; sectionId?: string; editing: boolean
   onToggle: () => void; onEdit: () => void; onDelete: () => void
   onDuplicate?: () => void
@@ -355,7 +358,6 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
   renameDraft?: string
   onRenameDraftChange?: (v: string) => void
   onSaveRename?: () => void
-  onFocus?: () => void
   onMenu?: () => void
   dragHandleProps?: Record<string, unknown>
 }) {
@@ -394,7 +396,9 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
         className={popping ? 'check-pop' : ''}
         style={{
           display: 'flex', alignItems: 'center', gap: 10,
-          background: card.highlight
+          background: card.label === 'lunch'
+            ? 'rgba(200,168,112,0.12)'
+            : card.highlight
             ? 'linear-gradient(135deg,rgba(var(--pc),0.15),rgba(var(--rc),0.06))'
             : isNextUp && !card.done ? 'rgba(var(--rc),0.04)' : 'var(--glass)',
           backdropFilter: 'blur(12px)',
@@ -441,7 +445,14 @@ function ScheduleCard({ card, sectionId = 'main', editing, onToggle, onEdit, onD
         </div>
 
         {/* Icon */}
-        {!editing && <IconBubble iconIdx={card.iconIdx ?? 0} size={26} />}
+        {!editing && (card.label === 'lunch' ? (
+          <div style={{ width: 26, height: 26, borderRadius: '50%', background: 'rgba(200,168,112,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="#987020" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M7 3v9a1 1 0 0 0 1 1h0a1 1 0 0 0 1-1V3M7 10h2M8 3v18"/>
+              <path d="M16 3v5a3 3 0 0 0 6 0V3M19 8v13"/>
+            </svg>
+          </div>
+        ) : <IconBubble iconIdx={card.iconIdx ?? 0} size={26} />)}
 
         {/* Label area */}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1534,13 +1545,17 @@ export default function TodayPage() {
   const [brewCommitments,  setBrewCommitments]  = useState('')
   const [brewCarryover,    setBrewCarryover]    = useState('')
   const [brewMainTask,     setBrewMainTask]     = useState('')
+  const [brewLunchTime,    setBrewLunchTime]    = useState('12:30')
+  const [brewLunchDuration,setBrewLunchDuration]= useState(45)
+  const [brewSkipLunch,    setBrewSkipLunch]    = useState(false)
   const [carryoverItems,      setCarryoverItems]      = useState<CarryoverItem[]>([])
   const [selectedCarryoverIds,setSelectedCarryoverIds]= useState<Set<string>>(new Set())
   const [carryoverLoaded,     setCarryoverLoaded]     = useState(false)
   const [zeigarnikLabels,     setZeigarnikLabels]     = useState<Set<string>>(new Set())
   const [releasedCarryover,   setReleasedCarryover]   = useState<string[]>([])
   const [planMyDayOpen,    setPlanMyDayOpen]    = useState(false)
-  const [generating, setGenerating]   = useState(false)
+  const [generating,    setGenerating]    = useState(false)
+  const [generateError, setGenerateError] = useState(false)
   const [loaded, setLoaded]           = useState(false)
   const [affirmation, setAffirmation] = useState('')
   const [yesterdayIntention, setYesterdayIntention] = useState<string | null>(null)
@@ -1612,15 +1627,16 @@ export default function TodayPage() {
     const { morning, evening } = readRoutines()
     setSections(buildFreshDay(morning, evening))
     quickTasksBooted.current = true
-    setLoaded(true)
+    // loaded is set to true only after syncSupabase() completes — prevents the
+    // debounced write from overwriting Supabase with default sections mid-load.
     if (localStorage.getItem(`haven-hard-day-${TODAY}`)) { setIsHardDay(true); setHardDayDismissed(false) }
 
     // ── Async Supabase sync
     async function syncSupabase() {
       const sb = tryCreateClient()
-      if (!sb) return
+      if (!sb) { setLoaded(true); return }
       const { data: { user } } = await sb.auth.getUser()
-      if (!user) return
+      if (!user) { setLoaded(true); return }
       sbRef.current = sb; userIdRef.current = user.id
       const name = user.user_metadata?.full_name ?? user.user_metadata?.name ?? ''
       if (name) setUserName(name)
@@ -1700,6 +1716,13 @@ export default function TodayPage() {
         setZeigarnikLabels(new Set(allCandidates.filter(i => twoDaysLabels.has(i.label.toLowerCase())).map(i => i.label.toLowerCase())))
         setReleasedCarryover((coSettings?.released_carryover as string[] | null) ?? [])
         setCarryoverLoaded(true)
+
+        // Pre-populate lunch time from yesterday's lunch card
+        const yestLunchCard = yestMain.find((c: Card) => c.label === 'lunch')
+        if (yestLunchCard) {
+          setBrewLunchTime(yestLunchCard.time)
+          if (yestLunchCard.dur > 0) setBrewLunchDuration(yestLunchCard.dur)
+        }
       }
 
       if (erYest?.intention_tomorrow) setYesterdayIntention(erYest.intention_tomorrow as string)
@@ -1738,6 +1761,7 @@ export default function TodayPage() {
       if (!data) {
         // No saved schedule yet — build fresh from the user's actual routine
         setSections(buildFreshDay(morningRoutineRef.current, eveningRoutineRef.current))
+        setLoaded(true)
         return
       }
       if (data.sections?.length) setSections(mergeRoutines(ensureSections(data.sections.map(migrateDur)), morningRoutineRef.current, eveningRoutineRef.current))
@@ -1769,6 +1793,7 @@ export default function TodayPage() {
           .map(p => p.text.trim())
         if (undone.length) setBrewCarryover(undone.join(', '))
       }
+      setLoaded(true)
     }
 
     syncSupabase()
@@ -2013,7 +2038,7 @@ export default function TodayPage() {
   }
 
   function handlePlanStepChange(s: number) {
-    const reviewIdx = 5 + (carryoverLoaded && carryoverItems.length > 0 ? 1 : 0)
+    const reviewIdx = 6 + (carryoverLoaded && carryoverItems.length > 0 ? 1 : 0)
     if (s === reviewIdx) fetchBrewReview()
   }
 
@@ -2097,9 +2122,16 @@ export default function TodayPage() {
       }
     }
 
-    setSections(prev => prev.map(s =>
+    const newSections = sections.map(s =>
       s.id !== sectionId ? s : { ...s, cards: s.cards.map(c => c.id !== cardId ? c : { ...c, done: !c.done }) }
-    ))
+    )
+    setSections(newSections)
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('schedules').upsert(
+        { user_id: userIdRef.current, date: TODAY, sections: newSections },
+        { onConflict: 'user_id,date' }
+      )
+    }
   }
 
   function deleteCard(sectionId: string, cardId: string) {
@@ -2112,18 +2144,23 @@ export default function TodayPage() {
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
     if (!over || active.id === over.id) return
-    setSections(prev => {
-      const main = prev.find(s => s.id === 'main')
-      if (!main) return prev
-      const oldIdx = main.cards.findIndex(c => c.id === active.id)
-      const newIdx = main.cards.findIndex(c => c.id === over.id)
-      if (oldIdx === -1 || newIdx === -1) return prev
-      const reordered = arrayMove(main.cards, oldIdx, newIdx)
-      const snapped = reordered.map((c, i) =>
-        i === newIdx ? { ...c, time: snapToPosition(reordered, newIdx) } : c
+    const main = sections.find(s => s.id === 'main')
+    if (!main) return
+    const oldIdx = main.cards.findIndex(c => c.id === active.id)
+    const newIdx = main.cards.findIndex(c => c.id === over.id)
+    if (oldIdx === -1 || newIdx === -1) return
+    const reordered = arrayMove(main.cards, oldIdx, newIdx)
+    const snapped = reordered.map((c, i) =>
+      i === newIdx ? { ...c, time: snapToPosition(reordered, newIdx) } : c
+    )
+    const newSections = sections.map(s => s.id === 'main' ? { ...s, cards: snapped } : s)
+    setSections(newSections)
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('schedules').upsert(
+        { user_id: userIdRef.current, date: TODAY, sections: newSections },
+        { onConflict: 'user_id,date' }
       )
-      return prev.map(s => s.id === 'main' ? { ...s, cards: snapped } : s)
-    })
+    }
   }
 
   function saveEveningCutoff() {
@@ -2223,10 +2260,12 @@ export default function TodayPage() {
     const apiEnergy = opts?.energy ?? (brewEnergy ? BREW_ENERGY_MAP[brewEnergy] : energy ?? 'medium')
     const carryoverLabels = opts?.prependCards?.map(c => c.label) ?? []
     const taskList = brewTasks.filter(t => t.trim())
+    const lunchCommitment = !brewSkipLunch ? `lunch at ${brewLunchTime} (${brewLunchDuration} min — protected block, do not schedule tasks during this window)` : ''
+    const allCommitmentsStr = [brewCommitments.trim(), lunchCommitment].filter(Boolean).join(', ')
     const description = opts?.description ?? [
       taskList.length            ? `Tasks to accomplish today:\n${taskList.join('\n')}` : '',
       brewFocus                 ? `Focus level: ${brewFocus === 'locked' ? 'locked in' : brewFocus}` : '',
-      brewCommitments.trim()    ? `Fixed commitments: ${brewCommitments.trim()}` : '',
+      allCommitmentsStr          ? `Fixed commitments: ${allCommitmentsStr}` : '',
       brewCarryover.trim()      ? `Carry over from yesterday: ${brewCarryover.trim()}` : '',
       carryoverLabels.length    ? `Picking up from yesterday: ${carryoverLabels.join(', ')}` : '',
       brewMainTask.trim()       ? `Most important today: ${brewMainTask.trim()}` : '',
@@ -2266,6 +2305,20 @@ export default function TodayPage() {
           mainCards = [...uniqueCarryover, ...mainCards].sort((a, b) => (timeToMinutes(a.time) ?? 9999) - (timeToMinutes(b.time) ?? 9999))
         }
 
+        // Inject lunch card — always client-side so it's reliable and styled correctly
+        if (!brewSkipLunch) {
+          const lunchMins = timeToMinutes(brewLunchTime)
+          if (lunchMins !== null) {
+            const lunchCard: Card = {
+              id: uid(), label: 'lunch', time: brewLunchTime,
+              dur: brewLunchDuration, done: false, iconIdx: 16,
+              note: '', tip: '', highlight: false,
+            }
+            mainCards = mainCards.filter(c => c.label !== 'lunch')
+            mainCards = insertCardSorted(mainCards, lunchCard)
+          }
+        }
+
         const newSections = sections.map(s => s.id === 'main' ? { ...s, cards: mainCards } : s)
         setSections(newSections)
         // Save immediately — debounced write cancels on unmount, so navigating away would lose it
@@ -2284,9 +2337,12 @@ export default function TodayPage() {
         setBrewCommitments('')
         setBrewCarryover('')
         setBrewMainTask('')
+        setBrewSkipLunch(false)
         setQuickTasks([])
       }
-    } catch { showToast('could not generate — check your API key') }
+    } catch {
+      setGenerateError(true)
+    }
     setGenerating(false)
   }
 
@@ -2625,8 +2681,6 @@ export default function TodayPage() {
                   const pMins = i > 0 ? (timeToMinutes(secCards[i - 1].time) ?? 0) : -Infinity
                   const showNow = !nowInserted && !card.done && cMins >= currentMins && pMins < currentMins
                   if (showNow) nowInserted = true
-                  const focusParams = new URLSearchParams({ task: card.label, dur: String(card.dur > 0 ? card.dur : 25), cardId: card.id }).toString()
-                  const handleFocus = () => router.push(`/focus?${focusParams}`)
                   const handleMenu  = () => setMenuCard({ card, sectionId: secId })
                   return (
                     <Fragment key={card.id}>
@@ -2636,7 +2690,6 @@ export default function TodayPage() {
                           onToggle={() => toggleCard(secId, card.id)}
                           onEdit={() => setModal({ type: 'edit-card', card })}
                           onDelete={() => deleteCard(secId, card.id)}
-                          onFocus={handleFocus}
                           onMenu={handleMenu}
                           isNextUp={nextUpCardId === card.id}
                         />
@@ -2657,7 +2710,6 @@ export default function TodayPage() {
                           renameDraft={renameDraft}
                           onRenameDraftChange={v => { setRenamingCardId(card.id); setRenameDraft(v) }}
                           onSaveRename={saveInlineRename}
-                          onFocus={handleFocus}
                           onMenu={handleMenu}
                         />
                       )}
@@ -2755,17 +2807,6 @@ export default function TodayPage() {
                   >
                     {isHardDay ? 'build a gentle day' : 'plan my day →'}
                   </button>
-                </div>
-              </div>
-            )}
-            {generating && (
-              <div style={{ marginTop: 8, marginBottom: 22 }}>
-                <div style={{ background: 'linear-gradient(135deg, rgba(var(--bc),0.2), rgba(var(--pc),0.12))', borderRadius: 16, padding: '28px 20px', textAlign: 'center' }}>
-                  <style>{`@keyframes sparkle-pulse { 0%,100%{opacity:0.5;transform:scale(0.9) rotate(-10deg)} 50%{opacity:1;transform:scale(1.1) rotate(10deg)} }`}</style>
-                  <Sparkles size={26} color="var(--rose)" style={{ display: 'block', margin: '0 auto 12px', animation: 'sparkle-pulse 1.6s ease-in-out infinite' }} />
-                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: 0 }}>
-                    crafting your schedule...
-                  </p>
                 </div>
               </div>
             )}
@@ -2924,6 +2965,61 @@ export default function TodayPage() {
             ),
             skippable: true,
           },
+          {
+            content: (
+              <>
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 27, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>when do you usually have lunch?</h2>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>we&apos;ll keep that time free for you</p>
+                {!brewSkipLunch ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>lunch time</div>
+                      <input
+                        type="time"
+                        value={toPickerTime(brewLunchTime)}
+                        onChange={e => { if (e.target.value) setBrewLunchTime(fromPickerTime(e.target.value) || '12:30') }}
+                        style={{ ...brewInputSt, WebkitAppearance: 'none', appearance: 'none' } as React.CSSProperties}
+                      />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 8 }}>how long?</div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {([30, 45, 60] as const).map(dur => (
+                          <button
+                            key={dur}
+                            onClick={() => setBrewLunchDuration(dur)}
+                            style={{
+                              flex: 1, padding: '11px 4px', borderRadius: 14,
+                              border: `1.5px solid ${brewLunchDuration === dur ? 'rgba(var(--rc),0.5)' : 'rgba(var(--rc),0.12)'}`,
+                              background: brewLunchDuration === dur ? 'rgba(var(--rc),0.08)' : 'var(--glass)',
+                              color: brewLunchDuration === dur ? 'var(--plum)' : 'var(--soft)',
+                              fontFamily: 'DM Sans, sans-serif', fontSize: 13,
+                              fontWeight: brewLunchDuration === dur ? 700 : 400, cursor: 'pointer',
+                              backdropFilter: 'blur(8px)', transition: 'all 0.15s',
+                            }}
+                          >
+                            {dur === 60 ? '1 hr' : `${dur} min`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ textAlign: 'center' }}>
+                    <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.65, marginBottom: 12 }}>no lunch block — you&apos;ll figure it out</p>
+                    <button
+                      onClick={() => setBrewSkipLunch(false)}
+                      style={{ background: 'none', border: 'none', color: 'var(--mauve)', fontFamily: 'DM Sans, sans-serif', fontSize: 12, cursor: 'pointer', opacity: 0.8 }}
+                    >
+                      actually, set a time
+                    </button>
+                  </div>
+                )}
+              </>
+            ),
+            skippable: true,
+            onSkip: () => setBrewSkipLunch(true),
+          },
           ...(carryoverLoaded && carryoverItems.length > 0 ? [{
             content: (
               <>
@@ -3012,17 +3108,11 @@ export default function TodayPage() {
               <>
                 <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>ready to plan?</h2>
                 <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>here&apos;s a quick read on your day</p>
-                {brewReviewLoading ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 0', gap: 10 }}>
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--mauve)', opacity: 0.5, animation: 'pulse 1.2s ease infinite' }} />
-                    <span style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic' }}>reviewing your plan...</span>
-                    <style>{`@keyframes pulse{0%,100%{opacity:0.3}50%{opacity:0.9}}`}</style>
-                  </div>
-                ) : brewReview ? (
+                {brewReview && (
                   <div style={{ background: 'rgba(var(--pc),0.08)', borderRadius: 14, padding: '14px 16px', marginBottom: 16, border: '1px solid rgba(var(--pc),0.15)' }}>
                     <p style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.65, margin: 0 }}>{brewReview}</p>
                   </div>
-                ) : null}
+                )}
                 <textarea
                   value={brewAdjust} autoCapitalize="sentences" rows={3}
                   onChange={e => setBrewAdjust(e.target.value)}
@@ -3061,18 +3151,6 @@ export default function TodayPage() {
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               <button
-                onClick={() => {
-                  const c = menuCard.card
-                  const p = new URLSearchParams({ task: c.label, dur: String(c.dur > 0 ? c.dur : 25), cardId: c.id }).toString()
-                  router.push(`/focus?${p}`)
-                  setMenuCard(null)
-                }}
-                style={{ padding: '13px', borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-              >
-                <svg viewBox="0 0 24 24" width={11} height={11} fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                focus session
-              </button>
-              <button
                 onClick={() => { setModal({ type: 'edit-card', card: menuCard.card }); setMenuCard(null) }}
                 style={{ padding: '12px', borderRadius: 14, border: '1px solid var(--line)', background: 'transparent', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 14, cursor: 'pointer' }}
               >
@@ -3088,6 +3166,16 @@ export default function TodayPage() {
           </div>
         </div>
       )}
+
+      <AILoadingScreen
+        messages={brewReviewLoading
+          ? ['just a moment…', 'thinking…', 'with you in a second…']
+          : ['building your day…', 'finding your rhythm…', 'making space for what matters…', 'putting it all together…']}
+        visible={generating || generateError || brewReviewLoading}
+        error={generateError}
+        onRetry={() => { setGenerateError(false); generateSchedule() }}
+        onBack={() => setGenerateError(false)}
+      />
 
       <Toast message={toast} />
     </>
