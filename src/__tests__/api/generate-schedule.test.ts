@@ -136,7 +136,8 @@ describe('POST /api/generate-schedule', () => {
 
       await POST(makeRequest({ ...validBody(), hard_day: true }))
       const call = instance.messages.create.mock.calls[0][0]
-      expect(call.system).toContain('hard day')
+      // Phrase unique to the hardDaySuffix block
+      expect(call.system).toContain('This is a hard day for the user')
     })
 
     test('does not include hard day modifier when hard_day is false', async () => {
@@ -148,7 +149,8 @@ describe('POST /api/generate-schedule', () => {
 
       await POST(makeRequest({ ...validBody(), hard_day: false }))
       const call = instance.messages.create.mock.calls[0][0]
-      expect(call.system).not.toContain('hard day')
+      // This specific phrase only appears in the hardDaySuffix
+      expect(call.system).not.toContain('This is a hard day for the user')
     })
 
     test('includes tenure context in system prompt', async () => {

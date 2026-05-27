@@ -77,7 +77,7 @@ describe('WheelChart', () => {
       <WheelChart scores={DEFAULT_WHEEL_SCORES} focusedId="career" />
     )
     const paths = container.querySelectorAll('path')
-    // The focused area should have fillOpacity 0.88
+    // fillOpacity 0.88 → DOM attribute "0.88"
     const focusedPath = Array.from(paths).find(p => p.getAttribute('fill-opacity') === '0.88')
     expect(focusedPath).toBeDefined()
   })

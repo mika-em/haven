@@ -203,8 +203,10 @@ describe('FullScreenFlow', () => {
       const onComplete = jest.fn().mockResolvedValue(undefined)
       const steps = [makeStep('only')]
       render(<FullScreenFlow {...defaultProps} onComplete={onComplete} steps={steps} />)
-      fireEvent.click(screen.getByText('save ✓'))
-      act(() => { jest.advanceTimersByTime(1500) })
+      // Click triggers async handleComplete; flush the promise microtasks first
+      await act(async () => { fireEvent.click(screen.getByText('save ✓')) })
+      // Now the setTimeout(onClose, 1500) is scheduled — advance past it
+      act(() => { jest.advanceTimersByTime(1600) })
       expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
     })
 
@@ -212,8 +214,8 @@ describe('FullScreenFlow', () => {
       const onComplete = jest.fn().mockRejectedValue(new Error('save failed'))
       const steps = [makeStep('only')]
       render(<FullScreenFlow {...defaultProps} onComplete={onComplete} steps={steps} />)
-      fireEvent.click(screen.getByText('save ✓'))
-      await act(async () => { jest.advanceTimersByTime(2000) })
+      await act(async () => { fireEvent.click(screen.getByText('save ✓')) })
+      act(() => { jest.advanceTimersByTime(1600) })
       expect(defaultProps.onClose).toHaveBeenCalled()
     })
   })
