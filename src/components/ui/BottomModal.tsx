@@ -39,18 +39,19 @@ export default function BottomModal({
         background: 'rgba(61,40,48,0.32)',
         backdropFilter: 'blur(6px)',
         zIndex: 200,
-        display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '0 16px',
       }}
     >
       <div
         ref={sheetRef}
         style={{
           background: 'var(--surface)',
-          borderRadius: '24px 24px 0 0',
-          padding: `24px 22px calc(env(safe-area-inset-bottom, 0px) + 32px)`,
+          borderRadius: '20px',
+          padding: '24px 22px 28px',
           width: '100%', maxWidth: 430,
           maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch',
-          animation: 'slideUp 0.25s ease both',
+          animation: 'fadeIn 0.2s ease both',
           transition: 'transform 0.15s ease',
           willChange: 'transform',
         }}
