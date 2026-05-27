@@ -348,7 +348,7 @@ export default function RoutinesPage() {
     if (!sbRef.current || !uidRef.current) return
     const time = val ? fromPickerTime(val) : null
     await sbRef.current.from('schedules').upsert(
-      { user_id: uidRef.current, date: TODAY, wake_time: time, updated_at: new Date().toISOString() },
+      { user_id: uidRef.current, date: TODAY, wake_time: time },
       { onConflict: 'user_id,date' }
     )
     flashSaved()
@@ -379,7 +379,7 @@ export default function RoutinesPage() {
         morning_routine: m,
         evening_routine: e,
         updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id' })
+      }, { onConflict: 'user_id' }).then(() => {})
     }
     flashSaved()
   }
