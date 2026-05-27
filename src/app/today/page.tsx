@@ -3006,6 +3006,31 @@ export default function TodayPage() {
               </>
             ),
             skippable: true,
+          },
+          {
+            content: (
+              <>
+                <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 28, color: 'var(--mauve)', fontWeight: 400, textAlign: 'center', marginBottom: 8 }}>ready to plan?</h2>
+                <p style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', marginBottom: 20, lineHeight: 1.5 }}>here&apos;s a quick read on your day</p>
+                {brewReviewLoading ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 0', gap: 10 }}>
+                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--mauve)', opacity: 0.5, animation: 'pulse 1.2s ease infinite' }} />
+                    <span style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic' }}>reviewing your plan...</span>
+                    <style>{`@keyframes pulse{0%,100%{opacity:0.3}50%{opacity:0.9}}`}</style>
+                  </div>
+                ) : brewReview ? (
+                  <div style={{ background: 'rgba(var(--pc),0.08)', borderRadius: 14, padding: '14px 16px', marginBottom: 16, border: '1px solid rgba(var(--pc),0.15)' }}>
+                    <p style={{ fontSize: 13, color: 'var(--plum)', lineHeight: 1.65, margin: 0 }}>{brewReview}</p>
+                  </div>
+                ) : null}
+                <textarea
+                  value={brewAdjust} autoCapitalize="sentences" rows={3}
+                  onChange={e => setBrewAdjust(e.target.value)}
+                  placeholder="anything to adjust or add before we build? (optional)"
+                  style={{ ...brewInputSt, resize: 'none', lineHeight: 1.6 } as React.CSSProperties}
+                />
+              </>
+            ),
             nextLabel: isHardDay ? 'build a gentle day' : 'plan my day',
           },
         ]
@@ -3015,7 +3040,7 @@ export default function TodayPage() {
             onClose={() => setPlanMyDayOpen(false)}
             onComplete={() => { generateSchedule() }}
             completionLine="building your day ✦"
-            hasPartialData={!!(brewEnergy || brewTasksText || brewMainTask)}
+            hasPartialData={!!(brewEnergy || brewTasks.some(t => t.trim()) || brewMainTask)}
             onStepChange={handlePlanStepChange}
           />
         )
