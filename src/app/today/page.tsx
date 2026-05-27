@@ -37,6 +37,7 @@ import { useDailyContext } from '@/lib/dailyContext'
 import { getNightModeOff } from '@/lib/theme'
 import { FullScreenFlow, type FlowStep } from '@/components/ui/FullScreenFlow'
 import AILoadingScreen from '@/components/ui/AILoadingScreen'
+import MiddayCheckin from '@/components/ui/MiddayCheckin'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -3003,6 +3004,15 @@ export default function TodayPage() {
                       </SortableContext>
                     </DndContext>
                   </div>
+
+                  {/* ── Midday check-in ── */}
+                  {!!wakeTime && currentMins < 18 * 60 && !!userIdRef.current && (
+                    <MiddayCheckin
+                      userId={userIdRef.current}
+                      intention={intention}
+                      priorities={priorities}
+                    />
+                  )}
 
                   {/* ── Evening routine ── */}
                   {(eveningSection?.cards.length ?? 0) > 0 && (

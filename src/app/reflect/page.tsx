@@ -1206,7 +1206,6 @@ export default function ReflectPage() {
 
         <SectionHeader title="daily" washi="var(--blush-mid)" />
         <MorningCard intention={intention} affirmation={affirmation} moodMorning={moodMorning} />
-        {showMidday && <MiddayCard intention={intention} userId={userId} />}
         <EveningCard userId={userId} />
 
         <SectionHeader title="weekly" washi="var(--blush-mid)" />

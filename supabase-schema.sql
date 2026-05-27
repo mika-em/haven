@@ -459,3 +459,27 @@ alter table user_settings add column if not exists theme            text    defa
 alter table user_settings add column if not exists night_mode_off   boolean default false;
 alter table user_settings add column if not exists monthly_words    jsonb   default '{}';
 alter table user_settings add column if not exists energy_insight   jsonb;
+
+-- MIDDAY CHECK-INS — one row per submission, multiple per day allowed
+create table if not exists midday_checkin (
+  id                   uuid primary key default gen_random_uuid(),
+  user_id              uuid references auth.users(id) on delete cascade not null,
+  date                 date not null,
+  submitted_at         timestamptz default now(),
+  energy_level         int check (energy_level between 1 and 5),
+  mood                 text,
+  priority_1_status    text check (priority_1_status in ('not_yet', 'in_progress', 'done')),
+  priority_2_status    text check (priority_2_status in ('not_yet', 'in_progress', 'done')),
+  priority_3_status    text check (priority_3_status in ('not_yet', 'in_progress', 'done')),
+  intention_alignment  text check (intention_alignment in ('yes', 'sorta', 'drifted')),
+  micro_win            text,
+  body_check           text[],
+  afternoon_intention  text,
+  parked_thought       text
+);
+
+create index if not exists midday_checkin_user_date on midday_checkin (user_id, date);
+
+alter table midday_checkin enable row level security;
+create policy "users manage own midday checkins"
+  on midday_checkin for all using (auth.uid() = user_id);
