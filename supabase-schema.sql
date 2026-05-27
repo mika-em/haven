@@ -49,6 +49,23 @@ create table if not exists schedules (
 alter table schedules enable row level security;
 create policy "Users see own schedules" on schedules for all using (auth.uid() = user_id);
 
+-- Schedules migrations (safe to re-run)
+alter table schedules add column if not exists affirmation      text;
+alter table schedules add column if not exists hard_day         boolean default false;
+alter table schedules add column if not exists morning_sleep    text;
+alter table schedules add column if not exists mood_morning     jsonb;
+alter table schedules add column if not exists energy_evening   text;
+alter table schedules add column if not exists mf_tasks         jsonb;
+alter table schedules add column if not exists mf_fixed         jsonb;
+alter table schedules add column if not exists mf_lunch_time    text;
+alter table schedules add column if not exists mf_lunch_duration integer;
+alter table schedules add column if not exists mf_skip_lunch    boolean default false;
+alter table schedules add column if not exists brew_tasks        jsonb;
+alter table schedules add column if not exists brew_fixed        jsonb;
+alter table schedules add column if not exists brew_lunch_time   text;
+alter table schedules add column if not exists brew_lunch_duration integer;
+alter table schedules add column if not exists brew_skip_lunch   boolean default false;
+
 -- MOOD ENTRIES
 create table if not exists mood_entries (
   id uuid default gen_random_uuid() primary key,
@@ -436,3 +453,9 @@ end $$;
 alter table schedules add column if not exists brew_lunch_time     text;
 alter table schedules add column if not exists brew_lunch_duration integer;
 alter table schedules add column if not exists brew_skip_lunch     boolean not null default false;
+
+-- MIGRATIONS — user_settings cross-device prefs + reflect/trends data
+alter table user_settings add column if not exists theme            text    default 'system';
+alter table user_settings add column if not exists night_mode_off   boolean default false;
+alter table user_settings add column if not exists monthly_words    jsonb   default '{}';
+alter table user_settings add column if not exists energy_insight   jsonb;

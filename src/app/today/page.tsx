@@ -865,8 +865,9 @@ const SLEEP_OPTS: { id: MorningSleep; label: string; dots: number }[] = [
 ]
 
 interface ManualCard { time: string; label: string }
-type MfTask   = { task: string; timePreference: 'morning' | 'afternoon' | 'evening' | 'anytime' }
-type FixedItem = { name: string; time: string }
+type MfTask    = { task: string; timePreference: 'morning' | 'afternoon' | 'evening' | 'anytime' | 'specific'; specificTime?: string }
+type FixedItem  = { name: string; time: string }
+interface RescopeCard { time: string; label: string; dur: number; note: string; iconIdx: number }
 
 function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
   initialWake: string
@@ -1280,14 +1281,22 @@ function MorningFlow({ initialWake, yesterdayIntention, isHardDay, onDone }: {
                         style={{ width: 28, height: 28, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>×</button>
                     )}
                   </div>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {(['morning', 'afternoon', 'evening', 'anytime'] as const).map(tp => (
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {(['morning', 'afternoon', 'evening', 'anytime', 'specific'] as const).map(tp => (
                       <button key={tp} onClick={() => setMfTasks(prev => prev.map((t, j) => j === i ? { ...t, timePreference: tp } : t))}
-                        style={{ flex: 1, padding: '4px 2px', borderRadius: 7, border: `1px solid ${item.timePreference === tp ? 'rgba(var(--rc),0.4)' : 'rgba(var(--rc),0.1)'}`, background: item.timePreference === tp ? 'rgba(var(--rc),0.1)' : 'none', color: item.timePreference === tp ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 10, cursor: 'pointer' }}>
-                        {tp}
+                        style={{ flex: 1, minWidth: 0, padding: '4px 2px', borderRadius: 7, border: `1px solid ${item.timePreference === tp ? 'rgba(var(--rc),0.4)' : 'rgba(var(--rc),0.1)'}`, background: item.timePreference === tp ? 'rgba(var(--rc),0.1)' : 'none', color: item.timePreference === tp ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 10, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                        {tp === 'specific' ? (item.timePreference === 'specific' && item.specificTime ? item.specificTime : 'at...') : tp}
                       </button>
                     ))}
                   </div>
+                  {item.timePreference === 'specific' && (
+                    <input
+                      type="time"
+                      value={item.specificTime ? toPickerTime(from12hr(item.specificTime)) : ''}
+                      onChange={e => setMfTasks(prev => prev.map((t, j) => j === i ? { ...t, specificTime: e.target.value ? to12hr(fromPickerTime(e.target.value)) : '' } : t))}
+                      style={{ ...brewInputSt, width: '100%', padding: '6px 10px' } as React.CSSProperties}
+                    />
+                  )}
                 </div>
               ))}
               {mfTasks.length < 8 && (
@@ -1702,6 +1711,12 @@ export default function TodayPage() {
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
   const [rescheduleDraft, setRescheduleDraft] = useState('')
+  const [rescopeOpen,     setRescopeOpen]     = useState(false)
+  const [rescopeInput,    setRescopeInput]    = useState('')
+  const [rescopeLoading,  setRescopeLoading]  = useState(false)
+  const [rescopeMessage,  setRescopeMessage]  = useState('')
+  const [rescopeCards,    setRescopeCards]    = useState<RescopeCard[]>([])
+  const [rescopeApplying, setRescopeApplying] = useState(false)
 
   const [menuCard, setMenuCard] = useState<{ card: Card; sectionId: string } | null>(null)
 
@@ -2127,7 +2142,9 @@ export default function TodayPage() {
         flowLines.push('')
         flowLines.push('Tasks:')
         for (const t of flowDedupedTasks) {
-          const tp = t.timePreference !== 'anytime' ? ` (${t.timePreference})` : ''
+          const tp = t.timePreference === 'specific' && t.specificTime
+            ? ` at ${t.specificTime}`
+            : t.timePreference !== 'anytime' ? ` (${t.timePreference})` : ''
           flowLines.push(`- ${t.task}${tp}`)
         }
       }
@@ -2244,24 +2261,6 @@ export default function TodayPage() {
     const reviewIdx = 5 + (carryoverLoaded && carryoverItems.length > 0 ? 1 : 0)
     if (s === reviewIdx) fetchBrewReview()
   }
-
-  // Re-fetch schedule when rescope is applied from reflect page
-  useEffect(() => {
-    function onRebuild() {
-      if (!sbRef.current || !userIdRef.current) return
-      sbRef.current.from('schedules').select('sections').eq('user_id', userIdRef.current).eq('date', TODAY).single()
-        .then(({ data }) => {
-          if (data?.sections) {
-            const { morning, evening } = readRoutines()
-            const secs = ensureSections(data.sections as Section[])
-            setSections(mergeRoutines(secs, morning, evening))
-            showToast('schedule updated')
-          }
-        })
-    }
-    window.addEventListener('haven-schedule-rebuilt', onRebuild)
-    return () => window.removeEventListener('haven-schedule-rebuilt', onRebuild)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Apply ambient day/night background tone
   useEffect(() => {
@@ -2500,7 +2499,9 @@ export default function TodayPage() {
         lines.push('')
         lines.push('Tasks:')
         for (const t of dedupedBrewTasks) {
-          const tp = t.timePreference !== 'anytime' ? ` (${t.timePreference})` : ''
+          const tp = t.timePreference === 'specific' && t.specificTime
+            ? ` at ${t.specificTime}`
+            : t.timePreference !== 'anytime' ? ` (${t.timePreference})` : ''
           lines.push(`- ${t.task}${tp}`)
         }
         for (const t of dedupedQuickTasks) lines.push(`- ${t}`)
@@ -2611,6 +2612,56 @@ export default function TodayPage() {
         carryover: true,
       }))
     await doGenerate(prependCards.length ? { prependCards } : undefined)
+  }
+
+  async function submitRescope() {
+    const text = rescopeInput.trim()
+    if (!text || rescopeLoading) return
+    setRescopeLoading(true)
+    try {
+      const mainCards = sections.find(s => s.id === 'main')?.cards ?? []
+      const undoneTasks = mainCards.filter(c => !c.done).map(c => c.label)
+      const now = new Date()
+      const startAfter = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`
+      const res = await fetch('/api/rescope', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ context: text, undoneTasks, startAfter, intention, tenure, daysSinceJoined }),
+      })
+      const data = await res.json()
+      setRescopeMessage(data.message ?? '')
+      setRescopeCards(data.cards ?? [])
+    } catch {}
+    setRescopeLoading(false)
+  }
+
+  function applyRescope() {
+    if (!rescopeCards.length) return
+    setRescopeApplying(true)
+    const mainCards = sections.find(s => s.id === 'main')?.cards ?? []
+    const doneTasks = mainCards.filter(c => c.done)
+    const newMain: Card[] = [
+      ...doneTasks,
+      ...rescopeCards.map(c => ({
+        id: uid(), time: c.time, label: (c.label ?? '').toLowerCase(),
+        dur: parseDur(c.dur), note: (c.note ?? '').toLowerCase(),
+        tip: '', iconIdx: c.iconIdx ?? 9, done: false, highlight: false,
+      })),
+    ].sort((a, b) => (timeToMinutes(a.time) ?? 0) - (timeToMinutes(b.time) ?? 0))
+    const newSections = sections.map(s => s.id === 'main' ? { ...s, cards: newMain } : s)
+    setSections(newSections)
+    if (sbRef.current && userIdRef.current) {
+      sbRef.current.from('schedules').upsert(
+        { user_id: userIdRef.current, date: TODAY, sections: newSections, energy, intention, tasks: quickTasks, priorities, affirmation },
+        { onConflict: 'user_id,date' }
+      ).then(() => {})
+    }
+    setRescopeOpen(false)
+    setRescopeInput('')
+    setRescopeMessage('')
+    setRescopeCards([])
+    setRescopeApplying(false)
+    showToast('schedule updated')
   }
 
   function setIntentionValue() {
@@ -3000,6 +3051,11 @@ export default function TodayPage() {
                           <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                         </button>
                       )}
+                      {hasSchedule && (
+                        <button onClick={() => setRescopeOpen(true)} title="rescope rest of day" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', cursor: 'pointer', flexShrink: 0 }}>
+                          <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.51"/></svg>
+                        </button>
+                      )}
                       <button onClick={() => setModal({ type: 'add-card', prefillTime: toPickerTime(minutesToTime(Math.round((morningEndMins + eveningCutoff) / 2))) || undefined })} style={{ background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '2px 8px', fontSize: 13, lineHeight: 1.4, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}>+</button>
                       <button onClick={() => setEditingId(prev => prev ? null : 'main')} style={{ background: editing ? 'rgba(var(--rc),0.08)' : 'none', border: `1px solid ${editing ? 'var(--rose)' : 'var(--line)'}`, borderRadius: 8, padding: '3px 9px', fontSize: 9, fontWeight: 600, color: editing ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.2s' }}>{editing ? 'done' : 'edit'}</button>
                       <Link href="/routines" title="edit routines" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid var(--line)', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--soft)', opacity: 0.6, textDecoration: 'none', flexShrink: 0 }}>
@@ -3274,14 +3330,22 @@ export default function TodayPage() {
                           <button onClick={() => setBrewTasks(prev => prev.filter((_, j) => j !== i))} style={{ width: 28, height: 28, borderRadius: 8, border: 'none', background: 'rgba(var(--rc),0.08)', color: 'var(--rose)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>×</button>
                         )}
                       </div>
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        {(['morning', 'afternoon', 'evening', 'anytime'] as const).map(tp => (
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                        {(['morning', 'afternoon', 'evening', 'anytime', 'specific'] as const).map(tp => (
                           <button key={tp} onClick={() => setBrewTasks(prev => prev.map((t, j) => j === i ? { ...t, timePreference: tp } : t))}
-                            style={{ flex: 1, padding: '4px 2px', borderRadius: 7, border: `1px solid ${item.timePreference === tp ? 'rgba(var(--rc),0.4)' : 'rgba(var(--rc),0.1)'}`, background: item.timePreference === tp ? 'rgba(var(--rc),0.1)' : 'none', color: item.timePreference === tp ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 10, cursor: 'pointer' }}>
-                            {tp}
+                            style={{ flex: 1, minWidth: 0, padding: '4px 2px', borderRadius: 7, border: `1px solid ${item.timePreference === tp ? 'rgba(var(--rc),0.4)' : 'rgba(var(--rc),0.1)'}`, background: item.timePreference === tp ? 'rgba(var(--rc),0.1)' : 'none', color: item.timePreference === tp ? 'var(--plum)' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 10, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                            {tp === 'specific' ? (item.timePreference === 'specific' && item.specificTime ? item.specificTime : 'at...') : tp}
                           </button>
                         ))}
                       </div>
+                      {item.timePreference === 'specific' && (
+                        <input
+                          type="time"
+                          value={item.specificTime ? toPickerTime(from12hr(item.specificTime)) : ''}
+                          onChange={e => setBrewTasks(prev => prev.map((t, j) => j === i ? { ...t, specificTime: e.target.value ? to12hr(fromPickerTime(e.target.value)) : '' } : t))}
+                          style={{ ...brewInputSt, width: '100%', padding: '6px 10px' } as React.CSSProperties}
+                        />
+                      )}
                     </div>
                   ))}
                   {brewTasks.length < 8 && (
@@ -3448,6 +3512,76 @@ export default function TodayPage() {
         onRetry={() => { setGenerateError(false); generateSchedule() }}
         onBack={() => setGenerateError(false)}
       />
+
+      {/* ── Rescope overlay ── */}
+      {rescopeOpen && (
+        <>
+          <AILoadingScreen
+            messages={["figuring out what&apos;s still possible…", 'adjusting the plan…', 'with you in a second…']}
+            visible={rescopeLoading}
+          />
+          <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--cream)', display: 'flex', flexDirection: 'column', paddingTop: 'env(safe-area-inset-top, 20px)', animation: 'fsf-fade 0.3s ease both' }}>
+            <div style={{ display: 'flex', alignItems: 'center', padding: '12px 20px 0' }}>
+              <button
+                onClick={() => { setRescopeOpen(false); setRescopeInput(''); setRescopeMessage(''); setRescopeCards([]) }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '8px', color: 'var(--soft)', fontSize: 20, opacity: 0.5, lineHeight: 1 }}
+              >✕</button>
+            </div>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px 24px', overflowY: 'auto', maxWidth: 430, width: '100%', margin: '0 auto' }}>
+              {intention && (
+                <div style={{ marginBottom: 22 }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>today&apos;s intention</div>
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 17, color: 'var(--mauve)', margin: 0, lineHeight: 1.5 }}>{intention}</p>
+                </div>
+              )}
+              {!rescopeMessage ? (
+                <>
+                  <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--soft)', marginBottom: 16, lineHeight: 1.55 }}>
+                    what shifted? let&apos;s rebuild the rest of your day.
+                  </p>
+                  <textarea
+                    value={rescopeInput}
+                    onChange={e => setRescopeInput(e.target.value)}
+                    placeholder="what happened, what you still want to get done, how you're feeling..."
+                    rows={5}
+                    style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(61,40,48,0.04)', border: '1px solid var(--line)', borderRadius: 14, padding: '12px 14px', fontFamily: 'DM Sans, sans-serif', fontSize: 14, color: 'var(--mauve)', lineHeight: 1.6, resize: 'none', outline: 'none', marginBottom: 16 } as React.CSSProperties}
+                  />
+                  <button
+                    onClick={submitRescope}
+                    disabled={!rescopeInput.trim() || rescopeLoading}
+                    style={{ alignSelf: 'flex-end', padding: '11px 22px', borderRadius: 16, border: 'none', background: rescopeInput.trim() && !rescopeLoading ? 'linear-gradient(135deg, var(--rose), var(--mauve))' : 'rgba(var(--rc),0.2)', color: rescopeInput.trim() && !rescopeLoading ? 'white' : 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: rescopeInput.trim() && !rescopeLoading ? 'pointer' : 'not-allowed' }}
+                  >{rescopeLoading ? 'rebuilding…' : 'rescope my day →'}</button>
+                </>
+              ) : (
+                <>
+                  <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 16, padding: '16px 18px', marginBottom: 20 }}>
+                    <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: 0, lineHeight: 1.7 }}>{rescopeMessage}</p>
+                  </div>
+                  {rescopeCards.length > 0 && (
+                    <>
+                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 10 }}>new plan</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 22 }}>
+                        {rescopeCards.map((c, i) => (
+                          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 12, background: 'rgba(var(--rc),0.05)' }}>
+                            <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 13, color: 'var(--soft)', minWidth: 36 }}>{c.time}</span>
+                            <span style={{ fontSize: 14, color: 'var(--plum)', flex: 1 }}>{c.label}</span>
+                            {c.dur > 0 && <span style={{ fontSize: 11, color: 'var(--soft)', opacity: 0.6 }}>{c.dur}m</span>}
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        onClick={applyRescope}
+                        disabled={rescopeApplying}
+                        style={{ width: '100%', padding: '13px', borderRadius: 16, border: 'none', background: rescopeApplying ? 'rgba(var(--rc),0.2)' : 'linear-gradient(135deg, var(--rose), var(--mauve))', color: rescopeApplying ? 'var(--soft)' : 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: rescopeApplying ? 'not-allowed' : 'pointer' }}
+                      >{rescopeApplying ? 'applying…' : 'apply to my schedule ✓'}</button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       <Toast message={toast} />
     </>
