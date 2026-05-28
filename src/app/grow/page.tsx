@@ -1757,7 +1757,8 @@ export default function GrowPage() {
   }
 
   const _todayStr     = localDateStr()
-  const _visibleToday = habits.filter(h => isDueOn(h, _todayStr))
+  const activeHabits  = habits.filter(h => h.status === 'active')
+  const _visibleToday = activeHabits.filter(h => isDueOn(h, _todayStr))
   const habitsAllDone = _visibleToday.length > 0 && _visibleToday.every(h => (habitComps.find(c => c.habit_id === h.id && c.date === _todayStr)?.value ?? 0) >= (h.target_value ?? 1))
 
   useEffect(() => {
@@ -2053,7 +2054,7 @@ export default function GrowPage() {
   const doneGoals        = monthlyGoals.filter(g => g.done)
   const monday           = getMondayOfWeek()
   const todayStr         = localDateStr()
-  const habitsDone       = habits.filter(h => isDueOn(h, todayStr) && (habitComps.find(c => c.habit_id === h.id && c.date === todayStr)?.value ?? 0) >= (h.target_value ?? 1)).length
+  const habitsDone       = activeHabits.filter(h => isDueOn(h, todayStr) && (habitComps.find(c => c.habit_id === h.id && c.date === todayStr)?.value ?? 0) >= (h.target_value ?? 1)).length
   const thisWeekWins     = wins.filter(w => w.date && w.date >= monday)
   const pastWins         = wins.filter(w => !w.date || w.date < monday)
   const isWin            = modal?.type === 'add-win'
@@ -2145,12 +2146,12 @@ export default function GrowPage() {
               all done today ✦
             </div>
           )}
-          {habits.length === 0 ? (
+          {activeHabits.length === 0 ? (
             <HabitPlaceholderRing onAdd={() => setHabitModal({ type: 'add' })} />
           ) : (() => {
             const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().split('T')[0] })()
             const DAY_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-            const visibleHabits = habits.filter(h => isDueOn(h, todayStr))
+            const visibleHabits = activeHabits.filter(h => isDueOn(h, todayStr))
             return (
               <>
                 <HabitsTodayBar habits={visibleHabits} habitComps={habitComps} />
@@ -2279,7 +2280,14 @@ export default function GrowPage() {
               </>
             )
           })()}
-          {habits.length > 0 && <DashedAddBtn label="+ add habit" onClick={() => setHabitModal({ type: 'add' })} />}
+          <DashedAddBtn label="+ add habit" onClick={() => setHabitModal({ type: 'add' })} />
+          {habits.some(h => h.status === 'paused' || h.status === 'archived') && (
+            <div style={{ textAlign: 'center', marginTop: 2, marginBottom: 4 }}>
+              <Link href="/grow/manage" style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.5, letterSpacing: '0.3px', textDecoration: 'none' }}>
+                manage habits
+              </Link>
+            </div>
+          )}
 
           {/* ── What I'm working on (skills & projects) ── */}
           {!isNight && <>

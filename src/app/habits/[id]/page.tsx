@@ -18,7 +18,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-type CellState = 'future' | 'pre-habit' | 'not-due' | 'done' | 'skipped' | 'missed'
+type CellState = 'future' | 'pre-habit' | 'not-due' | 'done' | 'skipped' | 'missed' | 'paused'
 
 function formatCompDate(date: string, today: string): string {
   if (date === today) return 'today'
@@ -67,9 +67,12 @@ function HabitHeatmap({ habit, completions, today }: {
   const target   = habit.target_value ?? 1
   const habColor = habit.color ?? '#88b48c'
 
+  const pausedAt = habit.status === 'paused' && habit.paused_at ? habit.paused_at : null
+
   function getCellState(date: string): CellState {
     if (date > today)   return 'future'
     if (date < created) return 'pre-habit'
+    if (pausedAt && date >= pausedAt) return 'paused'
     const comp = compMap.get(date)
     if (comp?.skipped)  return 'skipped'
     if (comp && comp.value >= target) return 'done'
@@ -84,6 +87,7 @@ function HabitHeatmap({ habit, completions, today }: {
       case 'skipped': return { ...base, border: `1.5px dashed ${habColor}`, opacity: 0.4 }
       case 'missed':  return { ...base, background: 'rgba(200,149,122,0.10)', border: '1px solid rgba(200,149,122,0.15)' }
       case 'not-due': return { ...base, background: 'rgba(var(--rc),0.04)' }
+      case 'paused':  return { ...base, background: 'rgba(var(--rc),0.04)', border: '1px dashed rgba(var(--rc),0.18)' }
       default:        return { ...base }
     }
   }
@@ -130,7 +134,8 @@ function HabitHeatmap({ habit, completions, today }: {
           { label: 'skipped', s: cellStyle('skipped') },
           { label: 'missed',  s: cellStyle('missed')  },
           { label: 'off',     s: cellStyle('not-due') },
-        ] as const).map(({ label, s }) => (
+          ...(pausedAt ? [{ label: 'paused', s: cellStyle('paused') }] : []),
+        ] as { label: string; s: React.CSSProperties }[]).map(({ label, s }) => (
           <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <div style={{ ...s, width: 9, height: 9, flexShrink: 0 }} />
             <span style={{ fontSize: 9, color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', opacity: 0.55 }}>{label}</span>
@@ -185,22 +190,24 @@ export default function HabitDetailPage() {
     boot()
   }, [id])
 
+  const refDate = habit?.status === 'paused' && habit.paused_at ? habit.paused_at : today
+
   const effectiveWindow = useMemo(() => {
     if (!habit) return window30_90
     const createdMs = new Date(habit.created_at.slice(0, 10) + 'T12:00:00').getTime()
-    const todayMs   = new Date(today + 'T12:00:00').getTime()
-    const habitAgeDays = Math.max(1, Math.round((todayMs - createdMs) / 86_400_000) + 1)
+    const refMs     = new Date(refDate + 'T12:00:00').getTime()
+    const habitAgeDays = Math.max(1, Math.round((refMs - createdMs) / 86_400_000) + 1)
     return Math.min(window30_90, habitAgeDays)
-  }, [habit, window30_90, today])
+  }, [habit, window30_90, refDate])
 
   const stats = useMemo(() => {
     if (!habit) return null
     return {
-      cur:  currentStreak(habit, completions),
-      best: bestStreak(habit, completions),
-      rate: consistencyRate(habit, completions, effectiveWindow),
+      cur:  currentStreak(habit, completions, refDate),
+      best: bestStreak(habit, completions, refDate),
+      rate: consistencyRate(habit, completions, effectiveWindow, refDate),
     }
-  }, [habit, completions, effectiveWindow])
+  }, [habit, completions, effectiveWindow, refDate])
 
   async function handleEdit(data: HabitFormData) {
     const sb = sbRef.current; const uid = uidRef.current
@@ -440,27 +447,62 @@ export default function HabitDetailPage() {
 
               {/* Actions */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+                {habit.status === 'paused' && (
+                  <div style={{ padding: '10px 14px', borderRadius: 14, background: 'rgba(var(--rc),0.04)', border: '1px solid rgba(var(--rc),0.08)', fontSize: 12, color: 'var(--soft)', fontStyle: 'italic', lineHeight: 1.5 }}>
+                    Paused — pick it back up whenever you&apos;re ready.
+                  </div>
+                )}
+                {habit.status !== 'paused' && (
+                  <button
+                    onClick={() => setShowEdit(true)}
+                    style={{ ...actionBtnSt, border: '1px solid rgba(var(--rc),0.15)', background: 'var(--glass)', backdropFilter: 'blur(12px)', color: 'var(--plum)' }}
+                  >
+                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                    </svg>
+                    edit habit
+                  </button>
+                )}
+                {habit.status === 'active' && (
+                  <button
+                    onClick={async () => {
+                      const sb = sbRef.current; if (!sb || !habit) return
+                      const pausedDate = localDateStr()
+                      await sb.from('habits').update({ status: 'paused', paused_at: pausedDate }).eq('id', habit.id)
+                      setHabit(h => h ? { ...h, status: 'paused', paused_at: pausedDate } : h)
+                      showToast('paused — pick it back up whenever you\'re ready')
+                    }}
+                    style={{ ...actionBtnSt, border: '1px solid rgba(var(--rc),0.08)', background: 'transparent', color: 'var(--soft)', opacity: 0.65 }}
+                  >
+                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+                    </svg>
+                    pause
+                  </button>
+                )}
+                {habit.status === 'paused' && (
+                  <button
+                    onClick={async () => {
+                      const sb = sbRef.current; if (!sb || !habit) return
+                      await sb.from('habits').update({ status: 'active', paused_at: null }).eq('id', habit.id)
+                      setHabit(h => h ? { ...h, status: 'active', paused_at: null } : h)
+                      showToast('welcome back')
+                    }}
+                    style={{ ...actionBtnSt, border: '1px solid rgba(var(--rc),0.15)', background: 'var(--glass)', backdropFilter: 'blur(12px)', color: 'var(--plum)' }}
+                  >
+                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                    resume
+                  </button>
+                )}
                 <button
-                  onClick={() => setShowEdit(true)}
-                  style={{ ...actionBtnSt, border: '1px solid rgba(var(--rc),0.15)', background: 'var(--glass)', backdropFilter: 'blur(12px)', color: 'var(--plum)' }}
-                >
-                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                  </svg>
-                  edit habit
-                </button>
-                <button
-                  onClick={() => showToast('pausing habits is coming soon')}
-                  style={{ ...actionBtnSt, border: '1px solid rgba(var(--rc),0.08)', background: 'transparent', color: 'var(--soft)', opacity: 0.65 }}
-                >
-                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
-                  </svg>
-                  pause
-                </button>
-                <button
-                  onClick={() => showToast('archiving habits is coming soon')}
+                  onClick={async () => {
+                    const sb = sbRef.current; if (!sb || !habit) return
+                    await sb.from('habits').update({ status: 'archived' }).eq('id', habit.id)
+                    router.back()
+                  }}
                   style={{ ...actionBtnSt, border: '1px solid rgba(var(--rc),0.08)', background: 'transparent', color: 'var(--soft)', opacity: 0.55 }}
                 >
                   <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

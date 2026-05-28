@@ -560,3 +560,6 @@ create index if not exists habit_completions_habit_date_idx
 create index if not exists habits_user_status_idx
   on habits (user_id, status)
   where status = 'active';
+
+-- ── Pause lifecycle ───────────────────────────────────────────────────────────
+alter table habits add column if not exists paused_at text;

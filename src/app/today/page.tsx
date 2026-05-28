@@ -1953,7 +1953,7 @@ export default function TodayPage() {
         sb.from('schedules').select('sections, priorities').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('schedules').select('date').eq('user_id', user.id).lt('date', TODAY).order('date', { ascending: false }).limit(1).maybeSingle(),
         sb.from('schedules').select('sections').eq('user_id', user.id).eq('date', DAY_BEFORE_YESTERDAY).maybeSingle(),
-        sb.from('habits').select('*').eq('user_id', user.id).neq('status', 'archived').order('sort_order'),
+        sb.from('habits').select('*').eq('user_id', user.id).eq('status', 'active').order('sort_order'),
         sb.from('habit_completions').select('id,habit_id,date,value,skipped').eq('user_id', user.id).gte('date', thirtyAgo),
       ])
       // Gap detection: haven't opened in 2+ days — suggest gentle mode, don't auto-enable

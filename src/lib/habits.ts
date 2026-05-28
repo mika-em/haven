@@ -32,6 +32,7 @@ export interface Habit {
   mvp?: string | null
   time_of_day?: string | null
   grace_used_month?: string | null
+  paused_at?: string | null
 }
 
 export interface HabitCompletion {
