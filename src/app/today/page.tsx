@@ -754,6 +754,101 @@ function IconPicker({ selected, onSelect }: { selected: number; onSelect: (i: nu
   )
 }
 
+// ── Quick-add modal ───────────────────────────────────────────────────────────
+
+function QuickAddModal({ onClose, onSave }: {
+  onClose: () => void
+  onSave: (card: Omit<Card, 'id' | 'done'>) => void
+}) {
+  const [label,   setLabel]   = useState('')
+  const [iconIdx, setIconIdx] = useState(0)
+  const [time,    setTime]    = useState('')
+  const [dur,     setDur]     = useState(0)
+  const [error,   setError]   = useState('')
+
+  const mf: React.CSSProperties = {
+    width: '100%', background: 'var(--field)',
+    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
+    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
+    fontFamily: 'DM Sans, sans-serif', boxSizing: 'border-box',
+    WebkitAppearance: 'none', appearance: 'none',
+  }
+
+  function nowPreset(offsetMins: number): string {
+    const n = new Date(); const t = n.getHours() * 60 + n.getMinutes() + offsetMins
+    return toPickerTime(minutesToTime(Math.max(0, Math.min(23 * 60 + 59, t)))) || ''
+  }
+
+  function handleSave() {
+    if (!label.trim()) { setError('task name is required'); return }
+    onSave({ time: fromPickerTime(time), dur, label: label.trim().toLowerCase(), note: '', tip: '', iconIdx, highlight: false })
+    onClose()
+  }
+
+  return (
+    <ModalOverlay onClose={onClose}>
+      <div style={{ background: 'var(--surface)', borderRadius: '20px', padding: '24px 22px 28px', width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', animation: 'fadeIn 0.2s ease both' }}>
+        <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 18, fontStyle: 'italic' }}>add task</h3>
+
+        {/* Label */}
+        <ModalRow label="task *">
+          <input
+            value={label}
+            onChange={e => { setLabel(e.target.value); setError('') }}
+            placeholder="what are you doing?"
+            autoFocus
+            autoCapitalize="none"
+            enterKeyHint="done"
+            onKeyDown={e => { if (e.key === 'Enter') handleSave() }}
+            style={{ ...mf, borderColor: error ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }}
+          />
+          {error && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{error}</div>}
+        </ModalRow>
+
+        {/* Icon */}
+        <ModalRow label="icon"><IconPicker selected={iconIdx} onSelect={setIconIdx} /></ModalRow>
+
+        {/* Time */}
+        <ModalRow label="when">
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="time" value={time} onChange={e => setTime(e.target.value)} autoCapitalize="none" style={{ ...mf, flex: 1 }} />
+            {time && (
+              <button onClick={() => setTime('')} style={{ flexShrink: 0, background: 'none', border: '1px solid rgba(var(--rc),0.15)', borderRadius: 10, padding: '6px 10px', fontSize: 11, color: 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>clear</button>
+            )}
+          </div>
+          {!time && (
+            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+              {[{ label: 'now', offset: 0 }, { label: '+30m', offset: 30 }, { label: '+1h', offset: 60 }].map(p => (
+                <button key={p.label} onClick={() => setTime(nowPreset(p.offset))}
+                  style={{ fontSize: 11, padding: '5px 12px', borderRadius: 10, border: '1px solid rgba(var(--rc),0.2)', background: 'transparent', cursor: 'pointer', color: 'var(--soft)', fontFamily: 'DM Sans,sans-serif' }}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </ModalRow>
+
+        {/* Duration */}
+        <ModalRow label="duration">
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {[15, 30, 45, 60].map(m => (
+              <button key={m} onClick={() => setDur(dur === m ? 0 : m)}
+                style={{ fontSize: 10, padding: '4px 9px', borderRadius: 8, border: `1px solid ${dur === m ? 'var(--rose)' : 'rgba(var(--rc),0.2)'}`, background: dur === m ? 'rgba(var(--rc),0.12)' : 'none', color: dur === m ? 'var(--rose)' : 'var(--soft)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: dur === m ? 700 : 400 }}>
+                {m < 60 ? `${m}m` : `${m / 60}h`}
+              </button>
+            ))}
+          </div>
+        </ModalRow>
+
+        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+          <button onClick={onClose} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>cancel</button>
+          <button onClick={handleSave} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>add</button>
+        </div>
+      </div>
+    </ModalOverlay>
+  )
+}
+
 // ── Modal ─────────────────────────────────────────────────────────────────────
 
 function ModalRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -1724,6 +1819,7 @@ export default function TodayPage() {
   const [sections, setSections]       = useState<Section[]>(buildFreshDay(DEFAULT_MORNING_ROUTINE, DEFAULT_EVENING_ROUTINE))
   const [editingId, setEditingId]     = useState<string | null>(null)
   const [modal, setModal]             = useState<ModalState>(null)
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
   const { toast, showToast }          = useToast()
   const [brewEnergy,       setBrewEnergy]       = useState<'low'|'okay'|'good'|'great'|null>(null)
   const [brewFocus,        setBrewFocus]        = useState<'scattered'|'okay'|'locked'|null>(null)
@@ -3241,6 +3337,28 @@ export default function TodayPage() {
         </main>
       </div>
       <BottomNav />
+
+      {/* Floating add-task button */}
+      <button
+        onClick={() => setQuickAddOpen(true)}
+        style={{
+          position: 'fixed', right: 20,
+          bottom: 'calc(env(safe-area-inset-bottom, 0px) + 72px)',
+          width: 52, height: 52, borderRadius: '50%', border: 'none',
+          background: 'linear-gradient(135deg, var(--rose), var(--mauve))',
+          color: 'white', fontSize: 26, fontWeight: 300, cursor: 'pointer',
+          boxShadow: '0 4px 16px rgba(var(--rc),0.35)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 100, lineHeight: 1,
+        }}
+      >+</button>
+
+      {quickAddOpen && (
+        <QuickAddModal
+          onClose={() => setQuickAddOpen(false)}
+          onSave={card => { saveCard(card); setQuickAddOpen(false) }}
+        />
+      )}
 
       {modal && (
         <Modal modal={modal} onClose={() => setModal(null)} onSaveCard={saveCard} />
