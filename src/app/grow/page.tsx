@@ -672,9 +672,26 @@ function IntentionRow({ item, editing, onEdit, onDelete, onToggleMilestone, onAd
 
 // ── Win timeline ──────────────────────────────────────────────────────────────
 
-function WinGroup({ wins, editing, onDelete, newWinId }: {
-  wins: Win[]; editing: boolean; onDelete: (id: string) => void; newWinId?: string | null
+function WinGroup({ wins, editing, onDelete, onEdit, newWinId }: {
+  wins: Win[]; editing: boolean; onDelete: (id: string) => void
+  onEdit?: (id: string, text: string) => void; newWinId?: string | null
 }) {
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState('')
+
+  function startEdit(win: Win) {
+    setEditingId(win.id)
+    setEditDraft(win.text)
+  }
+
+  function commitEdit(id: string) {
+    const trimmed = editDraft.trim()
+    if (trimmed && trimmed !== wins.find(w => w.id === id)?.text) {
+      onEdit?.(id, trimmed)
+    }
+    setEditingId(null)
+  }
+
   return (
     <div style={{ position: 'relative' }}>
       <div style={{
@@ -702,19 +719,46 @@ function WinGroup({ wins, editing, onDelete, newWinId }: {
             borderBottom: i < wins.length - 1 ? '1px dashed rgba(130,75,55,0.12)' : 'none',
             display: 'flex', alignItems: 'flex-start', gap: 8,
           }}>
-            <span style={{ fontSize: 13, color: 'var(--plum)', flex: 1, lineHeight: 1.4 }}>{win.text}</span>
-            {win.id === newWinId && (
+            {editingId === win.id ? (
+              <input
+                autoFocus
+                value={editDraft}
+                onChange={e => setEditDraft(e.target.value)}
+                onBlur={() => commitEdit(win.id)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitEdit(win.id) } if (e.key === 'Escape') setEditingId(null) }}
+                style={{
+                  flex: 1, fontSize: 13, color: 'var(--plum)', lineHeight: 1.4,
+                  background: 'rgba(196,148,60,0.08)', border: '1px solid rgba(196,148,60,0.3)',
+                  borderRadius: 8, padding: '2px 7px', outline: 'none',
+                  fontFamily: 'DM Sans, sans-serif',
+                }}
+              />
+            ) : (
+              <span style={{ fontSize: 13, color: 'var(--plum)', flex: 1, lineHeight: 1.4 }}>{win.text}</span>
+            )}
+            {win.id === newWinId && editingId !== win.id && (
               <span className="win-star" style={{ fontSize: 11, color: '#c9957a', flexShrink: 0, lineHeight: 1.6 }}>✦</span>
             )}
-            {editing && (
-              <button onClick={() => onDelete(win.id)} style={{
-                background: 'none', border: 'none', color: 'rgba(var(--rc),0.35)',
-                cursor: 'pointer', padding: 0, flexShrink: 0, display: 'flex',
-              }}>
-                <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                </svg>
-              </button>
+            {editing && editingId !== win.id && (
+              <>
+                <button onClick={() => startEdit(win)} style={{
+                  background: 'none', border: 'none', color: 'rgba(130,75,55,0.4)',
+                  cursor: 'pointer', padding: 0, flexShrink: 0, display: 'flex',
+                }}>
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                  </svg>
+                </button>
+                <button onClick={() => onDelete(win.id)} style={{
+                  background: 'none', border: 'none', color: 'rgba(var(--rc),0.35)',
+                  cursor: 'pointer', padding: 0, flexShrink: 0, display: 'flex',
+                }}>
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -2084,6 +2128,14 @@ export default function GrowPage() {
     }
   }
 
+  async function editWin(id: string, text: string) {
+    setWins(p => p.map(w => w.id === id ? { ...w, text } : w))
+    if (sbRef.current) {
+      const { error } = await sbRef.current.from('wins').update({ text }).eq('id', id)
+      if (error) showToast('couldn\'t save — try again')
+    }
+  }
+
   async function saveMonthlyGoals(goals: MonthlyGoal[]) {
     setMonthlyGoals(goals)
     const yearMonth = new Date().toISOString().slice(0, 7)
@@ -2561,7 +2613,7 @@ export default function GrowPage() {
             ) : thisWeekWins.length === 0 ? (
               <EmptyState message="wins live here. you have more than you think." />
             ) : (
-              <WinGroup wins={[...thisWeekWins].reverse()} editing={winsEditing} onDelete={deleteWin} newWinId={newWinId} />
+              <WinGroup wins={[...thisWeekWins].reverse()} editing={winsEditing} onDelete={deleteWin} onEdit={editWin} newWinId={newWinId} />
             )}
             {wins.length > 0 && <DashedAddBtn label="+ add a win" onClick={() => openModal({ type: 'add-win' })} />}
             {pastWins.length > 0 && (
@@ -2572,7 +2624,7 @@ export default function GrowPage() {
                 {showWinsHistory && groupWinsByWeek(pastWins).map(({ label, wins: weekWins }) => (
                   <div key={label} style={{ marginBottom: 12 }}>
                     <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.6, marginBottom: 6 }}>{label}</div>
-                    <WinGroup wins={weekWins} editing={winsEditing} onDelete={deleteWin} />
+                    <WinGroup wins={weekWins} editing={winsEditing} onDelete={deleteWin} onEdit={editWin} />
                   </div>
                 ))}
               </div>

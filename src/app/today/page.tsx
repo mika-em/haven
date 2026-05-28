@@ -38,6 +38,8 @@ import { getNightModeOff } from '@/lib/theme'
 import { FullScreenFlow, type FlowStep } from '@/components/ui/FullScreenFlow'
 import AILoadingScreen from '@/components/ui/AILoadingScreen'
 import MiddayCheckin from '@/components/ui/MiddayCheckin'
+import ModalOverlay from '@/components/ui/ModalOverlay'
+import { HABIT_BURST_COLORS } from '@/components/ui/Sparkle'
 
 // ── Section routing ───────────────────────────────────────────────────────────
 
@@ -67,6 +69,14 @@ interface Section { id: string; title: string; cards: Card[] }
 interface CarryoverItem { id: string; label: string; time: string; dur: number; iconIdx: number; isFromCard: boolean }
 
 interface QuickTask { id: string; text: string; done: boolean }
+
+interface TodayHabit {
+  id: string; name: string; icon_idx: number
+  frequency: 'daily' | 'weekly'; target: number; sort_order: number
+  why?: string | null; mvp?: string | null
+  days_of_week?: number[] | null; time_of_day?: string | null
+}
+type TodayHabitComp = { habit_id: string; date: string; count: number; status?: string }
 
 type ModalState =
   | { type: 'add-card'; prefillTime?: string }
@@ -249,6 +259,57 @@ function CheckButton({ done, onToggle }: { done: boolean; onToggle: () => void }
         </div>
       </button>
       <SparkleParticles sparkleKey={sparkleKey} />
+    </div>
+  )
+}
+
+// ── Habit ring (mirrors grow/page.tsx HabitRingIcon) ─────────────────────────
+
+function TodayHabitRing({ habit, done, skipped, streak, onToggle, onLongPress, hasSparkle, sparkleKey }: {
+  habit: TodayHabit; done: boolean; skipped: boolean; streak: number
+  onToggle: () => void; onLongPress: () => void
+  hasSparkle: boolean; sparkleKey: number
+}) {
+  const SIZE = 44, R = 17, CIRC = 2 * Math.PI * R
+  const ringColor = skipped ? 'rgba(var(--rc),0.3)' : streak >= 7 ? 'var(--sage)' : 'rgba(138,175,142,0.45)'
+  const ic = ICONS[habit.icon_idx] ?? ICONS[0]
+  const pressTimer   = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const didLongPress = useRef(false)
+  const [pulsing, setPulsing] = useState(false)
+  const [warming, setWarming] = useState(false)
+  const prevDone = useRef(done)
+  useEffect(() => {
+    if (!prevDone.current && done) { setWarming(true); const t = setTimeout(() => setWarming(false), 320); return () => clearTimeout(t) }
+    prevDone.current = done
+  }, [done])
+  function startPress() {
+    didLongPress.current = false
+    pressTimer.current = setTimeout(() => { didLongPress.current = true; setPulsing(false); onLongPress() }, 500)
+  }
+  function endPress() {
+    if (pressTimer.current) clearTimeout(pressTimer.current)
+    setPulsing(false)
+    if (!didLongPress.current) onToggle()
+    didLongPress.current = false
+  }
+  return (
+    <div style={{ position: 'relative', flexShrink: 0 }}>
+      <button onPointerDown={startPress} onPointerUp={endPress} onPointerLeave={() => { if (pressTimer.current) clearTimeout(pressTimer.current); setPulsing(false); didLongPress.current = false }}
+        onContextMenu={e => e.preventDefault()}
+        style={{ width: SIZE, height: SIZE, background: 'none', border: 'none', cursor: 'pointer', padding: 0, position: 'relative', display: 'block', touchAction: 'none', animation: pulsing ? 'ring-pulse 0.4s ease-in-out infinite' : 'none' }}>
+        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}>
+          <circle cx={SIZE/2} cy={SIZE/2} r={R} fill="none" stroke="rgba(138,175,142,0.15)" strokeWidth={2.5}/>
+          <circle cx={SIZE/2} cy={SIZE/2} r={R} fill="none" stroke={ringColor} strokeWidth={2.5}
+            strokeDasharray={skipped ? `${CIRC*0.25} ${CIRC*0.75}` : CIRC}
+            strokeDashoffset={done ? 0 : skipped ? 0 : CIRC} strokeLinecap="round"
+            style={{ transition: 'stroke-dashoffset 0.45s cubic-bezier(0.4,0,0.2,1), stroke 0.3s ease' }}/>
+        </svg>
+        <div style={{ position: 'absolute', inset: 6, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: done ? 1 : skipped ? 0.3 : 0.55, transition: 'opacity 0.3s ease' }}>
+          <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke={ic.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ic.path }}/>
+        </div>
+        {warming && <div style={{ position: 'absolute', inset: 6, borderRadius: '50%', background: 'rgba(201,149,122,0.45)', pointerEvents: 'none' }}/>}
+      </button>
+      {hasSparkle && <SparkleParticles sparkleKey={sparkleKey} palette={HABIT_BURST_COLORS} duration={400}/>}
     </div>
   )
 }
@@ -757,7 +818,7 @@ function Modal({ modal, onClose, onSaveCard }: {
   }
 
   return (
-    <div onClick={e => { if (e.target === e.currentTarget) onClose() }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}>
+    <ModalOverlay onClose={onClose}>
       <div style={{ background: 'var(--surface)', borderRadius: '20px', padding: '24px 22px 28px', width: '100%', maxWidth: 430, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', animation: 'fadeIn 0.2s ease both' }}>
         <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 18, fontStyle: 'italic' }}>
           {existing ? 'edit task' : 'add task'}
@@ -827,7 +888,7 @@ function Modal({ modal, onClose, onSaveCard }: {
           <button onClick={handleSave} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>save</button>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   )
 }
 
@@ -1702,6 +1763,17 @@ export default function TodayPage() {
 
   const [menuCard, setMenuCard] = useState<{ card: Card; sectionId: string } | null>(null)
 
+  // Midday check-in
+  const [middayOpen, setMiddayOpen] = useState(false)
+
+  // Habits (mirrored from grow, shared Supabase state)
+  const [todayHabits,     setTodayHabits]     = useState<TodayHabit[]>([])
+  const [todayHabitComps, setTodayHabitComps] = useState<TodayHabitComp[]>([])
+  const [habitSkipSheet,  setHabitSkipSheet]  = useState<TodayHabit | null>(null)
+  const [habitSparkleId,  setHabitSparkleId]  = useState<string | null>(null)
+  const { sparkleKey: habitSparkleKey, trigger: triggerHabitSparkle } = useSparkle()
+  const [habitWhyId,      setHabitWhyId]      = useState<string | null>(null)
+
   // UX enhancements
   const [currentMins,       setCurrentMins]       = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() })
   const [renamingCardId,    setRenamingCardId]    = useState<string | null>(null)
@@ -1797,7 +1869,7 @@ export default function TodayPage() {
       }
 
       const thirtyAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split('T')[0] })()
-      const [{ data }, { data: erYest }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }, { data: twoDaysAgoSchedule }] = await Promise.all([
+      const [{ data }, { data: erYest }, { data: erToday }, { data: intentsData }, { data: yesterdaySchedule }, { data: lastScheduleData }, { data: twoDaysAgoSchedule }, { data: habitsData }, { data: habitCompsData }] = await Promise.all([
         sb.from('schedules').select('sections, energy, energy_evening, intention, tasks, priorities, wake_time, affirmation, hard_day, mf_tasks, mf_fixed, mf_lunch_time, mf_lunch_duration, mf_skip_lunch, brew_tasks, brew_fixed, brew_lunch_time, brew_lunch_duration, brew_skip_lunch').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
         sb.from('evening_reflections').select('intention_tomorrow').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('evening_reflections').select('*').eq('user_id', user.id).eq('date', TODAY).maybeSingle(),
@@ -1805,6 +1877,8 @@ export default function TodayPage() {
         sb.from('schedules').select('sections, priorities').eq('user_id', user.id).eq('date', YESTERDAY).maybeSingle(),
         sb.from('schedules').select('date').eq('user_id', user.id).lt('date', TODAY).order('date', { ascending: false }).limit(1).maybeSingle(),
         sb.from('schedules').select('sections').eq('user_id', user.id).eq('date', DAY_BEFORE_YESTERDAY).maybeSingle(),
+        sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
+        sb.from('habit_completions').select('habit_id,date,count,status').eq('user_id', user.id).gte('date', thirtyAgo),
       ])
       // Gap detection: haven't opened in 2+ days — suggest gentle mode, don't auto-enable
       if (lastScheduleData?.date &&
@@ -1937,6 +2011,8 @@ export default function TodayPage() {
           .map(p => p.text.trim())
         if (undone.length) setBrewCarryover(undone.join(', '))
       }
+      if (habitsData) setTodayHabits(habitsData as TodayHabit[])
+      if (habitCompsData) setTodayHabitComps(habitCompsData as TodayHabitComp[])
       setLoaded(true)
     }
 
@@ -2430,6 +2506,56 @@ export default function TodayPage() {
     showToast(data.id ? 'task updated' : 'task added')
   }
 
+  // ── Habit helpers ──────────────────────────────────────────────────────────
+  function calcHabitStreak(habitId: string, target: number, comps: TodayHabitComp[]): number {
+    const done = new Set(comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date))
+    const skip = new Set(comps.filter(c => c.habit_id === habitId && (c.status === 'skipped' || c.status === 'grace')).map(c => c.date))
+    let streak = 0
+    const d = new Date(); d.setDate(d.getDate() - 1)
+    while (true) {
+      const s = d.toISOString().split('T')[0]
+      if (done.has(s) || skip.has(s)) { streak++; d.setDate(d.getDate() - 1) } else break
+    }
+    return streak
+  }
+
+  async function handleTodayHabitToggle(habit: TodayHabit) {
+    if (!sbRef.current || !userIdRef.current) return
+    const today = localDateStr()
+    const todayComp = todayHabitComps.find(c => c.habit_id === habit.id && c.date === today)
+    const current = todayComp?.count ?? 0
+    const next = current >= habit.target ? 0 : current + 1
+    const filtered = todayHabitComps.filter(c => !(c.habit_id === habit.id && c.date === today))
+    const newComps = next > 0 ? [...filtered, { habit_id: habit.id, date: today, count: next }] : filtered
+    setTodayHabitComps(newComps)
+    if (next >= habit.target) {
+      setHabitSparkleId(habit.id)
+      triggerHabitSparkle()
+      setTimeout(() => setHabitSparkleId(null), 950)
+    }
+    if (next === 0) {
+      await sbRef.current.from('habit_completions').delete().eq('habit_id', habit.id).eq('date', today).eq('user_id', userIdRef.current)
+    } else {
+      await sbRef.current.from('habit_completions').upsert(
+        { habit_id: habit.id, date: today, count: next, user_id: userIdRef.current, status: 'completed' },
+        { onConflict: 'habit_id,date' }
+      )
+    }
+  }
+
+  async function handleTodayHabitSkip(habit: TodayHabit) {
+    if (!sbRef.current || !userIdRef.current) return
+    const today = localDateStr()
+    const filtered = todayHabitComps.filter(c => !(c.habit_id === habit.id && c.date === today))
+    const newComps = [...filtered, { habit_id: habit.id, date: today, count: 0, status: 'skipped' }]
+    setTodayHabitComps(newComps)
+    setHabitSkipSheet(null)
+    await sbRef.current.from('habit_completions').upsert(
+      { habit_id: habit.id, date: today, count: 0, user_id: userIdRef.current, status: 'skipped' },
+      { onConflict: 'habit_id,date' }
+    )
+  }
+
   async function doGenerate(opts?: {
     description?: string
     energy?: 'low' | 'medium' | 'high'
@@ -2792,6 +2918,66 @@ export default function TodayPage() {
               </button>
             </div>
 
+            {/* ── Midday check-in button ── */}
+            {!!wakeTime && currentMins < 18 * 60 && !!userIdRef.current && (
+              <button
+                onClick={() => setMiddayOpen(true)}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '10px 14px', borderRadius: 14, border: '1px solid rgba(var(--rc),0.15)', background: 'rgba(var(--rc),0.04)', cursor: 'pointer', marginBottom: 14, textAlign: 'left' }}
+              >
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--rose)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                  <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                </svg>
+                <span style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 13, color: 'var(--soft)', flex: 1 }}>midday check-in</span>
+                <span style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 11, color: 'var(--soft)', opacity: 0.45 }}>→</span>
+              </button>
+            )}
+
+            {/* ── Habits ── */}
+            {!isNight && todayHabits.length > 0 && (() => {
+              const todayStr = localDateStr()
+              const todayDow = new Date().getDay()
+              const visibleHabits = todayHabits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow))
+              if (!visibleHabits.length) return null
+              return (
+                <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '14px 16px', marginBottom: 14 }}>
+                  <style>{`@keyframes ring-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}`}</style>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 12 }}>habits</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 10 }}>
+                    {visibleHabits.map(habit => {
+                      const todayComp = todayHabitComps.find(c => c.habit_id === habit.id && c.date === todayStr)
+                      const done = (todayComp?.count ?? 0) >= habit.target
+                      const skipped = todayComp?.status === 'skipped'
+                      const streak = calcHabitStreak(habit.id, habit.target, todayHabitComps)
+                      return (
+                        <div key={habit.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                          <TodayHabitRing
+                            habit={habit} done={done} skipped={skipped} streak={streak}
+                            onToggle={() => handleTodayHabitToggle(habit)}
+                            onLongPress={() => setHabitSkipSheet(habit)}
+                            hasSparkle={habitSparkleId === habit.id} sparkleKey={habitSparkleKey}
+                          />
+                          <div style={{ fontSize: 10, fontWeight: 400, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.5 : 1, transition: 'all 0.25s', maxWidth: 68, wordBreak: 'break-word' }}>
+                            {habit.name}
+                          </div>
+                          {streak >= 3 && (
+                            <span style={{ fontSize: 8, fontWeight: 600, color: streak >= 7 ? '#c9957a' : 'var(--soft)', opacity: 0.65 }}>🔥 {streak}</span>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                  {habitWhyId && (() => {
+                    const h = todayHabits.find(h => h.id === habitWhyId)
+                    return h?.why ? (
+                      <div style={{ marginTop: 10, fontSize: 11, color: 'var(--soft)', fontStyle: 'italic', opacity: 0.7, lineHeight: 1.5, borderTop: '1px solid rgba(var(--rc),0.07)', paddingTop: 8 }}>
+                        you said this matters because: {h.why}
+                      </div>
+                    ) : null
+                  })()}
+                </div>
+              )
+            })()}
+
             {/* ── Gentle mode suggestion ── */}
             {suggestHardDay && (
               <div style={{ background: 'rgba(154,122,104,0.08)', border: '1px solid rgba(154,122,104,0.22)', borderRadius: 16, padding: '13px 16px', marginBottom: 12 }}>
@@ -3005,15 +3191,6 @@ export default function TodayPage() {
                     </DndContext>
                   </div>
 
-                  {/* ── Midday check-in ── */}
-                  {!!wakeTime && currentMins < 18 * 60 && !!userIdRef.current && (
-                    <MiddayCheckin
-                      userId={userIdRef.current}
-                      intention={intention}
-                      priorities={priorities}
-                    />
-                  )}
-
                   {/* ── Evening routine ── */}
                   {(eveningSection?.cards.length ?? 0) > 0 && (
                     <div style={{ background: 'var(--glass)', backdropFilter: 'blur(12px)', borderRadius: 20, padding: '12px 18px 8px', marginBottom: 6 }}>
@@ -3070,7 +3247,7 @@ export default function TodayPage() {
       )}
 
       {eveningModalOpen && (
-        <div onClick={e => { if (e.target === e.currentTarget) setEveningModalOpen(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}>
+        <ModalOverlay onClose={() => setEveningModalOpen(false)}>
           <div style={{ background: 'var(--surface)', borderRadius: '20px', padding: '24px 22px 28px', width: '100%', maxWidth: 430, animation: 'fadeIn 0.2s ease both' }}>
             <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 6, fontStyle: 'italic' }}>evening routine</h3>
             <p style={{ fontSize: 12, color: 'var(--soft)', marginBottom: 18, lineHeight: 1.5 }}>
@@ -3087,12 +3264,11 @@ export default function TodayPage() {
               <button onClick={saveEveningCutoff} disabled={!eveningDraft} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: eveningDraft ? 'pointer' : 'not-allowed', opacity: eveningDraft ? 1 : 0.5 }}>save</button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
-
       {rescheduleOpen && (
-        <div onClick={e => { if (e.target === e.currentTarget) setRescheduleOpen(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}>
+        <ModalOverlay onClose={() => setRescheduleOpen(false)}>
           <div style={{ background: 'var(--surface)', borderRadius: '20px', padding: '24px 22px 28px', width: '100%', maxWidth: 430, animation: 'fadeIn 0.2s ease both' }}>
             <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 20, color: 'var(--mauve)', marginBottom: 6, fontStyle: 'italic' }}>reschedule from</h3>
             <p style={{ fontSize: 12, color: 'var(--soft)', marginBottom: 18, lineHeight: 1.5 }}>
@@ -3109,7 +3285,7 @@ export default function TodayPage() {
               <button onClick={rescheduleFrom} disabled={!rescheduleDraft} style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: rescheduleDraft ? 'pointer' : 'not-allowed', opacity: rescheduleDraft ? 1 : 0.5 }}>reschedule</button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {/* Plan My Day full-screen flow */}
@@ -3410,14 +3586,8 @@ export default function TodayPage() {
 
       {/* ── Card ··· menu sheet ── */}
       {menuCard && (
-        <div
-          onClick={() => setMenuCard(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            style={{ background: 'var(--surface)', borderRadius: '20px', padding: '20px 20px 24px', width: '100%', maxWidth: 430, animation: 'fadeIn 0.2s ease both' }}
-          >
+        <ModalOverlay onClose={() => setMenuCard(null)}>
+          <div style={{ background: 'var(--surface)', borderRadius: '20px', padding: '20px 20px 24px', width: '100%', maxWidth: 430, animation: 'fadeIn 0.2s ease both' }}>
             <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 16, color: 'var(--mauve)', margin: '0 0 18px', textAlign: 'center', lineHeight: 1.4, opacity: 0.85 }}>
               {menuCard.card.label}
             </p>
@@ -3436,8 +3606,60 @@ export default function TodayPage() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
+
+      {/* ── Midday check-in full-screen overlay ── */}
+      {middayOpen && !!userIdRef.current && (
+        <MiddayCheckin
+          userId={userIdRef.current}
+          intention={intention}
+          priorities={priorities}
+          onClose={() => setMiddayOpen(false)}
+        />
+      )}
+
+      {/* ── Habit skip modal ── */}
+      {habitSkipSheet && (() => {
+        const skipsThisWeek = (() => {
+          const mon = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().split('T')[0] })()
+          return todayHabitComps.filter(c => c.habit_id === habitSkipSheet.id && c.status === 'skipped' && c.date >= mon).length
+        })()
+        const limitReached = skipsThisWeek >= 2
+        return (
+          <ModalOverlay onClose={() => setHabitSkipSheet(null)}>
+            <div style={{ background: 'var(--surface)', borderRadius: '20px', padding: '24px 20px 28px', width: '100%', maxWidth: 430, animation: 'fadeIn 0.2s ease both' }}>
+              <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>{habitSkipSheet.name}</div>
+              {habitSkipSheet.why && (
+                <p style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: 15, color: 'var(--soft)', opacity: 0.75, margin: '0 0 14px', lineHeight: 1.55 }}>
+                  you said this matters because: {habitSkipSheet.why}
+                </p>
+              )}
+              {limitReached ? (
+                <p style={{ fontSize: 13, color: 'var(--soft)', fontStyle: 'italic', marginBottom: 20, lineHeight: 1.5 }}>you&apos;ve used your skips for this week</p>
+              ) : (
+                <p style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 20, lineHeight: 1.5 }}>{2 - skipsThisWeek} skip{2 - skipsThisWeek === 1 ? '' : 's'} left this week</p>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {!limitReached && (
+                  <button onClick={() => handleTodayHabitSkip(habitSkipSheet)}
+                    style={{ width: '100%', padding: 14, borderRadius: 14, border: '1px solid rgba(var(--rc),0.15)', background: 'rgba(var(--rc),0.06)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
+                    skip today — life happened
+                  </button>
+                )}
+                <button onClick={() => { handleTodayHabitToggle(habitSkipSheet); setHabitSkipSheet(null) }}
+                  style={{ width: '100%', padding: 14, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                  mark as done
+                </button>
+                <button onClick={() => setHabitSkipSheet(null)}
+                  style={{ width: '100%', padding: 12, borderRadius: 14, border: 'none', background: 'none', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, cursor: 'pointer' }}>
+                  cancel
+                </button>
+              </div>
+            </div>
+          </ModalOverlay>
+        )
+      })()}
 
       <AILoadingScreen
         messages={brewReviewLoading

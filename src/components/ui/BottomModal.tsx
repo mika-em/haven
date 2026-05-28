@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import ModalOverlay from './ModalOverlay'
 
 interface BottomModalProps {
   title: string
@@ -15,36 +15,9 @@ export default function BottomModal({
   title, onClose, onSave,
   saveLabel = 'save', saveDisabled = false, children,
 }: BottomModalProps) {
-  const sheetRef = useRef<HTMLDivElement>(null)
-
-  // Shift the sheet up when the software keyboard opens (iOS/Android)
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    function onResize() {
-      if (!sheetRef.current) return
-      const offset = window.innerHeight - vv!.height - vv!.offsetTop
-      sheetRef.current.style.transform = offset > 0 ? `translateY(-${offset}px)` : ''
-    }
-    vv.addEventListener('resize', onResize)
-    vv.addEventListener('scroll', onResize)
-    return () => { vv.removeEventListener('resize', onResize); vv.removeEventListener('scroll', onResize) }
-  }, [])
-
   return (
-    <div
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
-      style={{
-        position: 'fixed', inset: 0,
-        background: 'rgba(61,40,48,0.32)',
-        backdropFilter: 'blur(6px)',
-        zIndex: 200,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: '0 16px',
-      }}
-    >
+    <ModalOverlay onClose={onClose}>
       <div
-        ref={sheetRef}
         style={{
           background: 'var(--surface)',
           borderRadius: '20px',
@@ -52,8 +25,6 @@ export default function BottomModal({
           width: '100%', maxWidth: 430,
           maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch',
           animation: 'fadeIn 0.2s ease both',
-          transition: 'transform 0.15s ease',
-          willChange: 'transform',
         }}
       >
         <h3 style={{
@@ -92,6 +63,6 @@ export default function BottomModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   )
 }
