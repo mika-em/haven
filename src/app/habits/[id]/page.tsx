@@ -18,7 +18,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-type CellState = 'future' | 'pre-habit' | 'not-due' | 'done' | 'skipped' | 'missed' | 'paused'
+type CellState = 'future' | 'pre-habit' | 'not-due' | 'done' | 'partial' | 'skipped' | 'missed' | 'paused'
 
 function formatCompDate(date: string, today: string): string {
   if (date === today) return 'today'
@@ -76,6 +76,7 @@ function HabitHeatmap({ habit, completions, today }: {
     const comp = compMap.get(date)
     if (comp?.skipped)  return 'skipped'
     if (comp && comp.value >= target) return 'done'
+    if (comp && comp.value > 0 && habit.measure_type !== 'binary') return 'partial'
     if (!isDueOn(habit, date)) return 'not-due'
     return 'missed'
   }
@@ -87,6 +88,7 @@ function HabitHeatmap({ habit, completions, today }: {
       case 'skipped': return { ...base, border: `1.5px dashed ${habColor}`, opacity: 0.4 }
       case 'missed':  return { ...base, background: 'rgba(200,149,122,0.10)', border: '1px solid rgba(200,149,122,0.15)' }
       case 'not-due': return { ...base, background: 'rgba(var(--rc),0.04)' }
+      case 'partial': return { ...base, background: habColor, opacity: 0.35 }
       case 'paused':  return { ...base, background: 'rgba(var(--rc),0.04)', border: '1px dashed rgba(var(--rc),0.18)' }
       default:        return { ...base }
     }
@@ -131,6 +133,7 @@ function HabitHeatmap({ habit, completions, today }: {
       <div style={{ display: 'flex', gap: 12, marginTop: 10, flexWrap: 'wrap' }}>
         {([
           { label: 'done',    s: cellStyle('done')    },
+          ...(habit.measure_type !== 'binary' ? [{ label: 'partial', s: cellStyle('partial') }] : []),
           { label: 'skipped', s: cellStyle('skipped') },
           { label: 'missed',  s: cellStyle('missed')  },
           { label: 'off',     s: cellStyle('not-due') },

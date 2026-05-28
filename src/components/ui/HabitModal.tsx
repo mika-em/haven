@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { Habit, ScheduleType } from '@/lib/habits'
+import type { Habit, MeasureType, ScheduleType } from '@/lib/habits'
 import BottomModal from './BottomModal'
 import IconPicker from './IconPicker'
 
@@ -49,6 +49,9 @@ export default function HabitModal({
   const [intervalDays,  setIntervalDays]  = useState(habit?.interval_days ?? 2)
   const [reminderTime,  setReminderTime]  = useState(habit?.reminder_time ?? '')
   const [routineAnchor, setRoutineAnchor] = useState(habit?.routine_anchor ?? '')
+  const [measureType,   setMeasureType]   = useState<MeasureType>(habit?.measure_type ?? 'binary')
+  const [targetValue,   setTargetValue]   = useState(habit?.target_value != null ? String(habit.target_value) : '')
+  const [targetUnit,    setTargetUnit]    = useState(habit?.target_unit ?? '')
   const [err,           setErr]           = useState('')
 
   const fs: React.CSSProperties = {
@@ -83,9 +86,9 @@ export default function HabitModal({
       schedule_days: scheduleType === 'weekdays' ? [...scheduleDays].sort((a, b) => a - b) : null,
       weekly_target: scheduleType === 'weekly_target' ? weeklyTarget : null,
       interval_days: scheduleType === 'interval' ? intervalDays : null,
-      measure_type: habit?.measure_type ?? 'binary',
-      target_value: habit?.target_value ?? null,
-      target_unit: habit?.target_unit ?? null,
+      measure_type: measureType,
+      target_value: measureType !== 'binary' ? (Number(targetValue) || null) : null,
+      target_unit:  measureType !== 'binary' ? (targetUnit.trim() || null) : null,
       reminder_time: reminderTime.trim() || null,
       routine_anchor: routineAnchor.trim() || null,
       energy_tag: habit?.energy_tag ?? null,
@@ -276,6 +279,65 @@ export default function HabitModal({
           push notifications come in a later update
         </div>
       </div>
+
+      {/* Measure type */}
+      <div style={{ marginBottom: 14 }}>
+        <div style={labelStyle}>how do you measure it</div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          {(['binary', 'count', 'duration'] as const).map(mt => {
+            const hints: Record<MeasureType, string> = { binary: 'done / not done', count: 'count toward a goal', duration: 'log minutes' }
+            const active = measureType === mt
+            return (
+              <button
+                key={mt}
+                type="button"
+                onClick={() => setMeasureType(mt)}
+                style={{
+                  flex: 1, padding: '8px 6px', borderRadius: 12,
+                  border: `1.5px solid ${active ? 'var(--rose)' : 'var(--line)'}`,
+                  background: active ? 'rgba(var(--rc),0.1)' : 'transparent',
+                  cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: active ? 700 : 500, color: active ? 'var(--rose)' : 'var(--plum)', fontFamily: 'DM Sans, sans-serif' }}>
+                  {mt}
+                </div>
+                <div style={{ fontSize: 8.5, color: 'var(--soft)', marginTop: 2, fontFamily: 'DM Sans, sans-serif', opacity: 0.65, lineHeight: 1.2 }}>
+                  {hints[mt]}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Goal (count / duration) */}
+      {measureType !== 'binary' && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={labelStyle}>goal</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={targetValue}
+              onChange={e => setTargetValue(e.target.value.replace(/[^0-9]/g, ''))}
+              placeholder={measureType === 'duration' ? '20' : '8'}
+              style={{ ...fs, width: 72, textAlign: 'center' }}
+            />
+            <input
+              value={targetUnit}
+              onChange={e => setTargetUnit(e.target.value)}
+              autoCapitalize="none"
+              placeholder={measureType === 'duration' ? 'min' : 'glasses'}
+              style={{ ...fs, flex: 1 }}
+            />
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 4, opacity: 0.55 }}>
+            a day counts as done when you reach this goal
+          </div>
+        </div>
+      )}
 
       {/* Routine anchor */}
       <div style={{ marginBottom: isEdit ? 18 : 0 }}>

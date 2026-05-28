@@ -1247,14 +1247,16 @@ function HabitsTodayBar({ habits, habitComps }: {
 
 // ── Habit ring icon ───────────────────────────────────────────────────────────
 
-function HabitRingIcon({ habit, done, skipped, streak, onToggle, onLongPress, hasSparkle, sparkleKey }: {
+function HabitRingIcon({ habit, done, skipped, streak, value, target, onToggle, onLongPress, hasSparkle, sparkleKey }: {
   habit: Habit; done: boolean; skipped: boolean; streak: number
+  value: number; target: number
   onToggle: () => void; onLongPress: () => void
   hasSparkle: boolean; sparkleKey: number
 }) {
   const SIZE = 44, R = 17
   const CIRC = 2 * Math.PI * R
   const ringColor = skipped ? 'rgba(var(--rc),0.3)' : streak >= 30 ? 'rgba(196,148,60,0.90)' : streak >= 7 ? 'var(--sage)' : 'rgba(138,175,142,0.45)'
+  const progress  = skipped ? 0 : done ? 1 : Math.min(1, value / Math.max(1, target))
   const ic = ICONS[habit.icon_idx] ?? ICONS[0]
 
   const pressTimer  = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1321,7 +1323,7 @@ function HabitRingIcon({ habit, done, skipped, streak, onToggle, onLongPress, ha
             cx={SIZE / 2} cy={SIZE / 2} r={R}
             fill="none" stroke={ringColor} strokeWidth={2.5}
             strokeDasharray={skipped ? `${CIRC * 0.25} ${CIRC * 0.75}` : CIRC}
-            strokeDashoffset={done ? 0 : skipped ? 0 : CIRC}
+            strokeDashoffset={skipped ? 0 : CIRC * (1 - progress)}
             strokeLinecap="round"
             style={{ transition: 'stroke-dashoffset 0.45s cubic-bezier(0.4,0,0.2,1), stroke 0.3s ease' }}
           />
@@ -2194,6 +2196,7 @@ export default function GrowPage() {
                         )}
                         <HabitRingIcon
                           habit={habit} done={done} skipped={skipped} streak={streak}
+                          value={todayComp?.value ?? 0} target={habit.target_value ?? 1}
                           onToggle={() => handleHabitToggle(habit)}
                           onLongPress={() => setSkipSheet(habit)}
                           hasSparkle={sparkleHabitId === habit.id} sparkleKey={sparkleKey}

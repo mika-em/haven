@@ -263,8 +263,9 @@ function CheckButton({ done, onToggle }: { done: boolean; onToggle: () => void }
 
 // ── Habit ring ────────────────────────────────────────────────────────────────
 
-function TodayHabitRing({ habit, done, skipped, streak, onToggle, hasSparkle, sparkleKey }: {
+function TodayHabitRing({ habit, done, skipped, streak, value, target, onToggle, hasSparkle, sparkleKey }: {
   habit: TodayHabit; done: boolean; skipped: boolean; streak: number
+  value: number; target: number
   onToggle: () => void
   hasSparkle: boolean; sparkleKey: number
 }) {
@@ -272,6 +273,8 @@ function TodayHabitRing({ habit, done, skipped, streak, onToggle, hasSparkle, sp
   const accentColor = habit.color ?? (streak >= 7 ? 'var(--sage)' : 'rgba(138,175,142,0.7)')
   const ringColor   = skipped ? 'rgba(var(--rc),0.25)' : accentColor
   const ic = ICONS[habit.icon_idx] ?? ICONS[0]
+  const progress    = skipped ? 0 : done ? 1 : Math.min(1, value / Math.max(1, target))
+  const dashOffset  = CIRC * (1 - progress)
   const [warming, setWarming] = useState(false)
   const prevDone = useRef(done)
   useEffect(() => {
@@ -286,7 +289,7 @@ function TodayHabitRing({ habit, done, skipped, streak, onToggle, hasSparkle, sp
           <circle cx={SIZE/2} cy={SIZE/2} r={R} fill="none" stroke="rgba(138,175,142,0.12)" strokeWidth={2.5}/>
           <circle cx={SIZE/2} cy={SIZE/2} r={R} fill="none" stroke={ringColor} strokeWidth={2.5}
             strokeDasharray={skipped ? `${CIRC*0.22} ${CIRC*0.78}` : CIRC}
-            strokeDashoffset={done ? 0 : skipped ? 0 : CIRC} strokeLinecap="round"
+            strokeDashoffset={skipped ? 0 : dashOffset} strokeLinecap="round"
             style={{ transition: 'stroke-dashoffset 0.45s cubic-bezier(0.4,0,0.2,1), stroke 0.3s ease' }}/>
         </svg>
         <div style={{ position: 'absolute', inset: 5, borderRadius: '50%', background: ic.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: done ? 1 : skipped ? 0.25 : 0.55, transition: 'opacity 0.3s ease' }}>
@@ -2600,7 +2603,7 @@ export default function TodayPage() {
       const comp = compMap.get(ds)
       if (comp?.skipped) continue
       due++
-      if (comp && !comp.skipped && comp.value >= 1) done++
+      if (comp && !comp.skipped && comp.value >= (habit.target_value ?? 1)) done++
     }
     return { done, due }
   }
@@ -2608,25 +2611,54 @@ export default function TodayPage() {
   async function handleTodayHabitToggle(habit: TodayHabit) {
     if (!sbRef.current || !userIdRef.current) return
     HAPTIC.light()
-    const today    = localDateStr()
+    const today     = localDateStr()
+    const target    = habit.target_value ?? 1
     const todayComp = todayHabitComps.find(c => c.habit_id === habit.id && c.date === today)
-    const wasDone  = todayComp != null && !todayComp.skipped && todayComp.value >= 1
-    const filtered = todayHabitComps.filter(c => !(c.habit_id === habit.id && c.date === today))
+    const wasDone   = todayComp != null && !todayComp.skipped && todayComp.value >= target
+    const filtered  = todayHabitComps.filter(c => !(c.habit_id === habit.id && c.date === today))
 
     if (wasDone) {
-      // un-complete
       setTodayHabitComps(filtered)
       await sbRef.current.from('habit_completions').delete()
         .eq('habit_id', habit.id).eq('date', today).eq('user_id', userIdRef.current)
     } else {
-      // complete (also clears any skip)
-      const optimistic: TodayHabitComp = { habit_id: habit.id, date: today, value: 1, skipped: false, note: null }
+      const optimistic: TodayHabitComp = { habit_id: habit.id, date: today, value: target, skipped: false, note: null }
       setTodayHabitComps([...filtered, optimistic])
       setHabitSparkleId(habit.id)
       triggerHabitSparkle()
       setTimeout(() => setHabitSparkleId(null), 950)
       await sbRef.current.from('habit_completions').upsert(
-        { habit_id: habit.id, date: today, value: 1, skipped: false, user_id: userIdRef.current },
+        { habit_id: habit.id, date: today, value: target, skipped: false, user_id: userIdRef.current },
+        { onConflict: 'habit_id,date' }
+      )
+    }
+  }
+
+  async function handleTodayHabitAdjust(habit: TodayHabit, delta: number) {
+    if (!sbRef.current || !userIdRef.current) return
+    HAPTIC.light()
+    const today     = localDateStr()
+    const target    = habit.target_value ?? 1
+    const todayComp = todayHabitComps.find(c => c.habit_id === habit.id && c.date === today)
+    const current   = todayComp?.skipped ? 0 : (todayComp?.value ?? 0)
+    const next      = Math.max(0, Math.min(target, current + delta))
+    const filtered  = todayHabitComps.filter(c => !(c.habit_id === habit.id && c.date === today))
+
+    if (next === 0) {
+      setTodayHabitComps(filtered)
+      await sbRef.current.from('habit_completions').delete()
+        .eq('habit_id', habit.id).eq('date', today).eq('user_id', userIdRef.current)
+    } else {
+      const crossedTarget = current < target && next >= target
+      const optimistic: TodayHabitComp = { habit_id: habit.id, date: today, value: next, skipped: false, note: null }
+      setTodayHabitComps([...filtered, optimistic])
+      if (crossedTarget) {
+        setHabitSparkleId(habit.id)
+        triggerHabitSparkle()
+        setTimeout(() => setHabitSparkleId(null), 950)
+      }
+      await sbRef.current.from('habit_completions').upsert(
+        { habit_id: habit.id, date: today, value: next, skipped: false, user_id: userIdRef.current },
         { onConflict: 'habit_id,date' }
       )
     }
@@ -3071,17 +3103,22 @@ export default function TodayPage() {
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                       {visibleHabits.map((habit, idx) => {
                         const todayComp   = todayHabitComps.find(c => c.habit_id === habit.id && c.date === todayStr)
-                        const done        = todayComp != null && !todayComp.skipped && todayComp.value >= 1
+                        const target      = habit.target_value ?? 1
+                        const currentVal  = todayComp?.skipped ? 0 : (todayComp?.value ?? 0)
+                        const done        = todayComp != null && !todayComp.skipped && currentVal >= target
                         const skipped     = todayComp?.skipped === true
                         const streak      = habitCurrentStreak(habit, habitCompsFor(habit.id))
                         const { done: cdone, due: cdue } = calcConsistency(habit)
+                        const isMeasurable = habit.measure_type === 'count' || habit.measure_type === 'duration'
+                        const step        = habit.measure_type === 'duration' ? 5 : 1
                         const isLast      = idx === visibleHabits.length - 1
                         return (
                           <div key={habit.id} style={{ display: 'flex', alignItems: 'center', gap: 12, paddingTop: 8, paddingBottom: 8, borderBottom: isLast ? 'none' : '1px solid rgba(var(--rc),0.06)' }}>
                             {/* Ring */}
                             <TodayHabitRing
                               habit={habit} done={done} skipped={skipped} streak={streak}
-                              onToggle={() => handleTodayHabitToggle(habit)}
+                              value={currentVal} target={target}
+                              onToggle={() => isMeasurable ? handleTodayHabitAdjust(habit, step) : handleTodayHabitToggle(habit)}
                               hasSparkle={habitSparkleId === habit.id} sparkleKey={habitSparkleKey}
                             />
 
@@ -3094,10 +3131,18 @@ export default function TodayPage() {
                                 {habit.name}
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                                <span style={{ fontSize: 11, fontWeight: 600, color: habit.color ?? 'var(--rose)', opacity: skipped ? 0.4 : 0.9 }}>
-                                  {cdue > 0 ? `${cdone}/${cdue}` : '—'}
-                                </span>
-                                <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.45 }}>days</span>
+                                {isMeasurable ? (
+                                  <span style={{ fontSize: 11, fontWeight: 600, color: done ? (habit.color ?? 'var(--sage)') : 'var(--soft)', opacity: skipped ? 0.4 : done ? 0.9 : 0.65, transition: 'all 0.25s' }}>
+                                    {currentVal} / {target}{habit.target_unit ? ` ${habit.target_unit}` : ''}
+                                  </span>
+                                ) : (
+                                  <>
+                                    <span style={{ fontSize: 11, fontWeight: 600, color: habit.color ?? 'var(--rose)', opacity: skipped ? 0.4 : 0.9 }}>
+                                      {cdue > 0 ? `${cdone}/${cdue}` : '—'}
+                                    </span>
+                                    <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.45 }}>days</span>
+                                  </>
+                                )}
                                 {streak > 0 && (
                                   <span style={{ fontSize: 10, color: streak >= 7 ? '#c9957a' : 'var(--soft)', opacity: 0.7, marginLeft: 2 }}>· 🔥 {streak}</span>
                                 )}
@@ -3107,15 +3152,28 @@ export default function TodayPage() {
                               </div>
                             </button>
 
-                            {/* Skip / done indicator */}
-                            {!done && !skipped && (
+                            {/* Right controls */}
+                            {isMeasurable ? (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                                <button
+                                  onClick={() => handleTodayHabitAdjust(habit, -step)}
+                                  disabled={currentVal === 0}
+                                  style={{ width: 28, height: 28, borderRadius: 8, border: '1px solid rgba(var(--rc),0.2)', background: 'transparent', fontSize: 16, color: 'var(--soft)', cursor: currentVal === 0 ? 'default' : 'pointer', opacity: currentVal === 0 ? 0.25 : 0.65, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}
+                                >−</button>
+                                <button
+                                  onClick={() => handleTodayHabitAdjust(habit, step)}
+                                  disabled={done}
+                                  style={{ width: 28, height: 28, borderRadius: 8, border: '1px solid rgba(var(--rc),0.2)', background: done ? 'rgba(138,175,142,0.15)' : 'transparent', fontSize: 16, color: done ? 'var(--sage)' : 'var(--soft)', cursor: done ? 'default' : 'pointer', opacity: done ? 0.65 : 0.85, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}
+                                >+</button>
+                              </div>
+                            ) : !done && !skipped ? (
                               <button
                                 onClick={() => handleTodayHabitSkip(habit)}
                                 style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', fontSize: 10, color: 'var(--soft)', opacity: 0.45, fontFamily: 'DM Sans, sans-serif', whiteSpace: 'nowrap', flexShrink: 0 }}
                               >
                                 skip today
                               </button>
-                            )}
+                            ) : null}
                           </div>
                         )
                       })}
