@@ -1601,6 +1601,8 @@ export default function GrowPage() {
   const [habits,        setHabits]        = useState<Habit[]>([])
   const [habitComps,    setHabitComps]    = useState<HabitCompletion[]>([])
   const [skipSheet,     setSkipSheet]     = useState<Habit | null>(null)
+  const [noteSheet,     setNoteSheet]     = useState<{ habit: Habit; date: string } | null>(null)
+  const [noteDraft,     setNoteDraft]     = useState('')
   const [whyOpenId,     setWhyOpenId]     = useState<string | null>(null)
   const [habitModal,    setHabitModal]    = useState<{ type: 'add' } | { type: 'edit'; habit: Habit } | null>(null)
   const [sparkleHabitId, setSparkleHabitId] = useState<string | null>(null)
@@ -1945,6 +1947,7 @@ export default function GrowPage() {
       const msg = HABIT_COMPLETION_MSGS[Math.floor(Math.random() * HABIT_COMPLETION_MSGS.length)]
       setCompletionMsg({ habitId: habit.id, msg })
       setTimeout(() => setCompletionMsg(null), 2000)
+      setTimeout(() => setNoteSheet({ habit, date: today }), 1100)
       const newStreak = currentStreak(habit, newComps)
       const milestone = [3, 7, 14, 30, 60, 100].find(m => newStreak === m)
       if (milestone) {
@@ -1990,6 +1993,18 @@ export default function GrowPage() {
       { onConflict: 'habit_id,date' }
     )
     showToast('rest noted ✦')
+  }
+
+  async function saveCompletionNote() {
+    const sb    = sbRef.current; const uid = userIdRef.current
+    const sheet = noteSheet
+    setNoteSheet(null)
+    const note = noteDraft.trim() || null
+    setNoteDraft('')
+    if (!sb || !uid || !sheet || !note) return
+    await sb.from('habit_completions')
+      .update({ note })
+      .eq('habit_id', sheet.habit.id).eq('date', sheet.date).eq('user_id', uid)
   }
 
   async function handleHabitSave(data: HabitFormData) {
@@ -2182,9 +2197,9 @@ export default function GrowPage() {
                           onLongPress={() => setSkipSheet(habit)}
                           hasSparkle={sparkleHabitId === habit.id} sparkleKey={sparkleKey}
                         />
-                        <div style={{ fontSize: 12, fontWeight: 400, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.25s', maxWidth: '100%', wordBreak: 'break-word' }}>
+                        <Link href={`/habits/${habit.id}`} style={{ fontSize: 12, fontWeight: 400, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.25s', maxWidth: '100%', wordBreak: 'break-word', display: 'block' }}>
                           {habit.name}
-                        </div>
+                        </Link>
                         {scheduleLabel && (
                           <div style={{ fontSize: 9, color: 'rgba(108,78,138,0.7)', fontWeight: 600, letterSpacing: '0.5px' }}>
                             {scheduleLabel}
@@ -2653,6 +2668,60 @@ export default function GrowPage() {
           </div>
         )
       })()}
+
+      {/* Note sheet — optional note after completing a habit */}
+      {noteSheet && (
+        <div
+          onClick={() => { setNoteSheet(null); setNoteDraft('') }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(61,40,48,0.32)', backdropFilter: 'blur(6px)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{ background: 'var(--surface)', borderRadius: '20px', padding: '24px 22px 28px', width: '100%', maxWidth: 430, animation: 'slideUp 0.22s ease both' }}
+          >
+            <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>{noteSheet.habit.name}</div>
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 18, fontStyle: 'italic', fontWeight: 300, color: 'var(--mauve)', marginBottom: 4 }}>
+              add a note?
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 14, opacity: 0.6, fontFamily: 'DM Sans, sans-serif' }}>
+              optional — how did it go?
+            </div>
+            <textarea
+              autoFocus
+              value={noteDraft}
+              onChange={e => setNoteDraft(e.target.value.slice(0, 200))}
+              placeholder="a word or two..."
+              rows={3}
+              style={{
+                width: '100%', background: 'var(--field)',
+                border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
+                padding: '10px 13px', fontSize: 13, color: 'var(--plum)',
+                outline: 'none', resize: 'none', fontFamily: 'DM Sans, sans-serif',
+                boxSizing: 'border-box', lineHeight: 1.5,
+              }}
+            />
+            {noteDraft.length > 160 && (
+              <div style={{ fontSize: 9, color: 'var(--soft)', textAlign: 'right', marginTop: 3, opacity: 0.45, fontFamily: 'DM Sans, sans-serif' }}>
+                {200 - noteDraft.length} left
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button
+                onClick={() => { setNoteSheet(null); setNoteDraft('') }}
+                style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'rgba(var(--rc),0.1)', color: 'var(--soft)', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+              >
+                skip
+              </button>
+              <button
+                onClick={saveCompletionNote}
+                style={{ flex: 1, padding: 13, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, var(--rose), var(--mauve))', color: 'white', fontFamily: 'DM Sans, sans-serif', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+              >
+                save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Toast message={toast} />
     </>
