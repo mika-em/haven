@@ -483,3 +483,80 @@ create index if not exists midday_checkin_user_date on midday_checkin (user_id, 
 alter table midday_checkin enable row level security;
 create policy "users manage own midday checkins"
   on midday_checkin for all using (auth.uid() = user_id);
+
+-- ── PHASE 1: Habit data model overhaul ────────────────────────────────────────
+-- All ALTER TABLE calls are idempotent (ADD COLUMN IF NOT EXISTS).
+-- Old columns (frequency, days_of_week, target, icon, icon_idx, count, status)
+-- are preserved so the existing UI keeps working during the transition.
+
+-- ── habits: new scheduling + lifecycle columns ────────────────────────────────
+alter table habits add column if not exists color          text;
+alter table habits add column if not exists schedule_type  text not null default 'daily';
+alter table habits add column if not exists schedule_days  integer[];
+alter table habits add column if not exists weekly_target  integer;
+alter table habits add column if not exists interval_days  integer;
+alter table habits add column if not exists measure_type   text not null default 'binary';
+alter table habits add column if not exists target_value   numeric;
+alter table habits add column if not exists target_unit    text;
+alter table habits add column if not exists reminder_time  time;
+alter table habits add column if not exists routine_anchor text;
+alter table habits add column if not exists energy_tag     text;
+alter table habits add column if not exists status         text not null default 'active';
+-- grace_used_month was used in code but never added to schema — fix the gap
+alter table habits add column if not exists grace_used_month text;
+
+-- ── habits: backfill schedule_type from legacy frequency + days_of_week ───────
+-- Runs in a single pass; safe to re-run (where clause limits to still-default rows).
+update habits
+set schedule_type = case
+  when frequency = 'weekly'                                              then 'weekly_target'
+  when days_of_week is not null and array_length(days_of_week, 1) > 0  then 'weekdays'
+  else 'daily'
+end
+where schedule_type = 'daily';
+
+-- Backfill schedule_days from legacy days_of_week
+update habits
+set schedule_days = days_of_week
+where days_of_week is not null
+  and array_length(days_of_week, 1) > 0
+  and schedule_days is null;
+
+-- Backfill weekly_target: for legacy weekly habits, target held the per-week count
+update habits
+set weekly_target = target
+where frequency = 'weekly'
+  and weekly_target is null;
+
+-- Backfill measure_type + target_value: target > 1 means the habit needed
+-- multiple completions per day, which maps to the new 'count' measure type.
+update habits
+set measure_type = 'count',
+    target_value = target
+where target > 1
+  and measure_type = 'binary';
+
+-- ── habit_completions: new value / skipped / note columns ─────────────────────
+alter table habit_completions add column if not exists value   numeric not null default 1;
+alter table habit_completions add column if not exists skipped boolean not null default false;
+alter table habit_completions add column if not exists note    text;
+
+-- Backfill value from existing count column (count was 1-based like value)
+update habit_completions
+set value = count
+where value = 1 and count <> 1;
+
+-- Backfill skipped from existing status text column
+-- coalesce handles NULL status rows (never explicitly set)
+update habit_completions
+set skipped = coalesce(status in ('skipped', 'grace'), false)
+where skipped = false
+  and status is not null;
+
+-- ── Indexes ───────────────────────────────────────────────────────────────────
+create index if not exists habit_completions_habit_date_idx
+  on habit_completions (habit_id, date desc);
+
+create index if not exists habits_user_status_idx
+  on habits (user_id, status)
+  where status = 'active';
