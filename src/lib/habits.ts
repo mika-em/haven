@@ -71,6 +71,7 @@ function mondayOf(d: Date): Date {
 
 /** Whether a completion counts as "done" against the habit's target. */
 function isCompleted(habit: Habit, comp: HabitCompletion): boolean {
+  if (comp.habit_id !== habit.id) return false
   if (comp.skipped) return false
   return comp.value >= (habit.target_value ?? 1)
 }
@@ -131,7 +132,7 @@ export function consistencyRate(
   }
 
   const todayDate = dateAtNoon(today)
-  const compMap   = new Map(completions.map(c => [c.date, c]))
+  const compMap   = new Map(completions.filter(c => c.habit_id === habit.id).map(c => [c.date, c]))
   let due = 0, done = 0
 
   for (let i = 0; i < windowDays; i++) {
