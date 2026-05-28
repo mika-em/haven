@@ -2199,7 +2199,7 @@ export default function GrowPage() {
                         />
                         <Link href={`/habits/${habit.id}`} style={{ fontSize: 12, fontWeight: 400, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.25s', maxWidth: '100%', wordBreak: 'break-word', display: 'inline-flex', alignItems: 'center', gap: 2, justifyContent: 'center' }}>
                           {habit.name}
-                          <span style={{ fontSize: 10, opacity: 0.4, lineHeight: 1 }}>›</span>
+                          <span style={{ fontSize: 14, opacity: done ? 0.4 : 0.65, lineHeight: 1, color: done ? 'var(--soft)' : 'var(--plum)' }}>›</span>
                         </Link>
                         {scheduleLabel && (
                           <div style={{ fontSize: 9, color: 'rgba(108,78,138,0.7)', fontWeight: 600, letterSpacing: '0.5px' }}>

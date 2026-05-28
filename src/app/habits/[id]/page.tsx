@@ -185,14 +185,22 @@ export default function HabitDetailPage() {
     boot()
   }, [id])
 
+  const effectiveWindow = useMemo(() => {
+    if (!habit) return window30_90
+    const createdMs = new Date(habit.created_at.slice(0, 10) + 'T12:00:00').getTime()
+    const todayMs   = new Date(today + 'T12:00:00').getTime()
+    const habitAgeDays = Math.max(1, Math.round((todayMs - createdMs) / 86_400_000) + 1)
+    return Math.min(window30_90, habitAgeDays)
+  }, [habit, window30_90, today])
+
   const stats = useMemo(() => {
     if (!habit) return null
     return {
       cur:  currentStreak(habit, completions),
       best: bestStreak(habit, completions),
-      rate: consistencyRate(habit, completions, window30_90),
+      rate: consistencyRate(habit, completions, effectiveWindow),
     }
-  }, [habit, completions, window30_90])
+  }, [habit, completions, effectiveWindow])
 
   async function handleEdit(data: HabitFormData) {
     const sb = sbRef.current; const uid = uidRef.current
@@ -347,7 +355,7 @@ export default function HabitDetailPage() {
                   {[
                     { label: 'current streak', value: stats!.cur,  suffix: streakUnit },
                     { label: 'best streak',    value: stats!.best, suffix: streakUnit },
-                    { label: `${window30_90}d consistency`, value: Math.round(stats!.rate * 100), suffix: '%' },
+                    { label: `${effectiveWindow}d consistency`, value: Math.round(stats!.rate * 100), suffix: '%' },
                   ].map(({ label, value, suffix }) => (
                     <div key={label} style={{ textAlign: 'center' }}>
                       <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 30, fontWeight: 300, color: 'var(--plum)', lineHeight: 1 }}>
