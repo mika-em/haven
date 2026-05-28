@@ -3144,7 +3144,13 @@ export default function TodayPage() {
                                   </>
                                 )}
                                 {streak > 0 && (
-                                  <span style={{ fontSize: 10, color: streak >= 7 ? '#c9957a' : 'var(--soft)', opacity: 0.7, marginLeft: 2 }}>· 🔥 {streak}</span>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: streak >= 7 ? '#c9957a' : 'var(--soft)', opacity: 0.7, marginLeft: 2 }}>
+                                    ·{' '}
+                                    <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1 2-2.5 2-4 2z"/>
+                                    </svg>
+                                    <span style={{ fontSize: 10 }}>{streak}</span>
+                                  </span>
                                 )}
                                 {skipped && (
                                   <span style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.45, fontStyle: 'italic' }}>· skipped</span>

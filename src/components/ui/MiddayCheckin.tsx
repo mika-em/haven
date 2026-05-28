@@ -31,17 +31,30 @@ interface Props {
 
 const MOODS = ['calm', 'hopeful', 'grateful', 'motivated', 'content', 'anxious', 'scattered', 'overwhelmed', 'restless', 'heavy', 'tender', 'numb']
 
-const BODY_OPTS = [
-  { label: 'hydrated', emoji: '💧', value: 'hydrated' },
-  { label: 'hungry',   emoji: '🍽',  value: 'hungry'   },
-  { label: 'tense',    emoji: '😬',  value: 'tense'    },
-  { label: 'tired',    emoji: '😴',  value: 'tired'    },
+const BODY_STATE_OPTS = [
+  { label: 'tense',   value: 'tense',   path: 'M2 12h4l3-5 4 10 3-5h4' },
+  { label: 'tired',   value: 'tired',   path: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z' },
+  { label: 'stiff',   value: 'stiff',   path: 'M12 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 5v5m-3-3 3 3 3-3m-3 3v5' },
+  { label: 'wired',   value: 'wired',   path: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' },
+  { label: 'foggy',   value: 'foggy',   path: 'M3 9h18M3 14h18M3 19h12' },
+  { label: 'low',     value: 'low',     path: 'M18 20V10M12 20V4M6 20v-6' },
+]
+
+const BODY_NEED_OPTS = [
+  { label: 'water',      value: 'hydrated',   path: 'M12 2C8.5 6 5 10 5 14a7 7 0 0 0 14 0C19 10 15.5 6 12 2z' },
+  { label: 'food',       value: 'hungry',     path: 'M2 12h20M12 2a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7zM5 19h14M8 22h8' },
+  { label: 'movement',   value: 'movement',   path: 'M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15' },
+  { label: 'fresh air',  value: 'fresh_air',  path: 'M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2' },
+  { label: 'a break',    value: 'a_break',    path: 'M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zm4-7v3m4-3v3m4-3v3' },
+  { label: 'quiet',      value: 'quiet',      path: 'M11 5L6 9H2v6h4l5 4V5zm10 3l-6 6m0-6l6 6' },
+  { label: 'sunlight',   value: 'sunlight',   path: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
+  { label: 'connection', value: 'connection', path: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m10 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
 ]
 
 const ALIGNMENT_OPTS = [
-  { value: 'yes',     label: 'yes ✨'     },
-  { value: 'sorta',   label: 'sorta 🌤'   },
-  { value: 'drifted', label: 'drifted 🌫' },
+  { value: 'yes',     label: 'yes',     path: 'M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17.3l-6.2 4 2.4-7.4L2 9.4h7.6z' },
+  { value: 'sorta',   label: 'sorta',   path: 'M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z' },
+  { value: 'drifted', label: 'drifted', path: 'M3 9h18M3 13h18M3 17h18' },
 ]
 
 const PROGRESS_OPTS = [
@@ -209,13 +222,32 @@ export default function MiddayCheckin({ userId, intention, priorities, onClose }
         <div>
           <div style={stepLabel}>midday check-in</div>
           <p style={stepHeading}>body check</p>
-          <p style={stepSub}>what does your body need right now?</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {BODY_OPTS.map(opt => (
-              <button key={opt.value} onClick={() => toggleBody(opt.value)} style={{ ...pillBase(bodyCheck.includes(opt.value)), fontSize: 15 }}>
-                {opt.emoji} {opt.label}
-              </button>
-            ))}
+          <p style={stepSub}>notice what&apos;s here — no right answer.</p>
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 10, fontFamily: 'DM Sans, sans-serif' }}>feeling</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {BODY_STATE_OPTS.map(opt => (
+                <button key={opt.value} onClick={() => toggleBody(opt.value)} style={{ ...pillBase(bodyCheck.includes(opt.value)), display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={opt.path}/>
+                  </svg>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--soft)', opacity: 0.5, marginBottom: 10, fontFamily: 'DM Sans, sans-serif' }}>calling for</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {BODY_NEED_OPTS.map(opt => (
+                <button key={opt.value} onClick={() => toggleBody(opt.value)} style={{ ...pillBase(bodyCheck.includes(opt.value)), display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={opt.path}/>
+                  </svg>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       ),
@@ -259,7 +291,10 @@ export default function MiddayCheckin({ userId, intention, priorities, onClose }
           </p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {ALIGNMENT_OPTS.map(opt => (
-              <button key={opt.value} onClick={() => setAlignment(alignment === opt.value ? '' : opt.value)} style={{ ...pillBase(alignment === opt.value), fontSize: 15 }}>
+              <button key={opt.value} onClick={() => setAlignment(alignment === opt.value ? '' : opt.value)} style={{ ...pillBase(alignment === opt.value), display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={opt.path}/>
+                </svg>
                 {opt.label}
               </button>
             ))}
