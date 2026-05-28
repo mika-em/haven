@@ -27,6 +27,11 @@ export interface Habit {
   routine_anchor: string | null
   energy_tag: string | null
   status: HabitStatus
+  // Display-only fields stored in DB, not part of core scheduling logic
+  why?: string | null
+  mvp?: string | null
+  time_of_day?: string | null
+  grace_used_month?: string | null
 }
 
 export interface HabitCompletion {

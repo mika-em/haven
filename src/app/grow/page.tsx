@@ -19,6 +19,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useSparkle, SparkleParticles, HABIT_BURST_COLORS } from '@/components/ui/Sparkle'
 import { Skeleton, SkeletonCard } from '@/components/ui/Skeleton'
 import { Toast, useToast } from '@/components/ui/Toast'
+import { type Habit, type HabitCompletion, isDueOn, currentStreak } from '@/lib/habits'
+import HabitModal, { type HabitFormData } from '@/components/ui/HabitModal'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -771,7 +773,7 @@ function WinGroup({ wins, editing, onDelete, onEdit, newWinId }: {
 
 function GrowthSummaryCard({ habitsDone, habitsTotal, winsCount, intentsCount, onAddHabit, habits, habitComps, tenure, daysSinceJoined }: {
   habitsDone: number; habitsTotal: number; winsCount: number; intentsCount: number; onAddHabit: () => void
-  habits: Habit[]; habitComps: HabitComp[]
+  habits: Habit[]; habitComps: HabitCompletion[]
   tenure: import('@/lib/tenure').TenureTier; daysSinceJoined: number
 }) {
   const contextMsg = useMemo(() => {
@@ -791,7 +793,7 @@ function GrowthSummaryCard({ habitsDone, habitsTotal, winsCount, intentsCount, o
     const weekDone = habitComps.filter(c => {
       if (c.date < monday || c.date > today) return false
       const h = habits.find(h => h.id === c.habit_id)
-      return h != null && c.count >= h.target
+      return h != null && (c.value ?? 0) >= (h.target_value ?? 1)
     }).length
     const totalPossible = habits.length * daysElapsed
     const weekPct = totalPossible > 0 ? weekDone / totalPossible : 0
@@ -802,7 +804,7 @@ function GrowthSummaryCard({ habitsDone, habitsTotal, winsCount, intentsCount, o
     if (tenure === 'established') {
       const MILESTONES = [7, 14, 21, 30, 60, 90, 100, 180, 365]
       for (const h of habits) {
-        const streak = calcStreak(h.id, h.target, habitComps)
+        const streak = currentStreak(h, habitComps)
         for (const milestone of MILESTONES) {
           const daysAway = milestone - streak
           if (daysAway > 0 && daysAway <= 2) {
@@ -1032,7 +1034,7 @@ function Plant({ cx, state, color, allBloom, delay }: {
 
 function HabitGarden({ habits, habitComps }: {
   habits: Habit[]
-  habitComps: HabitComp[]
+  habitComps: HabitCompletion[]
 }) {
   const [tooltip, setTooltip]       = useState<{ idx: number; x: number; y: number } | null>(null)
   const tooltipTimer                 = useRef<ReturnType<typeof setTimeout>>()
@@ -1049,13 +1051,9 @@ function HabitGarden({ habits, habitComps }: {
   }
 
   const habitStats = habits.map(h => {
-    const scheduled = days.filter(d => {
-      if (!h.days_of_week?.length) return true
-      const dow = (new Date(d + 'T12:00:00').getDay() + 6) % 7
-      return h.days_of_week.includes(dow)
-    })
+    const scheduled = days.filter(d => isDueOn(h, d))
     const done = scheduled.filter(d =>
-      (habitComps.find(c => c.habit_id === h.id && c.date === d)?.count ?? 0) >= h.target
+      (habitComps.find(c => c.habit_id === h.id && c.date === d)?.value ?? 0) >= (h.target_value ?? 1)
     ).length
     return { habit: h, rate: scheduled.length > 0 ? done / scheduled.length : 0, done7: done, total7: scheduled.length }
   })
@@ -1200,11 +1198,11 @@ function HabitGarden({ habits, habitComps }: {
 
 function HabitsTodayBar({ habits, habitComps }: {
   habits: Habit[]
-  habitComps: { habit_id: string; date: string; count: number }[]
+  habitComps: HabitCompletion[]
 }) {
   const today = localDateStr()
   const doneCount = habits.filter(h =>
-    (habitComps.find(c => c.habit_id === h.id && c.date === today)?.count ?? 0) >= h.target
+    (habitComps.find(c => c.habit_id === h.id && c.date === today)?.value ?? 0) >= (h.target_value ?? 1)
   ).length
   const total = habits.length
   const allDone = doneCount === total && total > 0
@@ -1360,56 +1358,6 @@ function HabitRingIcon({ habit, done, skipped, streak, onToggle, onLongPress, ha
 
 // ── Habit types & helpers ─────────────────────────────────────────────────────
 
-interface Habit {
-  id: string
-  name: string
-  icon_idx: number
-  frequency: 'daily' | 'weekly'
-  target: number
-  sort_order: number
-  why?: string | null
-  mvp?: string | null
-  days_of_week?: number[] | null
-  time_of_day?: 'morning' | 'afternoon' | 'evening' | 'anytime' | null
-  grace_used_month?: string | null
-}
-
-type HabitModalState = { type: 'add' } | { type: 'edit'; habit: Habit }
-
-type HabitComp = { habit_id: string; date: string; count: number; status?: 'completed' | 'skipped' | 'grace' }
-
-function calcStreak(habitId: string, target: number, comps: HabitComp[]): number {
-  const doneSet = new Set(comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date))
-  const skipSet = new Set(comps.filter(c => c.habit_id === habitId && (c.status === 'skipped' || c.status === 'grace')).map(c => c.date))
-  const today = localDateStr()
-  let streak = 0
-  const d = new Date(today + 'T12:00:00')
-  for (let i = 0; i < 365; i++) {
-    const ds = d.toISOString().split('T')[0]
-    if (skipSet.has(ds)) { d.setDate(d.getDate() - 1); continue }
-    if (!doneSet.has(ds)) break
-    streak++
-    d.setDate(d.getDate() - 1)
-  }
-  return streak
-}
-
-// Streak as of the day before `beforeDate` — used for grace-day eligibility check
-function calcStreakBeforeDate(habitId: string, target: number, comps: HabitComp[], beforeDate: string): number {
-  const doneSet = new Set(comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date))
-  const skipSet = new Set(comps.filter(c => c.habit_id === habitId && (c.status === 'skipped' || c.status === 'grace')).map(c => c.date))
-  const d = new Date(beforeDate + 'T12:00:00')
-  d.setDate(d.getDate() - 1)
-  let streak = 0
-  for (let i = 0; i < 365; i++) {
-    const ds = d.toISOString().split('T')[0]
-    if (skipSet.has(ds)) { d.setDate(d.getDate() - 1); continue }
-    if (!doneSet.has(ds)) break
-    streak++
-    d.setDate(d.getDate() - 1)
-  }
-  return streak
-}
 
 function getMilestoneBadge(streak: number): number | null {
   let badge: number | null = null
@@ -1417,29 +1365,16 @@ function getMilestoneBadge(streak: number): number | null {
   return badge
 }
 
-function getWeekSkipCount(habitId: string, comps: HabitComp[]): number {
+function getWeekSkipCount(habitId: string, comps: HabitCompletion[]): number {
   const d = new Date(); const dow = d.getDay()
   const mon = new Date(d); mon.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1))
   const monStr = mon.toISOString().split('T')[0]
-  return comps.filter(c => c.habit_id === habitId && c.status === 'skipped' && c.date >= monStr).length
-}
-
-function calcBestStreak(habitId: string, target: number, comps: HabitComp[]): number {
-  const dates = comps.filter(c => c.habit_id === habitId && c.count >= target).map(c => c.date).sort()
-  if (!dates.length) return 0
-  let best = 1, cur = 1
-  for (let i = 1; i < dates.length; i++) {
-    const prev = new Date(dates[i - 1] + 'T12:00:00')
-    const curr = new Date(dates[i] + 'T12:00:00')
-    const diff = Math.round((curr.getTime() - prev.getTime()) / 86400000)
-    if (diff === 1) { cur++; if (cur > best) best = cur } else { cur = 1 }
-  }
-  return best
+  return comps.filter(c => c.habit_id === habitId && c.skipped && c.date >= monStr).length
 }
 
 function AllHabitsHeatmap({ habits, comps, joinedAt }: {
   habits: Habit[]
-  comps: HabitComp[]
+  comps: HabitCompletion[]
   joinedAt: Date | null
 }) {
   const [show, setShow] = useState(false)
@@ -1513,9 +1448,9 @@ function AllHabitsHeatmap({ habits, comps, joinedAt }: {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {habits.map(habit => {
               const ic = ICONS[habit.icon_idx ?? 0] ?? ICONS[0]
-              const doneSet = new Set(comps.filter(c => c.habit_id === habit.id && c.count >= habit.target).map(c => c.date))
-              const skipSet = new Set(comps.filter(c => c.habit_id === habit.id && c.status === 'skipped').map(c => c.date))
-              const streak = calcStreak(habit.id, habit.target, comps)
+              const doneSet = new Set(comps.filter(c => c.habit_id === habit.id && (c.value ?? 0) >= (habit.target_value ?? 1)).map(c => c.date))
+              const skipSet = new Set(comps.filter(c => c.habit_id === habit.id && c.skipped).map(c => c.date))
+              const streak = currentStreak(habit, comps, today)
               const doneThisMonth = Array.from(doneSet).filter(d => d.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`)).length
 
               return (
@@ -1588,162 +1523,6 @@ function AllHabitsHeatmap({ habits, comps, joinedAt }: {
         </div>
       )}
     </div>
-  )
-}
-
-function HabitAddEditModal({ modal, onClose, onSave, onDelete }: {
-  modal: HabitModalState
-  onClose: () => void
-  onSave: (data: Omit<Habit, 'id' | 'sort_order'> & { id?: string }) => void
-  onDelete: (id: string) => void
-}) {
-  const ex = modal.type === 'edit' ? modal.habit : null
-  const [name,       setName]       = useState(ex?.name ?? '')
-  const [iconIdx,    setIconIdx]    = useState(ex?.icon_idx ?? 0)
-  const [why,        setWhy]        = useState(ex?.why ?? '')
-  const [mvp,        setMvp]        = useState(ex?.mvp ?? '')
-  const [timeOfDay,  setTimeOfDay]  = useState<'morning' | 'afternoon' | 'evening' | 'anytime'>(
-    (ex?.time_of_day as 'morning' | 'afternoon' | 'evening' | 'anytime' | null | undefined) ?? 'anytime'
-  )
-  const [daysOfWeek, setDaysOfWeek] = useState<number[]>(
-    ex?.days_of_week && ex.days_of_week.length > 0
-      ? ex.days_of_week
-      : ex?.frequency === 'weekly'
-        ? [1, 2, 3, 4, 5]  // weekdays as safe fallback for legacy weekly habits
-        : [0, 1, 2, 3, 4, 5, 6]
-  )
-  const [err, setErr] = useState('')
-
-  const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-  const DAY_VALS   = [1, 2, 3, 4, 5, 6, 0]
-
-  function toggleDay(day: number) {
-    setDaysOfWeek(prev =>
-      prev.includes(day)
-        ? prev.length > 1 ? prev.filter(d => d !== day) : prev
-        : [...prev, day]
-    )
-  }
-
-  const fs: React.CSSProperties = {
-    width: '100%', background: 'var(--field)',
-    border: '1px solid rgba(var(--rc),0.15)', borderRadius: 12,
-    padding: '10px 13px', fontSize: 16, color: 'var(--plum)', outline: 'none',
-    fontFamily: 'DM Sans, sans-serif',
-  }
-
-  return (
-    <BottomModal
-      title={ex ? 'edit habit' : 'new habit'}
-      onClose={onClose}
-      onSave={() => {
-        if (!name.trim()) { setErr('name is required'); return }
-        const allDays = daysOfWeek.length === 7
-        onSave({
-          ...(ex ? { id: ex.id } : {}),
-          name: name.trim().toLowerCase(),
-          icon_idx: iconIdx,
-          frequency: allDays ? 'daily' : 'weekly',
-          target: 1,
-          why: why.trim() || null,
-          mvp: mvp.trim() || null,
-          days_of_week: allDays ? null : [...daysOfWeek].sort((a, b) => a - b),
-          time_of_day: timeOfDay,
-        })
-      }}
-      saveDisabled={!name.trim()}
-    >
-      {/* Icon */}
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>icon</div>
-        <IconPicker selected={iconIdx} onSelect={setIconIdx} />
-      </div>
-
-      {/* Name */}
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>habit name *</div>
-        <input
-          value={name} onChange={e => { setName(e.target.value); setErr('') }}
-          autoFocus={!ex} autoCapitalize="none" enterKeyHint="next" placeholder="e.g. drink water"
-          style={{ ...fs, borderColor: err ? 'var(--rose)' : 'rgba(var(--rc),0.15)' }}
-        />
-        {err && <div style={{ fontSize: 11, color: 'var(--rose)', marginTop: 4 }}>{err}</div>}
-      </div>
-
-      {/* Why */}
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>why this habit?</div>
-        <input
-          value={why as string} onChange={e => setWhy(e.target.value)}
-          autoCapitalize="none" enterKeyHint="next"
-          placeholder="e.g. i feel better when i move"
-          style={fs}
-        />
-      </div>
-
-      {/* Minimum viable version */}
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 3 }}>minimum version</div>
-        <div style={{ fontSize: 10, color: 'var(--soft)', opacity: 0.6, marginBottom: 6 }}>the smallest version that still counts</div>
-        <input
-          value={mvp as string} onChange={e => setMvp(e.target.value)}
-          autoCapitalize="none" enterKeyHint="next"
-          placeholder="e.g. even 5 minutes counts"
-          style={fs}
-        />
-      </div>
-
-      {/* Days of week */}
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>which days</div>
-        <div style={{ display: 'flex', gap: 5 }}>
-          {DAY_LABELS.map((label, i) => {
-            const day = DAY_VALS[i]
-            const active = daysOfWeek.includes(day)
-            return (
-              <button key={day} type="button" onClick={() => toggleDay(day)} style={{
-                flex: 1, height: 36, borderRadius: 8,
-                border: `1.5px solid ${active ? 'var(--rose)' : 'var(--line)'}`,
-                background: active ? 'rgba(var(--rc),0.12)' : 'transparent',
-                fontSize: 10, fontWeight: active ? 700 : 400,
-                color: active ? 'var(--rose)' : 'var(--soft)',
-                cursor: 'pointer', fontFamily: 'DM Sans, sans-serif',
-                transition: 'all 0.15s',
-              }}>{label}</button>
-            )
-          })}
-        </div>
-        {daysOfWeek.length === 7 && (
-          <div style={{ fontSize: 10, color: 'var(--soft)', marginTop: 5, opacity: 0.55 }}>every day</div>
-        )}
-      </div>
-
-      {/* Time of day */}
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--soft)', marginBottom: 6 }}>time of day</div>
-        <div style={{ display: 'flex', gap: 5 }}>
-          {(['morning', 'afternoon', 'evening', 'anytime'] as const).map(t => (
-            <button key={t} type="button" onClick={() => setTimeOfDay(t)} style={{
-              flex: 1, padding: '7px 0', borderRadius: 10,
-              border: `1.5px solid ${timeOfDay === t ? 'var(--rose)' : 'var(--line)'}`,
-              background: timeOfDay === t ? 'rgba(var(--rc),0.1)' : 'transparent',
-              fontSize: 10, fontWeight: timeOfDay === t ? 700 : 400,
-              color: timeOfDay === t ? 'var(--rose)' : 'var(--soft)',
-              cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', transition: 'all 0.15s',
-            }}>{t}</button>
-          ))}
-        </div>
-      </div>
-
-      {ex && (
-        <button
-          onClick={() => onDelete(ex.id)}
-          style={{ width: '100%', marginTop: 8, padding: '10px 0', borderRadius: 12, border: '1px solid rgba(var(--rc),0.2)', background: 'rgba(var(--rc),0.06)', fontSize: 13, color: 'var(--rose)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}
-        >
-          delete habit
-        </button>
-      )}
-    </BottomModal>
   )
 }
 
@@ -1820,10 +1599,10 @@ export default function GrowPage() {
 
   // Habits
   const [habits,        setHabits]        = useState<Habit[]>([])
-  const [habitComps,    setHabitComps]    = useState<HabitComp[]>([])
+  const [habitComps,    setHabitComps]    = useState<HabitCompletion[]>([])
   const [skipSheet,     setSkipSheet]     = useState<Habit | null>(null)
   const [whyOpenId,     setWhyOpenId]     = useState<string | null>(null)
-  const [habitModal,    setHabitModal]    = useState<HabitModalState | null>(null)
+  const [habitModal,    setHabitModal]    = useState<{ type: 'add' } | { type: 'edit'; habit: Habit } | null>(null)
   const [sparkleHabitId, setSparkleHabitId] = useState<string | null>(null)
   const [completionMsg, setCompletionMsg] = useState<{ habitId: string; msg: string } | null>(null)
   const { sparkleKey, trigger: triggerSparkle } = useSparkle()
@@ -1870,10 +1649,10 @@ export default function GrowPage() {
         // doesn't prevent evening_cutoff / weekly_intentions from loading.
         sb.from('user_settings').select('weekly_intentions, evening_cutoff').eq('user_id', user.id).maybeSingle(),
         sb.from('habits').select('*').eq('user_id', user.id).order('sort_order'),
-        sb.from('habit_completions').select('habit_id,date,count,status').eq('user_id', user.id).gte('date', heatmapStart),
+        sb.from('habit_completions').select('id,habit_id,date,value,skipped,note').eq('user_id', user.id).gte('date', heatmapStart),
       ])
       if (habitsData) setHabits(habitsData as Habit[])
-      if (compsData) setHabitComps(compsData as HabitComp[])
+      if (compsData) setHabitComps(compsData as HabitCompletion[])
       const learnRows  = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'learn' || isContentType(r.type)).map(rowToItem)
       const intentRows = (items ?? []).filter((r: { type: string } & DbGrowRow) => r.type === 'intent').map(rowToItem)
       if (learnRows.length === 0 && intentRows.length === 0) {
@@ -1975,9 +1754,9 @@ export default function GrowPage() {
     syncMilestones(intentId, ms => ms.filter(m => m.id !== mId))
   }
 
-  const _todayDow     = new Date().getDay()
-  const _visibleToday = habits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(_todayDow))
-  const habitsAllDone = _visibleToday.length > 0 && _visibleToday.every(h => (habitComps.find(c => c.habit_id === h.id && c.date === localDateStr())?.count ?? 0) >= h.target)
+  const _todayStr     = localDateStr()
+  const _visibleToday = habits.filter(h => isDueOn(h, _todayStr))
+  const habitsAllDone = _visibleToday.length > 0 && _visibleToday.every(h => (habitComps.find(c => c.habit_id === h.id && c.date === _todayStr)?.value ?? 0) >= (h.target_value ?? 1))
 
   useEffect(() => {
     if (!prevHabitsAllDone.current && habitsAllDone) {
@@ -2001,18 +1780,17 @@ export default function GrowPage() {
     const dy          = new Date(); dy.setDate(dy.getDate() - 1)
     const yesterday   = dy.toISOString().split('T')[0]
     const thisMonth   = today.slice(0, 7)
-    const yDow        = (new Date().getDay() + 6) % 7  // yesterday's day-of-week (0=Mon)
 
     const toApply = habits.filter(h => {
       if (h.grace_used_month === thisMonth) return false
       if (habitComps.find(c => c.habit_id === h.id && c.date === yesterday)) return false
-      if (h.days_of_week?.length && !h.days_of_week.includes(yDow)) return false
-      return calcStreakBeforeDate(h.id, h.target, habitComps, yesterday) >= 7
+      if (!isDueOn(h, yesterday)) return false
+      return currentStreak(h, habitComps, yesterday) >= 7
     })
 
     if (!toApply.length) return
 
-    const graceComps: HabitComp[] = toApply.map(h => ({ habit_id: h.id, date: yesterday, count: 0, status: 'grace' }))
+    const graceComps: HabitCompletion[] = toApply.map(h => ({ habit_id: h.id, date: yesterday, value: 0, skipped: true, note: null }))
     setHabitComps(prev => [...prev, ...graceComps])
     setHabits(prev => prev.map(h => toApply.find(ta => ta.id === h.id) ? { ...h, grace_used_month: thisMonth } : h))
     setGraceProtectedId(toApply[0].id)
@@ -2020,7 +1798,7 @@ export default function GrowPage() {
 
     toApply.forEach(async h => {
       await sb.from('habit_completions').upsert(
-        { habit_id: h.id, date: yesterday, count: 0, user_id: uid, status: 'grace' },
+        { habit_id: h.id, date: yesterday, value: 0, skipped: true, user_id: uid },
         { onConflict: 'habit_id,date' }
       )
       await sb.from('habits').update({ grace_used_month: thisMonth }).eq('id', h.id)
@@ -2154,19 +1932,20 @@ export default function GrowPage() {
     if (!sb || !uid) return
     const today = localDateStr()
     const todayComp = habitComps.find(c => c.habit_id === habit.id && c.date === today)
-    const current = todayComp?.count ?? 0
-    const next = current >= habit.target ? 0 : current + 1
+    const target = habit.target_value ?? 1
+    const current = todayComp?.value ?? 0
+    const next = current >= target ? 0 : current + 1
     const filtered = habitComps.filter(c => !(c.habit_id === habit.id && c.date === today))
-    const newComps = next > 0 ? [...filtered, { habit_id: habit.id, date: today, count: next }] : filtered
+    const newComps = next > 0 ? [...filtered, { habit_id: habit.id, date: today, value: next, skipped: false, note: null }] : filtered
     setHabitComps(newComps)
-    if (next >= habit.target) {
+    if (next >= target) {
       setSparkleHabitId(habit.id)
       triggerSparkle()
       setTimeout(() => setSparkleHabitId(null), 950)
       const msg = HABIT_COMPLETION_MSGS[Math.floor(Math.random() * HABIT_COMPLETION_MSGS.length)]
       setCompletionMsg({ habitId: habit.id, msg })
       setTimeout(() => setCompletionMsg(null), 2000)
-      const newStreak = calcStreak(habit.id, habit.target, newComps)
+      const newStreak = currentStreak(habit, newComps)
       const milestone = [3, 7, 14, 30, 60, 100].find(m => newStreak === m)
       if (milestone) {
         // Silent auto-win — once per milestone per habit
@@ -2192,7 +1971,7 @@ export default function GrowPage() {
       await sb.from('habit_completions').delete().eq('habit_id', habit.id).eq('date', today).eq('user_id', uid)
     } else {
       await sb.from('habit_completions').upsert(
-        { habit_id: habit.id, date: today, count: next, user_id: uid, status: 'completed' },
+        { habit_id: habit.id, date: today, value: next, skipped: false, user_id: uid },
         { onConflict: 'habit_id,date' }
       )
     }
@@ -2203,34 +1982,39 @@ export default function GrowPage() {
     if (!sb || !uid) return
     const today = localDateStr()
     const filtered = habitComps.filter(c => !(c.habit_id === habit.id && c.date === today))
-    const newComps = [...filtered, { habit_id: habit.id, date: today, count: 0, status: 'skipped' as const }]
+    const newComps = [...filtered, { habit_id: habit.id, date: today, value: 0, skipped: true, note: null }]
     setHabitComps(newComps)
     setSkipSheet(null)
     await sb.from('habit_completions').upsert(
-      { habit_id: habit.id, date: today, count: 0, user_id: uid, status: 'skipped' },
+      { habit_id: habit.id, date: today, value: 0, skipped: true, user_id: uid },
       { onConflict: 'habit_id,date' }
     )
     showToast('rest noted ✦')
   }
 
-  async function handleHabitSave(data: Omit<Habit, 'id' | 'sort_order'> & { id?: string }) {
+  async function handleHabitSave(data: HabitFormData) {
     const sb = sbRef.current; const uid = userIdRef.current
     if (!sb || !uid) return
     const patch = {
-      name: data.name, icon_idx: data.icon_idx, frequency: data.frequency, target: data.target,
-      why: data.why ?? null, mvp: data.mvp ?? null,
-      days_of_week: data.days_of_week ?? null, time_of_day: data.time_of_day ?? null,
+      name: data.name, icon_idx: data.icon_idx, color: data.color ?? null,
+      schedule_type: data.schedule_type, schedule_days: data.schedule_days ?? null,
+      weekly_target: data.weekly_target ?? null, interval_days: data.interval_days ?? null,
+      measure_type: data.measure_type ?? 'binary', target_value: data.target_value ?? null,
+      target_unit: data.target_unit ?? null, reminder_time: data.reminder_time ?? null,
+      routine_anchor: data.routine_anchor ?? null, energy_tag: data.energy_tag ?? null,
+      status: data.status ?? 'active',
     }
     if (data.id) {
-      await sb.from('habits').update(patch).eq('id', data.id)
-      setHabits(prev => prev.map(h => h.id === data.id ? { ...h, ...data, id: h.id } : h))
+      const { data: updated } = await sb.from('habits').update(patch).eq('id', data.id).select('*').single()
+      if (updated) setHabits(prev => prev.map(h => h.id === data.id ? updated as Habit : h))
     } else {
       const { data: inserted } = await sb.from('habits').insert({
-        user_id: uid, ...patch, sort_order: habits.length,
-      }).select().single()
+        user_id: uid, ...patch, sort_order: habits.length, created_at: new Date().toISOString(),
+      }).select('*').single()
       if (inserted) setHabits(prev => [...prev, inserted as Habit])
     }
     setHabitModal(null)
+    showToast(data.id ? 'habit updated' : 'habit added ✦')
   }
 
   async function handleHabitDelete(id: string) {
@@ -2254,7 +2038,7 @@ export default function GrowPage() {
   const doneGoals        = monthlyGoals.filter(g => g.done)
   const monday           = getMondayOfWeek()
   const todayStr         = localDateStr()
-  const habitsDone       = habits.filter(h => (habitComps.find(c => c.habit_id === h.id && c.date === todayStr)?.count ?? 0) >= h.target).length
+  const habitsDone       = habits.filter(h => isDueOn(h, todayStr) && (habitComps.find(c => c.habit_id === h.id && c.date === todayStr)?.value ?? 0) >= (h.target_value ?? 1)).length
   const thisWeekWins     = wins.filter(w => w.date && w.date >= monday)
   const pastWins         = wins.filter(w => !w.date || w.date < monday)
   const isWin            = modal?.type === 'add-win'
@@ -2349,24 +2133,29 @@ export default function GrowPage() {
           {habits.length === 0 ? (
             <HabitPlaceholderRing onAdd={() => setHabitModal({ type: 'add' })} />
           ) : (() => {
-            const todayDow = new Date().getDay()
             const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().split('T')[0] })()
             const DAY_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-            const visibleHabits = habits.filter(h => !h.days_of_week?.length || h.days_of_week.includes(todayDow))
+            const visibleHabits = habits.filter(h => isDueOn(h, todayStr))
             return (
               <>
                 <HabitsTodayBar habits={visibleHabits} habitComps={habitComps} />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
                   {visibleHabits.map(habit => {
                     const todayComp = habitComps.find(c => c.habit_id === habit.id && c.date === todayStr)
-                    const done = (todayComp?.count ?? 0) >= habit.target
-                    const skipped = todayComp?.status === 'skipped'
-                    const streak = calcStreak(habit.id, habit.target, habitComps)
+                    const habitTarget = habit.target_value ?? 1
+                    const done = (todayComp?.value ?? 0) >= habitTarget
+                    const skipped = todayComp?.skipped ?? false
+                    const streak = currentStreak(habit, habitComps, todayStr)
                     const weekSkips = getWeekSkipCount(habit.id, habitComps)
-                    const isWeekly = habit.frequency === 'weekly' || (habit.days_of_week && habit.days_of_week.length > 0 && habit.days_of_week.length < 7)
-                    const priorComps = habitComps.filter(c => c.habit_id === habit.id && c.count >= habit.target)
-                    const yesterdayIsScheduled = !habit.days_of_week?.length || habit.days_of_week.includes((new Date().getDay() + 6) % 7)
-                    const missedYesterday = yesterdayIsScheduled && !habitComps.find(c => c.habit_id === habit.id && c.date === yesterday && (c.count >= habit.target || c.status === 'skipped' || c.status === 'grace'))
+                    const scheduleLabel = habit.schedule_type === 'daily' ? null
+                      : habit.schedule_type === 'weekdays' && habit.schedule_days?.length
+                        ? habit.schedule_days.map(d => DAY_SHORT[d]).join(' · ')
+                      : habit.schedule_type === 'weekly_target' ? `${habit.weekly_target ?? 1}×/wk`
+                      : habit.schedule_type === 'interval' ? `every ${habit.interval_days}d`
+                      : null
+                    const priorComps = habitComps.filter(c => c.habit_id === habit.id && (c.value ?? 0) >= habitTarget)
+                    const yesterdayIsScheduled = isDueOn(habit, yesterday)
+                    const missedYesterday = yesterdayIsScheduled && !habitComps.find(c => c.habit_id === habit.id && c.date === yesterday && ((c.value ?? 0) >= habitTarget || c.skipped))
                     const streakBroke = !done && !skipped && missedYesterday && priorComps.length > 0
                     const milestoneBadge = getMilestoneBadge(streak)
                     return (
@@ -2396,9 +2185,9 @@ export default function GrowPage() {
                         <div style={{ fontSize: 12, fontWeight: 400, color: done ? 'var(--soft)' : 'var(--plum)', textAlign: 'center', lineHeight: 1.3, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1, transition: 'all 0.25s', maxWidth: '100%', wordBreak: 'break-word' }}>
                           {habit.name}
                         </div>
-                        {isWeekly && habit.days_of_week && (
+                        {scheduleLabel && (
                           <div style={{ fontSize: 9, color: 'rgba(108,78,138,0.7)', fontWeight: 600, letterSpacing: '0.5px' }}>
-                            {habit.days_of_week.map(d => DAY_SHORT[d]).join(' · ')}
+                            {scheduleLabel}
                           </div>
                         )}
                         {/* Streak + time-of-day row */}
@@ -2809,7 +2598,12 @@ export default function GrowPage() {
       )}
 
       {habitModal && (
-        <HabitAddEditModal modal={habitModal} onClose={() => setHabitModal(null)} onSave={handleHabitSave} onDelete={handleHabitDelete} />
+        <HabitModal
+          habit={habitModal.type === 'edit' ? habitModal.habit : undefined}
+          onClose={() => setHabitModal(null)}
+          onSave={handleHabitSave}
+          onDelete={habitModal.type === 'edit' ? handleHabitDelete : undefined}
+        />
       )}
 
       {skipSheet && (() => {
